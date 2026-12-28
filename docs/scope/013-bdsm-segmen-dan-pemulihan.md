@@ -1,6 +1,6 @@
 # 013 · Segmen dan pemulihan
 
-**Pemilik** bdsm · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bdsm · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** L karena segmen bisa selesai acak dan tautan dapat berganti saat proses berhenti.
 
@@ -22,13 +22,13 @@ Pengguna dapat melanjutkan HTTP dari rentang yang benar dan mengendalikan banyak
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Segmen HTTP dan batas koneksi | Pemulihan | in-progress |
-| 2 | Lanjut web berdasarkan revisi | Pemulihan | in-progress |
-| 3 | Pemulihan segmen dan kendali massal | Pemulihan | in-progress |
+| 1 | Segmen HTTP dan batas koneksi | Pemulihan | done |
+| 2 | Lanjut web berdasarkan revisi | Pemulihan | done |
+| 3 | Pemulihan segmen dan kendali massal | Pemulihan | done |
 
 ## Pemulihan
 
-### 1. Segmen HTTP dan batas koneksi · in-progress
+### 1. Segmen HTTP dan batas koneksi · done
 
 Bagi rentang setelah percobaan nyata dan bukti revisi yang sama. Gunakan offset 64 bit dan ukur manfaat penambahan koneksi.
 
@@ -41,9 +41,9 @@ Bagi rentang setelah percobaan nyata dan bukti revisi yang sama. Gunakan offset 
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Lanjut web berdasarkan revisi · in-progress
+### 2. Lanjut web berdasarkan revisi · done
 
 Gunakan identitas file, akun, revisi atau validator kuat untuk representasi yang sama. Tautan baru tidak otomatis membuktikan isi.
 
@@ -56,9 +56,9 @@ Gunakan identitas file, akun, revisi atau validator kuat untuk representasi yang
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 3. Pemulihan segmen dan kendali massal · in-progress
+### 3. Pemulihan segmen dan kendali massal · done
 
 Jelaskan pilihan sah dan yang dilewati saat jeda, lanjut, batal, ubah urutan atau retry. Batalkan dengan opsi menyimpan bagian.
 
@@ -70,4 +70,6 @@ Jelaskan pilihan sah dan yang dilewati saat jeda, lanjut, batal, ubah urutan ata
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+[Kode](../../apps/bdsm/) · [Laporan](013-bdsm-segmen-dan-pemulihan/final-report.md)

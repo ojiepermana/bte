@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Pemulihan HTTP BDSM](docs/scope/013-bdsm-segmen-dan-pemulihan/final-report.md) mengambil hanya bagian yang kurang saat sumber dan revisi cocok. Panel Kelola memungkinkan Anda menjeda beberapa unduhan, mengubah prioritas, mencoba lagi dan memilih apakah bagian yang dibatalkan tetap disimpan.
+
 * [Kendali BTE](docs/scope/012-bte-kendali-dan-jadwal/final-report.md) menjaga jeda dan pembatalan saat worker berganti. Konsumen dapat membatasi lalu lintas per arah, memberi giliran kepada pekerjaan lama dan menunda percobaan ulang sampai aman.
 
 * [Dua panel BTFS](docs/scope/011-btfs-salin-antarpanel/final-report.md) memulihkan tab dan pilihan saat dibuka ulang. Anda bisa meninjau arah, nama dan kebutuhan ruang sebelum menyalin satu file lokal. Laci menampilkan hasil verifikasi meski tab sumber sudah ditutup.
