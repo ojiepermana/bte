@@ -177,7 +177,7 @@ def native(p):
                     saved["panels"][1]["tabs"][0]["filter"] == "contoh" and
                     saved["panels"][1]["tabs"][0]["reverse"] and
                     saved["panels"][1]["tabs"][0]["at"] == 1 and
-                    saved["panels"][1]["tabs"][0]["scroll"] == 230, saved)
+                    saved["panels"][1]["tabs"][0]["scroll"] == 255, saved)
             require((right / source.name).read_bytes() == source.read_bytes() and len(list(right.iterdir())) == 1, "UI copy")
             p.quit()
 
@@ -226,11 +226,24 @@ def session(p, replace):
     print("AC-1 modal session", "replacement fenced" if replace else "global quit")
 
 
+def frame_limit(p):
+    _, _, state = fixture(p)
+    with p.worker():
+        request(p, "save", v=0, state=state)
+        env = dict(p.env, DYLD_INSERT_LIBRARIES=str(p.folder / "panels.dylib"), PANEL_LIMIT="1")
+        result = subprocess.run([p.binary], env=env, cwd=p.root, capture_output=True, text=True, timeout=25)
+        require(result.returncode == 0 and "limit recovered" in result.stdout,
+                (result.returncode, result.stderr[:900]))
+        print("AC-1", result.stdout.strip())
+        p.quit()
+
+
 def main(folder):
     subprocess.run(["blood", "build", "btfs.main", "-o", folder / "btfs"], cwd=ROOT, check=True)
     native(Profile(folder, "native"))
     session(Profile(folder, "replaced"), True)
     session(Profile(folder, "quit"), False)
+    frame_limit(Profile(folder, "limit"))
     close_active(Profile(folder, "active"))
     copy_case(Profile(folder, "copy"))
     blocked(Profile(folder, "blocked"))

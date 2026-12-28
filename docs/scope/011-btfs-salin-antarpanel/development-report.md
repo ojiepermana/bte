@@ -20,3 +20,5 @@ Developer Astra menjalankan panels.py dan file_worker.py pada 441e78f, keduanya 
 * [BUG-004](bugs/BUG-004.md) menahan nama terpesan sejak simulasi. Uji tambahan pada citra APFS peka kapitalisasi 256 MiB menjalankan copy_case di volume privat. Contoh.bin tetap utuh, contoh.bin mendapat nama bernomor. hdiutil melepas citra sesudah pengujian.
 * [BUG-005](bugs/BUG-005.md) menjaga posisi 230 saat tukar langsung. Riwayat dibatasi 64 per tab dan dipangkas jika ukuran melampaui 60000 byte.
 * [BUG-006](bugs/BUG-006.md) menolak sesi lama sebelum pengiriman. Driver membekukan jendela, mengganti worker, lalu menekan Tukar panel. Keadaan penerus tetap sama. Keluar global saat panel terbuka mengakhiri proses UI dengan kode 0.
+
+Developer baru mengulangi panels.py dan tools/check.py btfs pada d969be4. Kedua perintah lulus. Uji tambahan pada driver final memeriksa posisi 230 saat pindah tab, lalu 255 saat tukar dan buka ulang. Tombol Salin aktif lagi setelah tab dengan filter melebihi batas bingkai ditutup. python3 -B tests/macos/panels.py keluar 0.

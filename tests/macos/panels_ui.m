@@ -64,8 +64,19 @@ static void advance(void) {
             return;
         }
         if (getenv("PANEL_REOPEN")) {
-            check(right.visibleRect.origin.y == 230 && right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
+            check(right.visibleRect.origin.y == 255 && right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
             puts("restored");
+            exit(0);
+        }
+        if (getenv("PANEL_LIMIT")) {
+            NSSearchField *filter = [panes[0] valueForKey:@"filter"];
+            NSButton *transfer = [workspace valueForKey:@"transferButton"];
+            filter.stringValue = [@"x" stringByPaddingToLength:60000 withString:@"x" startingAtIndex:0];
+            [filter.delegate controlTextDidChange:[NSNotification notificationWithName:NSControlTextDidChangeNotification object:filter]];
+            check(!transfer.enabled, "frame limit");
+            [findButton([panes[0] valueForKey:@"view"], @"Tutup tab") performClick:nil];
+            check(transfer.enabled, "restored action");
+            puts("limit recovered");
             exit(0);
         }
         if (getenv("PANEL_CLOSE")) {
@@ -77,8 +88,15 @@ static void advance(void) {
         [findButton(window.contentView, @"Simpan pasangan") performClick:nil];
         [left.enclosingScrollView.contentView scrollToPoint:NSMakePoint(0, 230)];
         check(left.visibleRect.origin.y == 230, "scroll");
+        NSPopUpButton *tabs = [panes[0] valueForKey:@"tabs"];
+        for (int i = 1; i >= 0; --i) {
+            [tabs selectItemAtIndex:i];
+            [tabs sendAction:tabs.action to:tabs.target];
+        }
+        check(left.visibleRect.origin.y == 230, "tab switch");
+        [left.enclosingScrollView.contentView scrollToPoint:NSMakePoint(0, 255)];
         [findButton(window.contentView, @"Tukar panel") performClick:nil];
-        check(right.selectedRow >= 0 && right.visibleRect.origin.y == 230, "swap");
+        check(right.selectedRow >= 0 && right.visibleRect.origin.y == 255, "swap");
         phase++;
         NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
             modifierFlags:NSEventModifierFlagCommand timestamp:0 windowNumber:window.windowNumber
