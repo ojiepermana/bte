@@ -210,12 +210,16 @@ static NSDictionary *handle(int fd, NSDictionary *r) {
     }
     if (flag(r[@"version"]) || flag(r[@"uid"]) || ![p[@"version"] isEqual:r[@"version"]] || ![p[@"uid"] isEqual:r[@"uid"]]) return nil;
     if ([op isEqual:@"configure"]) return configure(fd,p,r) ? summary(policy(fd),nil) : nil;
-    if (![p[@"root"] isEqual:physical(fd)] || ![p[@"online"] boolValue]) return nil;
+    NSString *location = physical(fd);
+    BOOL probe = [op isEqual:@"probe"];
+    if (!location || ![p[@"online"] boolValue] ||
+        ![p[@"root"] isEqual:probe ? (r[@"root"] ?: location) : location]) return nil;
 
     NSString *status = [NSString stringWithFormat:@"Terjangkau · Autentikasi berhasil · Daftar %@ · Baca %@ · ",
         entries(fd) ? @"berhasil" : @"gagal", ![r[@"name"] isKindOfClass:NSString.class] || ![r[@"name"] length]
         ? @"belum diuji" : readable(fd,r[@"name"]) ? @"berhasil" : @"gagal"];
-    if (![op isEqual:@"probe"]) return trial(fd,p,r,status);
+    if (!probe) return trial(fd,p,r,status);
+    status = [NSString stringWithFormat:@"Folder uji %@\n%@",location,status];
     status = [status stringByAppendingString:@"Tulis, lanjut, verifikasi dan pembersihan belum diuji"];
     if (!sql(store,"INSERT INTO probes(path,version,report) VALUES(%Q,%lld,%Q)",
              [p[@"root"] UTF8String],[p[@"version"] longLongValue],status.UTF8String)) return nil;

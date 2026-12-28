@@ -178,6 +178,10 @@ def legacy(p):
 
 def native(p):
     source, right, state = fixture(p)
+    sub = source.parent / "samples"
+    sub.mkdir()
+    source.rename(sub / source.name)
+    state["panels"][0]["tabs"][0] = tab(sub, source.name)
     driver = p.folder / "panels.dylib"
     subprocess.run(["clang", "-dynamiclib", "-framework", "AppKit", "-fobjc-arc",
                     "tests/macos/panels_ui.m", "-o", driver], check=True, cwd=ROOT)
@@ -187,7 +191,11 @@ def native(p):
         env = dict(p.env, DYLD_INSERT_LIBRARIES=str(driver), PANEL_CONNECTION="1")
         result = subprocess.run([p.binary], env=env, cwd=p.root, capture_output=True, text=True, timeout=25)
         require(result.returncode == 0 and p.query("SELECT count(*) FROM probes") == [(1,)], result.stderr[-500:])
-        print("014 AC-1/5 ·", result.stdout.strip())
+        report = p.query("SELECT report FROM probes")[0][0]
+        require(str(sub) in report and "Baca berhasil" in report, report)
+        denied(action(p, sub, 1, "probe", root=str(right), name=source.name))
+        denied(action(p, sub, 1, "trial"))
+        print("014 AC-1/5 · subfolder read verified ·", result.stdout.strip())
         action(p, right, 0)
         action(p, right, 1, writable=True)
         env.pop("PANEL_CONNECTION")

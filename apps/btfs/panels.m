@@ -244,8 +244,10 @@ static NSString *report(NSDictionary *p) {
         [request addEntriesFromDictionary:@{@"op":@"configure",@"kind":@"local",@"alias":alias.stringValue,
             @"production":@(prod.state == NSControlStateValueOn),@"online":@(online.state == NSControlStateValueOn),
             @"writable":@(write.state == NSControlStateValueOn && (!prod.state || [p[@"production"] boolValue]))}];
-    } else if (choice == 2) request[@"op"] = @"probe";
-    else {
+    } else if (choice == 2) {
+        [request addEntriesFromDictionary:@{@"op":@"probe", @"root":p[@"root"],
+            @"path":path, @"name":self.tab[@"choice"]}];
+    } else {
         request[@"op"] = @"trial";
         NSDictionary *plan = call(request);
         if (!plan[@"token"]) { self.owner.notice.stringValue = plan[@"error"]; return; }
