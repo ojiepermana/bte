@@ -36,10 +36,10 @@ Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang s
 **Done when:** Registrasi gagal, jeda, restart, versi tak cocok atau penanda yatim tidak membebaskan file secara sepihak. Pindah, timpa, rename induk dan hapus tertahan sampai pemeriksaan ulang. Tidak ada antrean atau rahasia bersama.
 
 - [x] Rancang (spec): `/architect Reservasi file lintas worker` · [0003](../specs/bte/0003-reservasi-lokal.md)
-- [ ] /develop Reservasi file lintas worker
-    - [ ] Pembaca dan mutasi (AC-1)
-    - [ ] Pemulihan dan isolasi (AC-2)
-- [ ] /check verify
+- [x] /develop Reservasi file lintas worker
+    - [x] Pembaca dan mutasi (AC-1)
+    - [x] Pemulihan dan isolasi (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -51,10 +51,10 @@ Pertahankan pilihan nama baru sebagai bawaan, dengan tanya, lewati, bandingkan d
 **Done when:** Konflik kapitalisasi, Unicode, alias, tautan berputar, jalur keluar akar dan tujuan di dalam pohon sumber terdeteksi. Sesudah crash nama tetap sama. Slot yang direbut atau tanpa jaminan aman menghentikan publikasi.
 
 - [x] Rancang (spec): `/architect Nama akhir terlindungi` · [0003](../specs/bte/0003-reservasi-lokal.md)
-- [ ] /develop Nama akhir terlindungi
-    - [ ] Kebijakan nama (AC-3)
-    - [ ] Publikasi dan restart (AC-4)
-- [ ] /check verify
+- [x] /develop Nama akhir terlindungi
+    - [x] Kebijakan nama (AC-3)
+    - [x] Publikasi dan restart (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
