@@ -91,3 +91,38 @@ Pemeriksaan statis atas diff dan skenario regresi mengonfirmasi perbaikan BUG-00
 ## Cakupan uji
 
 Tinjauan ini memeriksa kode, runner dan laporan pengembangan. Runner meliputi putus saat migrasi v2, kegagalan commit kedua, SIGKILL di sekitar publikasi dan pelepasan, serta verifikasi bertahap. Pengujian Buka lokasi saat ini memakai file 262144 byte dan menguji penghapusan riwayat.
+
+# Tinjauan ketiga, main, 2026-12-28
+
+**Peninjau** GPT-6 melalui subagen terpisah. Penulis memakai gpt-6.3-astra. Keduanya masih satu keluarga model.
+
+**Cakupan** 25 berkas, main `bc73af7` terhadap `5fb21bc`
+
+**Putusan** Disetujui dengan catatan kecil (Approve with nits)
+
+## Ringkasan
+
+Perbaikan BUG-005 di `apps/bdsm/public.m:210` menghapus pembacaan seluruh isi saat memilih lokasi. Worker mencocokkan generasi selesai, riwayat, perangkat, inode, panjang, pemilik dan jumlah tautan sebelum meminta Finder memilih berkas. Pembuktian isi sebelum publikasi tetap berjalan bertahap. Tinjauan AC-1 sampai AC-4 dan perbaikan BUG-001 sampai BUG-006 tidak menemukan penghambat tersisa.
+
+## Temuan kecil
+
+### 🟡 Uji Buka lokasi belum mengukur waktu respons status, `tests/macos/download.py:299`
+
+**Masalah** Uji menunggu balasan Buka lokasi sebelum meminta status. Status aktif hanya membuktikan bahwa GET kedua masih berlangsung sesudah permintaan pertama.
+
+**Dampak** Pembacaan sinkron yang kembali masuk dapat lolos pada mesin yang membaca 32 MiB dengan cepat. Uji juga dapat lolos saat layanan sempat melampaui tenggat satu detik untuk jendela.
+
+**Saran** Masukkan probe serentak dari laporan pengembangan ke runner. Ukur waktu balasan status saat Buka lokasi berlangsung dan periksa tenggat jendela. Pertahankan pemeriksaan file pengganti.
+
+## Kekuatan
+
+* Fase pendaftaran dan pelepasan hak dipulihkan sebelum pencocokan global. Uji dua restart membandingkan seluruh hak milik unduhan sebelumnya.
+* Konflik slot mempertahankan berkas pesaing dan mengizinkan unduhan lain selesai. Jeda yang kehilangan aliran menawarkan unduhan baru serta mempertahankan bagian lama.
+
+## Cakupan uji
+
+Tinjauan statis ini memeriksa diff, kode, spesifikasi, runner dan laporan pengembangan. Runner menguji panel tiga baris, GET nyata, respons gagal, bukti penerbit, migrasi v2, penghentian proses di batas commit dan satu evaluasi tanpa rencana. Laporan pengembangan mencatat tiga probe Buka lokasi dan status selama GET kedua dengan waktu 74,85 hingga 132,08 ms. Profil uji melewati pemilihan visual Finder.
+
+## Konfirmasi model oleh koordinator
+
+Identitas generik GPT-6 yang dilaporkan sendiri oleh subagent di atas tidak membedakan keluarga pada kebijakan routing. Catatan turn_context Codex untuk ketiga peninjau menunjukkan gpt-6.2-sol high. Penulis sumber adalah gpt-6.3-astra. Workflow mencatat tiga observasi Sol, independen dari Astra. Catatan kecil tentang waktu respons dicakup probe manual terpisah. Penambahan pengukuran waktu ke runner tetap ditunda.

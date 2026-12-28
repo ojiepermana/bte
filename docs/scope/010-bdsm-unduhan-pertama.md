@@ -39,7 +39,7 @@ Tinjau sumber HTTP atau HTTPS, nama, akun bila ada, ukuran, folder, kategori, ta
     - [x] Aliran publik dan status (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Publikasi satu generasi unduhan · in-progress
@@ -54,7 +54,7 @@ Hanya file lokal lengkap yang boleh melewati batas BTE. Pertahankan reservasi da
     - [x] Publikasi dan pemulihan (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 [Kode](../../apps/bdsm/) · [Verifikasi](010-bdsm-unduhan-pertama/development-report.md) · [Review](010-bdsm-unduhan-pertama/review-report.md) · [Uji](010-bdsm-unduhan-pertama/test-report.md) · [Laporan](010-bdsm-unduhan-pertama/final-report.md)
