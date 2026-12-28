@@ -67,3 +67,24 @@ BUG-005 dan BUG-006 lulus uji ulang. Pemeriksaan revisi per halaman menyisakan s
 ## Test coverage
 
 `python3 tests/macos/inventory.py` keluar 0 pada macOS arm64. Pohon 300 tingkat dengan 9.301 entri selesai, waktu IPC terlama 0,060 detik. Folder dengan mode 0100 muncul sekali dengan jenis dan alasan. Uji juga meliputi filter, pilihan, penghentian, revisi file terakhir saat verifikasi, checksum, persetujuan, izin dan reservasi sesudah worker berhenti. Percobaan tambahan di atas menggunakan IPC lokal, profil sintetis dan direktori sementara privat.
+
+# Review ketiga, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol high (penulis gpt-6.3-astra)
+**Scope**: 20 berkas, main `8c5bb5a..9126b9a`, tugas files
+**Verdict**: Approve
+
+## Summary
+
+BUG-005, BUG-006 dan BUG-007 lulus uji ulang. Peninjauan AC-1 sampai AC-4 pada pohon lokal stabil yang dikendalikan pengguna menghasilkan nol temuan Blocker, Major, Minor dan Nit. Kotak desain dan pengembangan pada scope 017 sudah dicentang.
+
+## Strengths
+
+- Di `apps/btfs/inventory.m:138` dan `apps/btfs/inventory.m:246`, worker memeriksa lagi seluruh revisi memakai deskriptor akar sebelum menyatakan hasil lengkap. Batas pemeriksaan 1,5 detik menghasilkan status parsial jika waktu habis.
+- Di `apps/btfs/inventory.m:325`, worker memeriksa ulang leluhur, induk dan sasaran saat transaksi penulis registri masih aktif. Panel meninjau revisi satu file untuk subset Salin di `apps/btfs/panels.m:542`.
+
+## Test coverage
+
+`python3 tests/macos/inventory.py` keluar 0 pada macOS arm64. Untuk BUG-005, pohon 300 tingkat dengan 9.301 entri selesai dengan waktu IPC terlama 0,060 detik. Untuk BUG-006, folder mode 0100 muncul sekali dengan jenis dan alasan. Uji AppKit mencakup filter, jumlah unik, pembuatan folder, pilihan sesudah batal dan tinjauan subset Salin. Uji worker mencakup checksum, persetujuan khusus hapus, profil produksi sintetis, perubahan revisi dan reservasi aktif setelah interupsi.
+
+Untuk BUG-007 saya menjalankan tiga sesi IPC tambahan pada 531 file. Halaman 34 memuat lima baris terakhir dan memulai verifikasi. Dalam sesi terpisah saya menulis tujuh byte ke file pertama dan terakhir saat verifikasi aktif. Pada kedua sesi, halaman 36 memberi alasan `Isi berubah`, status parsial dan penolakan token `mkdir`. Kontrol tanpa perubahan selesai pada halaman 36 dengan token tinjauan. Worker juga menahan rename dan hapus folder berisi file pada pemindaian nonrekursif serta menolak token hapus setelah restart. Semua percobaan memakai profil sintetis dan direktori sementara privat pada Mac lokal.
