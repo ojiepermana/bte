@@ -43,3 +43,21 @@ python3 tests/macos/verify.py
 ```
 
 [Panduan uji macOS](tests/macos/README.md) menjelaskan cara kerja pengujian, penggunaan folder sementara, dan batas verifikasi.
+
+## Pemeriksaan workspace
+
+Dari root checkout bersih di Mac Apple Silicon, gunakan Blood 0.0.23, Python 3.9+ dan Command Line Tools. Build desktop pertama memerlukan akses ke paket Blood di `package.lock`.
+
+```sh
+python3 tools/check.py
+```
+
+Perintah ini berhenti pada kegagalan pertama dengan status bukan nol. Contohnya, `FAIL [btfs] check` berarti pemeriksaan tipe BTFS gagal. Pilih satu jalur untuk diagnosis.
+
+| Argumen | Cakupan |
+|---|---|
+| `bte` | Paket inti mandiri, luring, tanpa UI. Periksa tipe, lint dan jalankan tes tanpa cache hasil. |
+| `bdsm` atau `btfs` | Periksa tipe, lint dan build satu host beserta desktop bersama. |
+| `workspace` | Periksa tipe dan lint seluruh anggota dengan manifest asli, lalu build konsumen probe. |
+
+Semua build memakai salinan sementara. Perubahan lock di salinan menggagalkan pemeriksaan. Bila keanggotaan atau dependensi berubah, perbarui juga daftar masukan di [skrip](tools/check.py). Ikuti [standar kode](AGENTS.md). Untuk menguji jendela dan restart gunakan [uji grafis terpisah](tests/macos/README.md).
