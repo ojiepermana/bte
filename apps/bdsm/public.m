@@ -209,7 +209,8 @@ bool recover_public(void) {
 
 bool reveal_public(Number id) {
     @autoreleasepool {
-        sqlite3_stmt *s = query("SELECT a.path,a.device,a.inode,a.length,a.sha256 FROM artifacts a "
+        sqlite3_stmt *s = query("SELECT a.path,a.device,a.inode,a.length FROM artifacts a "
+            "JOIN downloads d ON d.id=a.download AND d.generation=a.generation AND d.state='done' "
             "JOIN history h ON h.path=a.path WHERE a.download=?", id);
         if (!s) return false;
         NSString *path = field(s, 0);
@@ -217,7 +218,9 @@ bool reveal_public(Number id) {
         struct stat st;
         bool ok = fd >= 0 && !fstat(fd, &st) && S_ISREG(st.st_mode) &&
             st.st_dev == sqlite3_column_int64(s, 1) && st.st_ino == (ino_t)sqlite3_column_int64(s, 2) &&
-            st.st_size == sqlite3_column_int64(s, 3) && matches(fd, 0, st.st_size, field(s, 4).UTF8String);
+            st.st_size == sqlite3_column_int64(s, 3) && st.st_nlink == 1 && st.st_uid == geteuid();
+        // Finder selects the recorded object. This action neither consumes
+        // its contents nor authorizes a transfer or execution.
         if (fd >= 0) close(fd);
         sqlite3_finalize(s);
         if (ok && !testing) [NSWorkspace.sharedWorkspace activateFileViewerSelectingURLs:@[[NSURL fileURLWithPath:path]]];

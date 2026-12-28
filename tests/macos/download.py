@@ -33,9 +33,14 @@ class Server(BaseHTTPRequestHandler):
             self.end_headers()
             return
         self.send_response(206 if self.path == "/partial" else 200)
+        if self.path == "/large":
+            self.send_header("Content-Length", str(128 * len(BODY)))
+            self.end_headers()
+            for _ in range(128):
+                self.wfile.write(BODY)
+            return
         if self.path != "/unknown":
             self.send_header("Content-Length", str(len(BODY)))
-        if self.path != "/unknown":
             digest = SHA if self.path != "/wrong" else bytes(32)
             self.send_header("Content-Digest", "sha-256=:" + b64encode(digest).decode() + ":")
         self.end_headers()
@@ -284,6 +289,24 @@ def slow_verify(root, server):
     print("AC-3 independent GET and status while verifying")
 
 
+def reveal(root, server):
+    p = Profile(root, "reveal")
+    with p.worker():
+        fetch(p, server.url + "/large", "large.bin")
+        until(lambda: p.query("SELECT state FROM downloads") == [("done",)], "large download")
+        fetch(p, server.url + "/pause", "during.bin")
+        until(lambda: any(f.stat().st_size for f in (p.root / "work").iterdir()), "concurrent GET")
+        require(fields(p.client("--reveal", "1"))["proof"] == "1", "reveal large result")
+        require(fields(p.client("--status", "2"))["state"] == "active", "status blocked")
+        path = root / "large.bin"
+        path.rename(root / "original.bin")
+        with path.open("wb") as replacement:
+            replacement.truncate(len(BODY) * 128)
+        require("missing" in p.client("--reveal", "1", ok=False), "accepted replacement")
+        p.quit()
+    print("AC-4 reveal 32 MiB during GET, status active, same-size replacement refused")
+
+
 def upgrade(root):
     p = Profile(root, "upgrade")
     with p.worker():
@@ -314,6 +337,7 @@ def main():
         server, other, tls = serve(root), serve(root), serve(root, True)
         server.target = other.url
         try:
+            reveal(root, server)
             upgrade(root)
             registration(root, server)
             interrupted(root, server)

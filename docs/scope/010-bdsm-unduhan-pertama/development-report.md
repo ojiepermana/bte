@@ -16,3 +16,7 @@ Subagent Developer menjalankan download.py dan worker.py dengan exit 0. Regresi 
 ## Perbaikan setelah review 6360e09
 
 [BUG-002](bugs/BUG-002.md) sampai [BUG-006](bugs/BUG-006.md) diuji di utas utama. python3 tests/macos/download.py keluar 0. Pendaftaran dan pelepasan yang terputus pulih sebelum pemeriksaan global. Dua restart mempertahankan hak pekerjaan lama. Slot yang direbut hanya menahan satu pekerjaan, sedangkan unduhan independen selesai. Jeda mempertahankan 1000 byte dan menawarkan unduhan baru saat aliran hilang. Pembacaan ulang 4096 byte per langkah saat uji tetap melayani status dan GET kedua. Penolakan slot tidak meninggalkan bagian baru. Cadangan v2 dan pemulihan migrasi v3 lulus. python3 tools/check.py bdsm dan python3 tests/macos/worker.py keluar 0 sebelum penyesuaian urutan terakhir.
+
+## Buka lokasi
+
+Sesudah review kedua, Developer baru menjalankan python3 tests/macos/download.py dengan exit 0. Dalam tiga probe terpisah terhadap hasil 32 MiB, reveal dan status serentak selesai dalam 132,08 ms, 101,52 ms dan 74,85 ms selama GET kedua aktif. Pengganti berukuran sama ditolak. Pemilihan Finder dilewati oleh profil uji.
