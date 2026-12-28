@@ -35,9 +35,9 @@ Pengembang dapat memakai library yang sama dari host berbeda tanpa memanggil apl
 **Done when:** Konsumen tanpa UI dapat memuat konfigurasi adapter sendiri. Versi BTE, adapter, IPC dan format reservasi bisa dikenali. Perubahan makna membutuhkan versi mayor serta jalur migrasi. B05 dan TF01 memeriksa paket saat kandidat tersedia.
 
 - [x] Rancang (spec): `/architect Batas host dan versi BTE` · [0001](../specs/bte/0001-kontrak-transfer.md)
-- [ ] /develop Batas host dan versi BTE
-    - [ ] Konfigurasi dan versi di probe (AC-1)
-- [ ] /check verify
+- [x] /develop Batas host dan versi BTE
+    - [x] Konfigurasi dan versi di probe (AC-1)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -49,9 +49,9 @@ Bedakan identitas file dari namanya dan kaitkan tujuan dengan versi profil, akun
 **Done when:** Alias sumber ditolak. Penggantian revisi berukuran sama menggagalkan lanjut. Pergantian akun, endpoint atau volume membatalkan bukti lama dan meminta izin baru.
 
 - [x] Rancang (spec): `/architect Identitas sumber dan tujuan` · [0001](../specs/bte/0001-kontrak-transfer.md)
-- [ ] /develop Identitas sumber dan tujuan
-    - [ ] Identitas dan validitas bukti (AC-2)
-- [ ] /check verify
+- [x] /develop Identitas sumber dan tujuan
+    - [x] Identitas dan validitas bukti (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -63,9 +63,9 @@ Tampilkan biaya dan konflik sebelum mengikat grup, revisi, tujuan unik, mode, re
 **Done when:** Simulasi tanpa tulis menyebut arah, byte, ruang, koneksi dan sebab penolakan. Nilai tak diketahui tetap jelas. Permintaan identik memakai ID lama, muatan berbeda dengan ID sama ditolak dan aturan baru tidak mengalihkan rencana.
 
 - [x] Rancang (spec): `/architect Pratinjau dan rencana tetap` · [0001](../specs/bte/0001-kontrak-transfer.md)
-- [ ] /develop Pratinjau dan rencana tetap
-    - [ ] Biaya dan pembekuan atomik (AC-3, AC-4)
-- [ ] /check verify
+- [x] /develop Pratinjau dan rencana tetap
+    - [x] Biaya dan pembekuan atomik (AC-3, AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
