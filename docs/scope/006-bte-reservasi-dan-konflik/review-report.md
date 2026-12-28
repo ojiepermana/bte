@@ -30,3 +30,25 @@ Penanda SQLite menjaga hak pembaca setelah proses berhenti. Publikasi memeriksa 
 
 ## Test coverage
 Tes Blood mencakup pembagian hak dan persetujuan revisi. Probe macOS menguji SIGKILL, pemulihan, balapan penulis, Unicode dan perubahan induk. Tiga kasus di atas belum tercakup pada SHA yang diperiksa. Saya meninjau hasil pengembangan dan memeriksa perilaku pemisah lewat Swift secara langsung.
+
+# Review, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol (author on gpt-6.3-astra)
+**Scope**: 14 files, main vs origin/main, 934d90f..e96a2c0a5a656da14c4ffb6759d0684f8697b59b
+**Verdict**: Changes requested
+
+## Summary
+Ketiga temuan pada 7cc9089 sudah diperbaiki. Pemisah diperiksa per byte, parsial dapat diisi sesudah restart dan kedua objek harus mengizinkan pembacaan saat dibandingkan. Uji regresi pengisian masih melewatkan penolakan isi yang salah pada objek yang benar.
+
+## Major
+### 🟠 Verifikasi isi negatif belum diuji, `tests/macos/reservations.py:106`
+**Problem**: Kasus fill menulis byte yang sesuai. Kasus swap mengganti inode sehingga berhenti sebelum verifyContent pada `shared/macos/Publication.swift:113`. Kasus changed juga berhenti lebih dahulu karena revisi sumber berubah. Semua tes ini masih bisa lulus jika pemeriksaan isi dihapus.
+**Why it matters**: Setelah BUG-002, ukuran dan waktu parsial memang boleh berubah. Pemeriksaan isi kini menjadi syarat penting untuk mencegah publikasi salinan rusak dengan identitas yang cocok.
+**Suggested fix**: Setelah restart, isi parsial yang sama dengan byte salah berukuran sama. Pastikan publikasi tertahan, tujuan dan niat belum tercipta serta parsial tetap utuh. Kemudian isi dengan byte benar dan buktikan nama semula berhasil dipublikasikan.
+
+## Strengths
+- Perbandingan memeriksa hak baca sumber dan tujuan melalui alias selama transaksi penulis.
+- Pembekuan memisahkan identitas parsial dari metadata sesudah pengisian dan memeriksa revisi lagi setelah verifikasi.
+
+## Test coverage
+Saya meninjau diff penuh, laporan pengembangan dan tes AC-1 sampai AC-4 secara statis. Regresi BUG-001 sampai BUG-003 sesuai dengan jalur perbaikannya. Laporan pengembangan mencatat 21 tes Blood dan empat kelompok probe macOS lulus pada 6651d9a. Cabang gagal verifikasi isi parsial memerlukan kasus tersendiri.
