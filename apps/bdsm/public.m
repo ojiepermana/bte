@@ -83,20 +83,40 @@ static bool hold(Number id, const char *reason) {
 
 // The commit following rename is also the recovery path. A ready intent
 // binds both names, both parent and file identities, and the flushed digest.
-static bool publish(Number id) {
+static bool unchanged(const struct stat *a, const struct stat *b) {
+    return a->st_dev == b->st_dev && a->st_ino == b->st_ino && a->st_size == b->st_size &&
+        a->st_ctimespec.tv_sec == b->st_ctimespec.tv_sec && a->st_ctimespec.tv_nsec == b->st_ctimespec.tv_nsec;
+}
+
+// In this scope a complete representation has one contiguous receipt.
+static bool coverage(Number id, Number length, NSString *digest) {
+    sqlite3_stmt *s = query("SELECT count(*),start,length,sha256 FROM segments WHERE download=?", id);
+    if (!s) return false;
+    bool ok = length == 0 ? sqlite3_column_int64(s, 0) == 0 :
+        sqlite3_column_int64(s, 0) == 1 && sqlite3_column_int64(s, 1) == 0 &&
+        sqlite3_column_int64(s, 2) == length && [digest isEqual:field(s, 3)];
+    sqlite3_finalize(s);
+    return ok;
+}
+
+static bool publish(Number id, const struct stat *verified) {
     sqlite3_stmt *s = query("SELECT folder,p.device,p.inode,filename,owner,digest,publisher,"
-        "name,d.device,d.inode,d.length,d.progress,d.size,d.generation,d.state "
+        "name,d.device,d.inode,d.length,d.progress,d.size,d.generation,d.state,d.reason "
         "FROM public_files p JOIN downloads d ON d.id=p.download WHERE download=?", id);
     if (!s) return false;
     NSString *folder = field(s, 0), *name = field(s, 3), *owner = field(s, 4);
     NSString *digest = field(s, 5), *publisher = field(s, 6), *part = field(s, 7);
-    NSString *state = field(s, 14);
+    NSString *state = field(s, 14), *reason = field(s, 15);
     Number device = sqlite3_column_int64(s, 1), parent = sqlite3_column_int64(s, 2);
     Number dev = sqlite3_column_int64(s, 8), ino = sqlite3_column_int64(s, 9);
     Number length = sqlite3_column_int64(s, 10), progress = sqlite3_column_int64(s, 11);
     Number size = sqlite3_column_int64(s, 12), generation = sqlite3_column_int64(s, 13);
     sqlite3_finalize(s);
     if (!slot(name) || !slot(part) || !folder.isAbsolutePath || !owner.length) return false;
+    // No stream is permitted before the registration acknowledgement.
+    // An interrupted preparation can have either zero or all remote markers.
+    if ([reason isEqual:@"registering"] && [state isEqual:@"waiting"] && !digest && !length)
+        return release_rights(id, owner) && hold(id, "restart");
     if ([state isEqual:@"done"]) {
         sqlite3_stmt *proof = query("SELECT 1 FROM artifacts a JOIN evaluations e ON e.artifact=a.id "
             "AND e.generation=a.generation JOIN downloads d ON d.id=a.download AND d.generation=a.generation "
@@ -118,27 +138,34 @@ static bool publish(Number id) {
     if (moved) fd = openat(dir, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     bool ok = fd >= 0 && !fstat(fd, &before) && S_ISREG(before.st_mode) &&
         before.st_nlink == 1 && before.st_uid == geteuid() && !(before.st_mode & 077) &&
-        before.st_dev == dev && before.st_ino == (ino_t)ino && before.st_size >= length &&
-        ranges(fd, id, length, progress);
+        before.st_dev == dev && before.st_ino == (ino_t)ino && before.st_size >= length;
+    if (ok && !digest) ok = ranges(fd, id, length, progress);
     if (ok && digest) ok = length == progress && length == size && before.st_size == length &&
-        (!publisher || [publisher isEqual:digest]) && matches(fd, 0, length, digest.UTF8String);
+        (!publisher || [publisher isEqual:digest]) && coverage(id, length, digest) &&
+        (verified ? unchanged(verified, &before) : matches(fd, 0, length, digest.UTF8String));
     sqlite3 *registry = ok ? lock_registry(false) : NULL;
     ok = ok && registry && receipt(id, owner, public_rights(work, final, &before)) &&
         !fstat(fd, &after) && after.st_ctimespec.tv_sec == before.st_ctimespec.tv_sec &&
         after.st_ctimespec.tv_nsec == before.st_ctimespec.tv_nsec;
-    if (ok && digest) {
+    bool conflict = ok && !moved && !fstatat(dir, name.fileSystemRepresentation, &st, AT_SYMLINK_NOFOLLOW);
+    bool frozen = !moved && [reason isEqual:@"slot"];
+    if (ok && digest && !conflict && !frozen && ![state isEqual:@"paused"]) {
         if (!moved) {
             ok = !renameatx_np(AT_FDCWD, work.fileSystemRepresentation, dir,
                                name.fileSystemRepresentation, RENAME_EXCL);
+            if (!ok && errno == EEXIST) conflict = true;
             if (ok) test_stop("renamed");
         }
         ok = ok && !fsync(dir) && !lstat(final.fileSystemRepresentation, &st) &&
             st.st_dev == dev && st.st_ino == (ino_t)ino && st.st_nlink == 1 && st.st_size == length &&
-            matches(fd, 0, length, digest.UTF8String);
+            st.st_mtimespec.tv_sec == before.st_mtimespec.tv_sec &&
+            st.st_mtimespec.tv_nsec == before.st_mtimespec.tv_nsec;
     }
     sqlite3_close(registry);
     if (fd >= 0) close(fd);
     close(dir);
+    if (ok && (frozen || [state isEqual:@"paused"])) return true;
+    if (conflict) return [reason isEqual:@"slot"] || hold(id, "slot");
     if (!ok) return false;
     if (!digest) return [state isEqual:@"waiting"] || [state isEqual:@"paused"] || hold(id, "restart");
     const char *path = final.fileSystemRepresentation;
@@ -158,18 +185,26 @@ static bool publish(Number id) {
     return release_rights(id, owner);
 }
 
-bool recover_public(void) {
-    @autoreleasepool {
-        Number last = 0;
-        while (true) {
-            sqlite3_stmt *s = query("SELECT coalesce(min(download),0) FROM public_files WHERE released=0 AND download>?", last);
+static bool recover_phase(const char *sql) {
+    Number last = 0;
+    while (true) {
+        @autoreleasepool {
+            sqlite3_stmt *s = query(sql, last);
             if (!s) return false;
             last = sqlite3_column_int64(s, 0);
             sqlite3_finalize(s);
             if (!last) return true;
-            if (!publish(last)) return false;
+            if (!publish(last, NULL)) return false;
         }
     }
+}
+
+bool recover_public(void) {
+    // Settle every interrupted cross-database commit before receipt() checks
+    // the whole registry, including owners with larger download identifiers.
+    return recover_phase("SELECT coalesce(min(download),0) FROM public_files JOIN downloads ON id=download "
+                         "WHERE released=0 AND download>? AND (state='done' OR (state='waiting' AND reason='registering'))") &&
+        recover_phase("SELECT coalesce(min(download),0) FROM public_files WHERE released=0 AND download>?");
 }
 
 bool reveal_public(Number id) {
@@ -197,12 +232,23 @@ bool reveal_public(Number id) {
     Number identifier, bytes, saved, timestamp;
     CC_SHA256_CTX hash;
     NSString *publisher;
-    BOOL paused;
+    BOOL paused, verifying;
+    struct stat original;
+    Number offset;
+    NSString *expected;
+    CC_SHA256_CTX readback;
+    NSString *unregistered;
 }
 @end
 @implementation PublicStream
 - (void)dealloc {
     if (easy) curl_easy_cleanup(easy);
+    if (fd >= 0 && unregistered) {
+        struct stat opened, path;
+        if (!fstat(fd, &opened) && !lstat(unregistered.fileSystemRepresentation, &path) &&
+            unchanged(&opened, &path) && !opened.st_size && opened.st_nlink == 1)
+            unlink(unregistered.fileSystemRepresentation);
+    }
     if (fd >= 0) close(fd);
 }
 @end
@@ -229,6 +275,7 @@ static bool checkpoint(PublicStream *stream, bool complete) {
     if (fsync(stream->fd) || (complete && ((expected >= 0 && length != expected) ||
         (stream->publisher && ![stream->publisher isEqual:digest])))) return false;
     if (complete) {
+        stream->expected = digest;
         char origin[128];
         snprintf(origin, sizeof origin, "0081;%lx;BDSM;", (unsigned long)time(NULL));
         if (fsetxattr(stream->fd, "com.apple.quarantine", origin, strlen(origin), 0, 0) && errno != ENOTSUP)
@@ -327,6 +374,7 @@ static const char *begin(NSDictionary *options, Number *id) {
     if (!multi || streams.count >= 16) return "unavailable";
     PublicStream *stream = [PublicStream new];
     stream->fd = open(work.fileSystemRepresentation, O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW_ANY, 0600);
+    stream->unregistered = work;
     if (stream->fd < 0 || fstat(stream->fd, &file) || file.st_dev != parent.st_dev) return "folder";
     stream->easy = curl_easy_init();
     CURL *easy = stream->easy;
@@ -343,9 +391,14 @@ static const char *begin(NSDictionary *options, Number *id) {
         curl_easy_setopt(easy, CURLOPT_PRIVATE, (__bridge void *)stream)) return "unavailable";
     sqlite3 *db = lock_registry(true);
     if (!db) return "occupied";
+    struct stat current;
+    if (!lstat(final.fileSystemRepresentation, &current) || errno != ENOENT) {
+        sqlite3_close(db);
+        return "occupied";
+    }
     bool ok = execute("BEGIN IMMEDIATE") &&
-        run("INSERT INTO downloads(revision,representation,name,device,inode,length,state)"
-            " VALUES(%Q,'identity',%Q,%lld,%lld,0,'active')", revision.UTF8String, part.UTF8String,
+        run("INSERT INTO downloads(revision,representation,name,device,inode,length,state,reason)"
+            " VALUES(%Q,'identity',%Q,%lld,%lld,0,'waiting','registering')", revision.UTF8String, part.UTF8String,
             (Number)file.st_dev, (Number)file.st_ino);
     *id = sqlite3_last_insert_rowid(store);
     ok = ok && run("INSERT INTO public_files(download,folder,device,inode,filename,category,tag,priority,owner)"
@@ -353,13 +406,23 @@ static const char *begin(NSDictionary *options, Number *id) {
                    (Number)parent.st_dev, (Number)parent.st_ino, name.UTF8String, category.UTF8String,
                    tag.UTF8String, priority.UTF8String, owner.UTF8String) &&
         apply_rights(db, *id, owner, public_rights(work, final, &file)) &&
-        execute("COMMIT") && !sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
-    sqlite3_close(db);
+        execute("COMMIT");
     if (!ok) {
-        if (sqlite3_get_autocommit(store)) return "save-failed";
+        sqlite3_close(db);
         execute("ROLLBACK");
         return "occupied";
     }
+    stream->unregistered = nil;
+    test_stop("registering");
+    ok = !(testing && getenv("BDSM_TEST_REGISTRY_FAIL")) && !sqlite3_exec(db, "COMMIT", NULL, NULL, NULL);
+    sqlite3_close(db);
+    test_stop("registered");
+    if (!ok) {
+        if (!release_rights(*id, owner) || !hold(*id, "restart")) return "save-failed";
+        return "occupied";
+    }
+    if (!receipt(*id, owner, public_rights(work, final, &file)) ||
+        !run("UPDATE downloads SET state='active',reason=NULL WHERE id=%lld", *id)) return "save-failed";
     stream->identifier = *id;
     CC_SHA256_Init(&stream->hash);
     stream->timestamp = now();
@@ -388,16 +451,41 @@ bool public_live(Number id) {
 bool pause_public(Number id, bool paused) {
     for (PublicStream *s in streams) {
         if (s->identifier == id) {
-            if (curl_easy_pause(s->easy, paused ? CURLPAUSE_RECV : CURLPAUSE_CONT)) return false;
+            if (!s->verifying && curl_easy_pause(s->easy, paused ? CURLPAUSE_RECV : CURLPAUSE_CONT)) return false;
             s->paused = paused;
         }
     }
     return true;
 }
 
+// Yield to the local socket after each block. A completed curl handle is
+// detached while its descriptor remains pinned through the final check.
+static bool verify_step(PublicStream *s) {
+    unsigned char buffer[256 * 1024];
+    Number remaining = s->bytes - s->offset;
+    if (remaining) {
+        size_t limit = testing && getenv("BDSM_TEST_SLOW_VERIFY") ? 4096 : sizeof buffer;
+        ssize_t count = pread(s->fd, buffer, MIN((Number)limit, remaining), s->offset);
+        if (count <= 0) { hold(s->identifier, "read"); return false; }
+        CC_SHA256_Update(&s->readback, buffer, (CC_LONG)count);
+        s->offset += count;
+        if (s->offset < s->bytes) return true;
+    }
+    unsigned char digest[32];
+    CC_SHA256_Final(digest, &s->readback);
+    if (![s->expected isEqual:hexDigest(digest)] || !publish(s->identifier, &s->original))
+        hold(s->identifier, "slot");
+    return false;
+}
+
 bool pump_public(void) {
     @autoreleasepool {
         if (!streams.count) return false;
+        for (PublicStream *s in [streams copy]) {
+            if (s->verifying && !s->paused && !verify_step(s)) {
+                [streams removeObject:s];
+            }
+        }
         int running, pending;
         CURLMcode result = curl_multi_perform(multi, &running);
         CURLMsg *msg;
@@ -410,9 +498,14 @@ bool pump_public(void) {
             curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &code);
             bool ready = msg->data.result == CURLE_OK && code == 200 && checkpoint(s, true);
             curl_multi_remove_handle(multi, s->easy);
-            if (ready) test_stop("verified");
-            if (!ready || !publish(s->identifier)) hold(s->identifier, ready ? "slot" : "response");
-            [streams removeObject:s];
+            if (ready && !fstat(s->fd, &s->original)) {
+                test_stop("verified");
+                CC_SHA256_Init(&s->readback);
+                s->verifying = YES;
+            } else {
+                hold(s->identifier, "response");
+                [streams removeObject:s];
+            }
         }
         if (result != CURLM_OK) stop_public();
         return streams.count > 0;
@@ -421,8 +514,10 @@ bool pump_public(void) {
 
 void stop_public(void) {
     for (PublicStream *s in streams) {
-        curl_multi_remove_handle(multi, s->easy);
-        checkpoint(s, false);
+        if (!s->verifying) {
+            curl_multi_remove_handle(multi, s->easy);
+            checkpoint(s, false);
+        }
         if (!s->paused) hold(s->identifier, "restart");
     }
     [streams removeAllObjects];

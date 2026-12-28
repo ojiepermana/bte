@@ -120,7 +120,11 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
             if id == 0 {
                 v.text_box("empty", "Belum ada unduhan tersimpan di profil ini.", .Fill, .Fixed { pt: 36.0 }, line)
             } else {
-                let label = if s.proof == 2 { "Selesai · SHA256 penerbit cocok" }
+                let label = if s.proof == 3 { "Dijeda · perlu sumber dan nama baru" }
+                            else if s.proof == 4 { "Tertahan · periksa nama dan isi" }
+                            else if s.proof == 5 { "Respons atau penulisan gagal" }
+                            else if s.proof == 6 { "Terputus · perlu unduhan baru" }
+                            else if s.proof == 2 { "Selesai · SHA256 penerbit cocok" }
                             else if s.proof == 1 { "Selesai · transport lengkap" }
                             else { status(s.state) }
                 v.text_box("job", "Unduhan $id   ·   $label   ·   $progress byte   ·   Versi $version", .Fill, .Fixed { pt: 36.0 }, line)
@@ -129,7 +133,8 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
                 action(mut v, "add", "Unduhan baru", button, .Request(NEW, -1))
                 if s.state == 5 && s.proof > 0 { action(mut v, "show", "Buka lokasi", button, .Request(REVEAL, id)) }
                 if s.state == 1 || s.state == 2 { action(mut v, "pause", "Jeda", button, .Request(PAUSE, id)) }
-                if s.state == 3 { action(mut v, "resume", "Lanjutkan", button, .Request(RESUME, id)) }
+                if s.proof >= 3 { action(mut v, "restart", "Unduh ulang", button, .Request(NEW, -1)) }
+                if s.state == 3 && s.proof == 0 { action(mut v, "resume", "Lanjutkan", button, .Request(RESUME, id)) }
                 if count > 1 { action(mut v, "next", "Berikutnya", button, .Request(NEXT, id)) }
                 action(mut v, "preview", "Pratinjau diagnostik", button, .Request(PREVIEW, -1))
                 if history > 0 { action(mut v, "clear", "Hapus riwayat", button, .Request(CLEAR, -1)) }

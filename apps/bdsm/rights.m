@@ -128,7 +128,9 @@ NSDictionary *public_rights(NSString *work, NSString *final, struct stat *file) 
     BOOL moved = lstat(work.fileSystemRepresentation, &st) != 0;
     if (moved && errno != ENOENT) return nil;
     NSString *present = moved ? final : work, *absent = moved ? work : final;
-    if (!lstat(absent.fileSystemRepresentation, &st) || errno != ENOENT) return nil;
+    // A rival at the destination does not invalidate the original slot key.
+    // Publication checks occupancy separately under this same registry lock.
+    if (moved && (!lstat(absent.fileSystemRepresentation, &st) || errno != ENOENT)) return nil;
     NSMutableDictionary *rights = [required_rights(present.fileSystemRepresentation, file, true) mutableCopy];
     if (!rights) return nil;
     NSString *parent = absent.stringByDeletingLastPathComponent;

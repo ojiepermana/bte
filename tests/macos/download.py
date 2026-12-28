@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import signal
+import socket
 import sqlite3
 import ssl
 import subprocess
@@ -40,6 +41,11 @@ class Server(BaseHTTPRequestHandler):
         self.end_headers()
         if self.path == "/short":
             self.wfile.write(BODY[:-1])
+            return
+        if self.path == "/pause":
+            self.wfile.write(BODY[:1000])
+            self.connection.settimeout(8)
+            self.connection.recv(1)  # The paused worker closes without reading more.
             return
         if self.path == "/slow":
             self.wfile.write(BODY[:1000])
@@ -141,6 +147,7 @@ def failures(root, server, tls, other):
 
 def crash(root, server, stage, fault=""):
     p = Profile(root, stage + fault)
+    claims = older_waiting(p, server) if stage == "released" else []
     target = root / (p.root.name + ".bin")
     with p.worker(stop=stage) as child:
         fetch(p, server.url + "/ok", target.name)
@@ -154,16 +161,22 @@ def crash(root, server, stage, fault=""):
     if fault == "changed":
         target.write_bytes(b"x" * len(BODY))
     calls = len(server.calls)
-    for _ in range(2):
+    for iteration in range(2):
         with p.worker():
             status = fields(p.client("--status"))
-            require(status["mode"] == ("recovery" if fault else "ready"), status)
-            counts(p, 0 if fault else 1)
+            if claims:
+                status = fields(p.client("--status", "2"))
+            require(status["mode"] == ("recovery" if fault in ("missing", "changed") else "ready"), status)
+            counts(p, iteration if fault == "occupied" else 0 if fault else 1)
             if not fault:
                 require(target.read_bytes() == BODY and status["state"] == "done", stage)
-                require(not p.query("SELECT * FROM reservations"), "stale reservation")
+                require(p.query("SELECT * FROM reservations ORDER BY resource") == claims, "stale reservation")
             if fault == "occupied":
-                require(target.read_bytes() == b"older", "overwritten")
+                require(target.read_bytes() == b"older" and status["state"] == "waiting", "overwritten")
+                if not iteration:
+                    fetch(p, server.url + "/other", "independent.bin")
+                    until(lambda: p.query("SELECT count(*) FROM artifacts") == [(1,)], "blocked sibling")
+                    calls += 1
             p.quit()
     require(len(server.calls) == calls, "replayed GET")
     print("AC-3/4", stage, fault or "one evaluation", "two restarts, zero replay")
@@ -193,6 +206,104 @@ def release_failure(root, server):
     print("AC-4 registry unavailable after evaluation, one release retry")
 
 
+def older_waiting(p, server):
+    with p.worker():
+        fetch(p, server.url + "/short", "incomplete.bin")
+        until(lambda: p.query("SELECT state FROM downloads") == [("waiting",)], "older job")
+        p.quit()
+    claims = p.query("SELECT * FROM reservations WHERE download=1 ORDER BY resource")
+    require(claims, "older receipt missing")
+    return claims
+
+
+def registration(root, server):
+    for stage in ("registering", "registered", "commit-fail"):
+        p = Profile(root, stage)
+        claims = older_waiting(p, server)
+        calls = len(server.calls)
+        if stage == "commit-fail":
+            p.env["BDSM_TEST_REGISTRY_FAIL"] = "1"
+            with p.worker():
+                fetch(p, server.url + "/never", stage + ".bin", ok=False)
+                p.quit()
+            del p.env["BDSM_TEST_REGISTRY_FAIL"]
+        else:
+            with p.worker(stop=stage) as child:
+                with socket.socket(socket.AF_UNIX) as sock:
+                    sock.connect(str(p.sock))
+                    sock.sendall(b"1 fetch\n" + json.dumps(dict(url=server.url + "/never", http=True,
+                        name=stage + ".bin", folder=str(root), tag="", category="", priority="Normal")).encode())
+                    sock.shutdown(socket.SHUT_WR)
+                    kill_stopped(child)
+        for attempt in range(2):
+            with p.worker():
+                require(fields(p.client("--status"))["mode"] == "ready", "registration recovery")
+                require(p.query("SELECT * FROM reservations ORDER BY resource") == claims, "registration leak")
+                if not attempt:
+                    require(len(server.calls) == calls, "early GET")
+                    fetch(p, server.url + "/independent", stage + ".bin")
+                    until(lambda: p.query("SELECT count(*) FROM artifacts") == [(1,)], "no independent job")
+                counts(p, 1)
+                p.quit()
+        print("AC-4", stage, "no early request, independent download, two restarts")
+
+
+def interrupted(root, server):
+    p = Profile(root, "pause")
+    url = server.url + "/pause"
+    with p.worker():
+        fetch(p, url, "paused.bin")
+        until(lambda: next((p.root / "work").iterdir()).stat().st_size > 0, "no partial")
+        p.client("--pause", "1")
+        before = list((p.root / "work").iterdir())
+        fetch(p, server.url + "/other", "paused.bin", ok=False)
+        require(before == list((p.root / "work").iterdir()), "orphan work file")
+        p.quit()
+    calls = len(server.calls)
+    with p.worker():
+        status = fields(p.client("--status"))
+        require(status["state"] == "paused" and status["proof"] == "3", status)
+        require(len(server.calls) == calls, "automatic restart")
+        fetch(p, server.url + "/replacement", "replacement.bin")
+        until(lambda: (root / "replacement.bin").exists(), "no replacement")
+        require(before[0].read_bytes() == BODY[:1000], "partial lost")
+        p.quit()
+    print("AC-2 paused, no orphan or automatic GET, explicit fresh download")
+
+
+def slow_verify(root, server):
+    p = Profile(root, "verify")
+    p.env["BDSM_TEST_SLOW_VERIFY"] = "1"
+    with p.worker():
+        fetch(p, server.url + "/verify", "verify.bin")
+        until(lambda: p.query("SELECT digest IS NOT NULL FROM public_files") == [(1,)], "not verifying")
+        fetch(p, server.url + "/next", "next.bin")
+        require(fields(p.client("--status", "1"))["state"] == "active", "IPC stalled")
+        until(lambda: p.query("SELECT count(*) FROM artifacts") == [(2,)], "verify timeout")
+        p.quit()
+    print("AC-3 independent GET and status while verifying")
+
+
+def upgrade(root):
+    p = Profile(root, "upgrade")
+    with p.worker():
+        p.quit()
+    with closing(sqlite3.connect(p.db)) as db, db:
+        db.execute("DROP TABLE public_files")
+        db.execute("PRAGMA user_version=2")
+    with p.worker(stop="upgrade", wait=False) as child:
+        kill_stopped(child)
+    marker = p.root / "upgrade.pending"
+    require(marker.exists(), "no v2 guard")
+    with closing(sqlite3.connect(p.root / "bdsm.v2.sqlite")) as db:
+        require(db.execute("PRAGMA user_version").fetchone() == (2,), "wrong snapshot")
+    with p.worker():
+        require(fields(p.client("--status"))["mode"] == "ready", "upgrade")
+        require(not marker.exists() and p.query("PRAGMA user_version") == [(3,)], "migration")
+        p.quit()
+    print("AC-4 interrupted v2 upgrade restored v3")
+
+
 def main():
     with tempfile.TemporaryDirectory() as folder:
         root = Path(folder).resolve()
@@ -203,6 +314,10 @@ def main():
         server, other, tls = serve(root), serve(root), serve(root, True)
         server.target = other.url
         try:
+            upgrade(root)
+            registration(root, server)
+            interrupted(root, server)
+            slow_verify(root, server)
             release_failure(root, server)
             normal(root, server)
             failures(root, server, tls, other)

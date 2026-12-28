@@ -414,7 +414,8 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
             sqlite3_stmt *s = NULL;
             const char *query = "SELECT version,progress,state,coalesce((SELECT 1+(publisher IS NOT NULL) "
                 "FROM public_files p JOIN artifacts a ON a.download=p.download JOIN history h ON h.path=a.path "
-                "WHERE p.download=downloads.id),0) FROM downloads WHERE id=?";
+                "WHERE p.download=downloads.id),0),reason,EXISTS(SELECT 1 FROM public_files WHERE download=downloads.id) "
+                "FROM downloads WHERE id=?";
             if (sqlite3_prepare_v2(store, query, -1, &s, NULL)) return "save-failed";
             sqlite3_bind_int64(s, 1, id);
             int rc = sqlite3_step(s);
@@ -422,6 +423,13 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
                 version = sqlite3_column_int64(s, 0);
                 progress = sqlite3_column_int64(s, 1);
                 proof = sqlite3_column_int64(s, 3);
+                if (sqlite3_column_int(s, 5) && !public_live(id)) {
+                    const char *reason = (const char *)sqlite3_column_text(s, 4);
+                    const char *phase = (const char *)sqlite3_column_text(s, 2);
+                    if (!strcmp(phase, "paused")) proof = 3;
+                    if (!strcmp(phase, "waiting")) proof = reason && !strcmp(reason, "slot") ? 4 :
+                        reason && !strcmp(reason, "response") ? 5 : 6;
+                }
                 const char *states[] = { "active", "paused", "queued", "waiting", "done" };
                 for (int i = 0; i < 5; ++i)
                     if (!strcmp((const char *)sqlite3_column_text(s, 2), states[i])) state = states[i];
