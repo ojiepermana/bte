@@ -1,6 +1,6 @@
 # 001 · Kelayakan macOS
 
-**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena tiga teknologi perlu bekerja pada mesin yang sama.
 
@@ -20,23 +20,37 @@ Pengembang dapat menilai apakah satu workspace Blood bisa menghasilkan dua deskt
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Kelayakan Blood pada Apple Silicon | Fondasi | planned |
-| 2 | Batas integrasi native pada Mac | Fondasi | planned |
+| 1 | Kelayakan Blood pada Apple Silicon | Fondasi | in-progress |
+| 2 | Batas integrasi native pada Mac | Fondasi | in-progress |
 
 ## Fondasi
 
-### 1. Kelayakan Blood pada Apple Silicon · planned · needs a decision
+### 1. Kelayakan Blood pada Apple Silicon · in-progress
 
 Nilai Blood Lang, Blood UI untuk desktop dan SQLite 3 dengan satu versi toolchain. macOS 15+ adalah usulan mesin pengembangan, batas OS pengguna masih terbuka.
 
 **Done when:** Pada Mac Apple Silicon, dua target desktop dapat dibangun terpisah, membuka jendela dan membaca kembali catatan SQLite 3 lokal milik tiap aplikasi setelah restart. Target tanpa UI dapat berjalan tanpa desktop. Versi lingkungan dan kegagalan dapat ditelusuri.
 
-- [ ] Rancang (spec): `/architect Kelayakan Blood pada Apple Silicon`
+- [x] Rancang (spec): `/architect Kelayakan Blood pada Apple Silicon` · [0001](../specs/_root/0001-kelayakan-macos/index.md)
+- [ ] Build it: /develop Kelayakan Blood pada Apple Silicon
+  - [ ] Dua jendela dan restart SQLite (AC-1, AC-2)
+  - [ ] Konsumen tanpa UI dan versi (AC-3)
+- [ ] Verify it: /check verify Kelayakan Blood pada Apple Silicon
+- [ ] Review it (fresh model): /check review Kelayakan Blood pada Apple Silicon
+- [ ] Test it: /test Kelayakan Blood pada Apple Silicon
+- [ ] Document it: /document Kelayakan Blood pada Apple Silicon
 
-### 2. Batas integrasi native pada Mac · planned · needs a decision
+### 2. Batas integrasi native pada Mac · in-progress
 
 Kenali batas pemanggilan fungsi native melalui FFI sebelum transfer nyata. Pilihan backend masih terbuka.
 
 **Done when:** Operasi contoh dengan offset di atas 4 GB dapat dibatalkan dan selesai tanpa callback tertinggal. Risiko masa hidup memori, pemeriksaan host, lisensi dan pengemasan tercatat. TLS dan kriptografi bawaan Blood tidak masuk jalur produksi.
 
-- [ ] Rancang (spec): `/architect Batas integrasi native pada Mac`
+- [x] Rancang (spec): `/architect Batas integrasi native pada Mac` · [0001](../specs/_root/0001-kelayakan-macos/index.md)
+- [ ] Build it: /develop Batas integrasi native pada Mac
+  - [ ] Pembacaan dan pembatalan (AC-4)
+  - [ ] Risiko native (AC-5)
+- [ ] Verify it: /check verify Batas integrasi native pada Mac
+- [ ] Review it (fresh model): /check review Batas integrasi native pada Mac
+- [ ] Test it: /test Batas integrasi native pada Mac
+- [ ] Document it: /document Batas integrasi native pada Mac
