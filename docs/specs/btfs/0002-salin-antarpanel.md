@@ -1,7 +1,7 @@
 # 0002. Salin lokal antarpanel
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

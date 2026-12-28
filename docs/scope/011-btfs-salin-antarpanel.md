@@ -1,6 +1,6 @@
 # 011 · Salin antarpanel
 
-**Pemilik** btfs · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** btfs · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena arah dan dampak harus dapat dibuktikan dari dua panel nyata.
 
@@ -22,12 +22,12 @@ Pengguna dapat memilih satu file lokal, melihat dampak, menyalin ke panel lain d
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Dua panel dan arah pilihan | Alur lokal | planned |
-| 2 | Simulasi dan salinan lokal BTFS | Alur lokal | planned |
+| 1 | Dua panel dan arah pilihan | Alur lokal | done |
+| 2 | Simulasi dan salinan lokal BTFS | Alur lokal | done |
 
 ## Alur lokal
 
-### 1. Dua panel dan arah pilihan · planned
+### 1. Dua panel dan arah pilihan · done
 
 Simpan tab, posisi, filter, urutan, pilihan, riwayat navigasi, bookmark dan pasangan favorit pada panel yang bisa ditukar.
 
@@ -40,9 +40,9 @@ Simpan tab, posisi, filter, urutan, pilihan, riwayat navigasi, bookmark dan pasa
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Simulasi dan salinan lokal BTFS · planned
+### 2. Simulasi dan salinan lokal BTFS · done
 
 Pengguna dapat memeriksa akun, arah, jumlah, byte, metode, kebutuhan ruang, nama, izin, biaya dan syarat pemulihan sebelum konfirmasi.
 
@@ -55,4 +55,6 @@ Pengguna dapat memeriksa akun, arah, jumlah, byte, metode, kebutuhan ruang, nama
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+[Kode](../../apps/btfs/) · [Verifikasi](011-btfs-salin-antarpanel/development-report.md) · [Review](011-btfs-salin-antarpanel/review-report.md) · [Uji](011-btfs-salin-antarpanel/test-report.md) · [Laporan](011-btfs-salin-antarpanel/final-report.md)
