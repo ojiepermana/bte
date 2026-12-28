@@ -48,10 +48,11 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/saturated' and len(calls) == 1:
             self.send_error(503)
             return
-        if self.path == '/range':
+        if self.path in ('/range', '/resume-rate'):
             first = int(self.headers['Range'][6:].split('-')[0])
-            self.server.ranges.append((first, self.headers.get('If-Range')))
-            if first and len(calls) == 2:
+            if self.path == '/range':
+                self.server.ranges.append((first, self.headers.get('If-Range')))
+            if self.path == '/range' and first and len(calls) == 2:
                 self.send_error(503)
                 return
             size = 1048576 if first == 0 else len(BODY)
@@ -245,6 +246,29 @@ def limits(root, server):
     print('PASS 32768 bytes at 8192 bytes/s, elapsed', round(elapsed, 3))
 
 
+def resume_limit(root, server):
+    p = Profile(root, 'resume-limit')
+    with p.worker():
+        p.client('--control', '0', data=b'{"file_in":1048576}')
+        # Match clock_gettime_nsec_np(CLOCK_MONOTONIC) used in the worker.
+        clock = lambda: time.clock_gettime(time.CLOCK_MONOTONIC)
+        time.sleep(1.01 - clock() % 1)
+        second = int(clock())
+        fetch(p, server.url + '/resume-rate', 'resume-rate.bin')
+        until(lambda: p.query('SELECT progress FROM downloads') == [(1048576,)], 'first MiB')
+        control(p, 'pause')
+        control(p, 'resume')
+        until(lambda: len(server.calls['/resume-rate']) >= 2, 'second range')
+        time.sleep(.15)
+        require(int(clock()) == second, 'missed same-second pause')
+        require(p.query('SELECT progress FROM downloads') == [(1048576,)], 'quota reset on resume')
+        target = root / 'resume-rate.bin'
+        until(target.exists, 'rate wakeup')
+        require(int(clock()) > second and target.read_bytes() == bytes(1048576) + BODY, 'quota or bytes')
+        p.quit()
+    print('PASS same-second pause and resume preserve file quota')
+
+
 def exhaustion(root, server):
     p = Profile(root, 'exhaustion')
     with p.worker():
@@ -309,6 +333,7 @@ def run():
                 capacity(root, server)
                 host_wait(root, server)
                 limits(root, server)
+                resume_limit(root, server)
                 backoff(root, server)
                 ranges(root, server)
                 retry(root, server)

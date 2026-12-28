@@ -335,7 +335,19 @@ static bool acceptRange(PublicStream *s, Request *r) {
     return true;
 }
 
+// Pause and manual retry replace the stream, but the file keeps its debit.
+// Keep only detached IDs for this second, off the receive callback path.
+static NSMutableDictionary<NSNumber *, NSValue *> *detached;
+static Number detachedSecond;
+
 static void removeStream(PublicStream *s, const char *reason) {
+    Number second = now() / 1000;
+    if (second != detachedSecond) {
+        detached = [NSMutableDictionary new];
+        detachedSecond = second;
+    }
+    if (s->usage.second == second && s->usage.incoming)
+        detached[@(s->identifier)] = [NSValue valueWithBytes:&s->usage objCType:@encode(Usage)];
     for (Request *r in s->active) curl_multi_remove_handle(multi, r->easy);
     [s->active removeAllObjects];
     [streams removeObject:s];
@@ -467,6 +479,10 @@ static void markControl(PublicStream *s) {
 
 static void activate(PublicStream *s, NSURL *url, NSString *folder, NSString *work,
                      struct stat parent, NSString *priority) {
+    NSNumber *key = @(s->identifier);
+    if (detachedSecond == now() / 1000)
+        [detached[key] getValue:&s->usage size:sizeof(Usage)];
+    [detached removeObjectForKey:key];
     s->url = url;
     s->folder = folder;
     s->work = work;
