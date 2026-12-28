@@ -25,6 +25,26 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         calls = self.server.calls[self.path]
         calls.append(time.monotonic())
+        if self.path in ('/parallel401', '/parallel403'):
+            start = int(self.headers['Range'][6:].split('-')[0])
+            if not start:
+                self.send_response(206)
+                self.send_header('Content-Range', 'bytes 0-1048575/3145728')
+                self.send_header('Content-Length', '1048576')
+                self.send_header('ETag', '"parallel"')
+                self.end_headers()
+                self.wfile.write(bytes(1048576))
+            elif len(calls) <= self.server.failures + 2:
+                if len(calls) <= 3:
+                    self.server.initial.wait(5)
+                self.send_error(503)
+            elif start == 1048576:
+                self.server.first.set()
+                self.server.release.wait(8)
+            else:
+                self.server.first.wait(5)
+                self.send_error(int(self.path[-3:]))
+            return
         if self.path == '/saturated' and len(calls) == 1:
             self.send_error(503)
             return
@@ -100,6 +120,28 @@ def login_wait(root, server):
             require(len(server.calls[f'/login{i}']) == i+1, 'unexpected request')
         p.quit()
     print('PASS login waits after 503, attempts 0 and 1')
+
+
+def parallel_login(root, server):
+    for code, reason in ((401, 'login'), (403, 'denied')):
+        p = Profile(root, f'access{code}')
+        server.initial = threading.Barrier(2)
+        server.failures = 1 if code == 401 else 2
+        server.release = threading.Event()
+        server.first = threading.Event()
+        path = f'/parallel{code}'
+        with p.worker():
+            fetch(p, server.url + path, f'blocked{code}')
+            until(lambda: p.query('SELECT attempts,due>0 FROM http_queue') == [(server.failures-1, 1)], 'no backoff')
+            control(p, 'pause')
+            control(p, 'resume')
+            until(lambda: p.query('SELECT reason FROM downloads') == [(reason,)], 'access wait')
+            require(server.first.is_set(), 'parallel request missing')
+            require(p.query('SELECT attempts,due FROM http_queue') == [(server.failures-1, 0)], 'sibling lost debit')
+            require(p.query('SELECT progress FROM downloads') == [(1048576,)], 'changed partial')
+            server.release.set()
+            p.quit()
+    print('PASS parallel retry, sibling 401 and 403 after resume')
 
 
 def ranges(root, server):
@@ -260,6 +302,7 @@ def run():
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
                 login_wait(root, server)
+                parallel_login(root, server)
                 native(root)
                 migration(root)
                 capacity(root, server)

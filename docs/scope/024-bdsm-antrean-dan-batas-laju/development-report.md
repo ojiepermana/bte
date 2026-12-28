@@ -19,3 +19,5 @@ Semua data sintetis. Profil sementara privat di macOS 27.3.1 arm64, Blood 0.0.23
 Batas pengiriman dan baca balik diuji dengan pekerjaan lokal sintetis. 026 memasok eksekutor tujuan. Angka laju adalah jatah penerimaan byte per detik monoton. Buffer jaringan dapat menerima data lebih awal. Tidak ada klaim beban gabungan atau kesiapan rilis.
 
 Pada regresi host_wait dengan empat koneksi penuh, file tetap dalam antrean lalu mulai sekali sesudah jaringan pulih. Uji native kini memisahkan 05.00 saat luring dan 06.00 saat tersambung kembali setelah 73 jam. Keduanya keluar 0. Lihat [BUG-002](bugs/BUG-002.md).
+
+Debugger dbg024c (Sol 6.2 xhigh) memeriksa debit pada rentang paralel setelah lanjut. Leader memperbaiki penanda per putaran. Uji gabungan parallel_login, host_wait dan login_wait lewat worker nyata keluar 0. Kasus 401 dan 403 mempertahankan jumlah sebelumnya dan satu MiB yang sudah sah.

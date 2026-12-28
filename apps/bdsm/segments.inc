@@ -257,10 +257,10 @@ static size_t receive_bytes(char *data, size_t unit, size_t count, void *context
     return n;
 }
 
-static bool launch(PublicStream *s, Number start, Number end) {
+static bool launch(PublicStream *s, Number start, Number end, bool retryBatch) {
     Request *r = [Request new];
     r->job = s;
-    r->chargedRetry = s->due != 0;
+    r->chargedRetry = retryBatch;
     r->start = start;
     r->end = end;
     r->body = [NSMutableData new];
@@ -374,6 +374,8 @@ static void schedule(PublicStream *s) {
         s->checkAfter = now() + 1000;
         return;
     }
+    // The first wave shares one debit even when resume restored parallel ranges.
+    bool retryBatch = s->due != 0;
     while (slots > 0 && (Number)s->active.count < s->rate.limit) {
         Number start = 0, end = blockSize;
         if (s->completeProbe) {
@@ -390,7 +392,7 @@ static void schedule(PublicStream *s) {
             end = start + MIN(blockSize, (Number)hole.length);
             gap(s, end, NSMaxRange(hole));
         }
-        if (!launch(s, start, end)) { removeStream(s, "network"); return; }
+        if (!launch(s, start, end, retryBatch)) { removeStream(s, "network"); return; }
         if (s->due) {
             if (!run("UPDATE http_queue SET attempts=attempts+1,due=0 WHERE download=%lld", s->identifier)) {
                 removeStream(s, "disk");
