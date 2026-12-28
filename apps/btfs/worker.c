@@ -248,6 +248,17 @@ static int exchange(int n, bool cli, int command) {
     if (!cli && fields[0] && quit_requested()) return 12;
     int fd = connect_worker(command == OPEN_WINDOW || (cli && command != QUIT),
                             !cli && command == OPEN_WINDOW);
+    // A new writer may now own the same socket path. Check this connection
+    // before sending even a quit request from the previous window session.
+    if (fd >= 0 && !cli && command != OPEN_WINDOW) {
+        pid_t pid = 0;
+        socklen_t length = sizeof pid;
+        if (getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) ||
+            length != sizeof pid || pid <= 0 || pid != fields[0]) {
+            close(fd);
+            fd = -1;
+        }
+    }
     int size = -1;
     if (fd >= 0) {
         if (send(fd, request.frame, n, MSG_DONTWAIT) == n && !shutdown(fd, SHUT_WR))

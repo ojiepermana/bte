@@ -441,6 +441,26 @@ def plan(p):
     return final
 
 
+def destination_version(p):
+    seed(p)
+    plan(p)
+    with closing(sqlite3.connect(p.db)) as db, db:
+        for change in ("endpoint='other'", "mode='read'", "credential_ref='other'", "version=0"):
+            try:
+                db.execute("UPDATE destinations SET " + change)
+            except sqlite3.IntegrityError:
+                continue
+            raise AssertionError(change)
+        db.execute("UPDATE destinations SET mode='read',version=2")
+        db.execute("UPDATE jobs SET state='active'")
+    with p.worker():
+        require(fields(p.client("--status"))["mode"] == "recovery", "destination changed")
+        p.client("--clear", ok=False)
+        p.quit()
+    require(p.query("SELECT state,generation FROM jobs") == [("active", 1)], "stale takeover")
+    print("AC-4 changed destination needs a new version and blocks takeover")
+
+
 def source_rights(p, partial):
     seed(p, legacy=True)
     plan(p)
@@ -587,6 +607,33 @@ def access(p):
     print("AC-5 isolated access, account disconnect, reauthentication, safe preview")
 
 
+def replacement(p):
+    seed(p)
+    env = dict(p.env, DYLD_INSERT_LIBRARIES=str(p.folder / "ui.dylib"), BTFS_AX_STOP="1",
+               BTFS_AX="Keluar sepenuhnya\nSambungkan ulang\n?Transfer 7\n?Antre")
+    log = p.root / "old-window.log"
+    with p.worker() as original, log.open("w") as output:
+        window = subprocess.Popen([p.binary], cwd=p.root, env=env, stdout=output)
+        try:
+            wait_stopped(window)
+            original.kill()
+            original.wait(timeout=5)
+            with p.worker() as successor:
+                window.send_signal(signal.SIGCONT)
+                until(lambda: successor.poll() is not None or "AX ?Antre" in log.read_text(),
+                      "could not reconnect old window")
+                require(successor.poll() is None, "old window stopped replacement")
+                result = fields(p.client("--status"))
+                require(result["pid"] == str(successor.pid) and result["state"] == "queued", result)
+                p.quit()
+                require(window.wait(timeout=5) == 0, "global quit after reconnect")
+        finally:
+            if window.poll() is None:
+                window.kill()
+            window.wait(timeout=5)
+    print("AC-2 stale quit rejected before delivery, explicit reconnect succeeded")
+
+
 def slow_windows(p):
     seed(p, legacy=True)
     logs = [p.root / f"window-{i}.log" for i in range(2)]
@@ -690,7 +737,9 @@ def main():
     with tempfile.TemporaryDirectory(dir="/tmp") as temp:
         folder = Path(temp).resolve()
         build(folder)
-        for case in (concurrent_launch, session_data, expired, login_expiry, wal, transaction, failed_upgrade, external_effect, wrong_claim, login, access, windows, slow_windows):
+        for case in (concurrent_launch, session_data, expired, login_expiry, wal, transaction,
+                     failed_upgrade, external_effect, destination_version, wrong_claim, login,
+                     access, windows, replacement, slow_windows):
             case(Profile(folder, case.__name__))
         for partial in (False, True):
             source_rights(Profile(folder, f"source-{partial}"), partial)

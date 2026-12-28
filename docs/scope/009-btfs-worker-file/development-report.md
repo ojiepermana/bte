@@ -17,3 +17,7 @@ Perintah lengkap `python3 tests/macos/file_worker.py` dan `python3 tools/check.p
 ## Verifikasi setelah [BUG-001](bugs/BUG-001.md)
 
 Developer Astra memeriksa sumber dan membangun BTFS secara terpisah. Debugger Sol mereproduksi pengantrean ulang saat masa izin habis. Keduanya hanya membaca dan menguji. Setelah perbaikan di thread utama, `python3 tools/check.py btfs` dan `python3 tests/macos/file_worker.py` keluar 0 termasuk login_expiry, pemeriksaan akun tidak berubah saat pemulihan tertahan, seluruh skenario di atas dan tiga titik penghentian migrasi.
+
+## Perbaikan setelah tinjauan a54e0e7
+
+[BUG-002](bugs/BUG-002.md) dan [BUG-003](bugs/BUG-003.md) direproduksi pada sumber d708655 sebelum diperbaiki. Setelah perbaikan, Developer baru menjalankan build mandiri dan pemeriksaan tujuan. Astra menjalankan seluruh file_worker.py dengan jendela nyata. Perintah keluar 0. Pergantian PID, penyambungan ulang dan perubahan versi tujuan lulus bersama skenario awal.

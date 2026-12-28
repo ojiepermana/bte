@@ -50,6 +50,7 @@ static void advance(void) {
             [[rep representationUsingType:NSBitmapImageFileTypePNG properties:@{}]
                 writeToFile:file atomically:YES];
         }
+        if (!indexOfStep && getenv("BTFS_AX_STOP")) raise(SIGSTOP);
         retries = 0;
         indexOfStep++;
         if (buttons[action] && ![buttons[action] accessibilityPerformPress]) exit(21);
