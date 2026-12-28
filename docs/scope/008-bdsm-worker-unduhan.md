@@ -1,6 +1,6 @@
 # 008 · Worker unduhan
 
-**Pemilik** bdsm · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bdsm · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena siklus worker dan pemulihan database harus terisolasi.
 
@@ -22,13 +22,13 @@ Pengguna dapat membuka kembali BDSM dan mendapatkan pekerjaan yang sama. Worker,
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Sesi mandiri worker BDSM | Alur lokal | in-progress |
-| 2 | Data dan privasi unduhan | Alur lokal | in-progress |
-| 3 | Rahasia dan riwayat BDSM | Alur lokal | in-progress |
+| 1 | Sesi mandiri worker BDSM | Alur lokal | done |
+| 2 | Data dan privasi unduhan | Alur lokal | done |
+| 3 | Rahasia dan riwayat BDSM | Alur lokal | done |
 
 ## Alur lokal
 
-### 1. Sesi mandiri worker BDSM · in-progress
+### 1. Sesi mandiri worker BDSM · done
 
 Hubungkan desktop ke satu worker Blood Lang per pengguna OS melalui IPC lokal berversi. Login OS hanya memulai worker atas izin.
 
@@ -41,9 +41,9 @@ Hubungkan desktop ke satu worker Blood Lang per pengguna OS melalui IPC lokal be
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Data dan privasi unduhan · in-progress
+### 2. Data dan privasi unduhan · done
 
 Jaga Site, akun, segmen, generasi hasil, aturan, rencana dan bukti dalam bdsm.sqlite dengan satu penulis. File kerja tetap privat di disk.
 
@@ -56,9 +56,9 @@ Jaga Site, akun, segmen, generasi hasil, aturan, rencana dan bukti dalam bdsm.sq
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 3. Rahasia dan riwayat BDSM · in-progress
+### 3. Rahasia dan riwayat BDSM · done
 
 Pisahkan penghapusan akses, riwayat, bagian kerja dan hasil pengguna.
 
@@ -71,4 +71,12 @@ Pisahkan penghapusan akses, riwayat, bagian kerja dan hasil pengguna.
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti penyelesaian
+
+[Worker Blood](../../apps/bdsm/main.blood) · [Jendela](../../apps/bdsm/window.blood) · [IPC](../../apps/bdsm/worker.c) · [SQLite](../../apps/bdsm/store.c) · [Pemulihan](../../apps/bdsm/recovery.c) · [Hak sumber](../../apps/bdsm/rights.m) · [Akses](../../apps/bdsm/access.m)
+
+[Verifikasi](008-bdsm-worker-unduhan/development-report.md) · [Review](008-bdsm-worker-unduhan/review-report.md) · [Penerimaan](008-bdsm-worker-unduhan/test-report.md) · [Laporan akhir](008-bdsm-worker-unduhan/final-report.md)
+
+Bukti B02, AT16, AT17 dan AT18 terbatas pada worker BDSM. Kualifikasi paket mengikuti scope 033.

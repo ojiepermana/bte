@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Worker BDSM](docs/scope/008-bdsm-worker-unduhan/final-report.md) mempertahankan jeda dan progres setelah aplikasi dibuka kembali. Anda bisa memilih mode latar, meninjau diagnostik tersamarkan dan menghapus riwayat tanpa menghapus berkas. Worker menahan perubahan bila bukti pemulihan belum lengkap.
+
 * [Salinan lokal BTE](docs/scope/007-bte-salin-lokal/final-report.md) melanjutkan bagian yang terbukti utuh setelah proses berhenti. Baca balik berizin memeriksa versi akhir dan mengisolasi isi yang berbeda tanpa menghapus sumber.
 
 * [Reservasi lokal BTE](docs/scope/006-bte-reservasi-dan-konflik/final-report.md) melindungi pembaca, parsial dan nama akhir setelah restart. Adapter macOS menghentikan publikasi jika slot direbut.
