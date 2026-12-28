@@ -1,0 +1,1 @@
+Package { name: "probe", entry: "probe.main", deps: [Dep { name: "bte" }], ffi: Ffi { symbols: ["probe_read", "probe_progress"], macos: Link { c_sources: ["read.c"] } } }

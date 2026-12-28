@@ -1,0 +1,18 @@
+namespace probe
+
+priv extern service File {
+    fn read(offset: u64, cancel: u32) -> i32 = "probe_read"
+}
+
+@export("probe_progress")
+pub fn progress(index: u32, first: u8, second: u8, cancel: u32) -> i32 {
+    bte.progress(index, first, second, cancel != 0)
+}
+
+pub fn main() -> u8 {
+    provide { File } {
+        if File.read(bte.offset(), 0) != 0 { return 1 }
+        if File.read(bte.offset(), 1) != 1 { return 2 }
+        0
+    }
+}

@@ -1,0 +1,27 @@
+namespace desktop
+
+pub extern service Store {
+    fn note(path: std.ffi.CStr, seed: i32) -> i32 = "probe_note"
+}
+
+@derive(Copy, Eq) priv enum Msg { Close }
+
+priv fn draw(marker: i32, mut v: ui.View<Msg>) {
+    v.col("note", ui.Box { gap: 12.0 }.with_pad_all(24.0)) { mut v =>
+        let style = v.style(ui.Style {})
+        v.text("marker", "Catatan SQLite · $marker", style)
+        v.button("close", "Tutup", Msg.Close)
+    }
+}
+
+priv fn on(mut _marker: i32, move _msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    cmds.quit()
+}
+
+pub fn open(title: str, path: std.ffi.CStr, seed: i32) -> u8 needs { std.sys.Stdio, Store, ui.WindowHost } {
+    let previous = Store.note(path, seed)
+    if previous < 0 { return 1 }
+    std.sys.Stdio.write_out("$title previous=$previous\n") catch { std.sys.IoError { .. } => return 3 }
+    let marker = if previous == 0 { seed } else { previous }
+    ui.app.run(title, 360.0, 160.0, marker, draw, on)
+}

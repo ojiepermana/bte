@@ -1,0 +1,4 @@
+Workspace {
+    toolchain: "0.0.23"
+    members: ["apps/bdsm", "apps/btfs", "apps/probe", "packages/bte", "shared/desktop"]
+}

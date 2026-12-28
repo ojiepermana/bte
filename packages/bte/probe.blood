@@ -1,0 +1,13 @@
+namespace bte
+
+pub fn offset() -> u64 { 4294967313 }
+
+// The first chunk is delivered even when the caller requests cancellation.
+pub fn progress(index: u32, first: u8, second: u8, cancel: bool) -> i32 {
+    if index == 0 && first == 65 && second == 66 {
+        if cancel { return 1 }
+        return 0
+    }
+    if index == 1 && first == 67 && second == 68 && !cancel { return 0 }
+    -1
+}
