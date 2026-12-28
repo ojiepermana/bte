@@ -1,6 +1,6 @@
 # 009 · Worker file
 
-**Pemilik** btfs · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** btfs · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena data panel, persetujuan dan pekerjaan harus pulih bersama.
 
@@ -22,32 +22,52 @@ Pengguna dapat menutup dan membuka BTFS tanpa kehilangan antrean. Worker, konfig
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Sesi mandiri worker BTFS | Alur lokal | planned |
-| 2 | Data dan privasi lokasi BTFS | Alur lokal | planned |
-| 3 | Rahasia dan riwayat BTFS | Alur lokal | planned |
+| 1 | Sesi mandiri worker BTFS | Alur lokal | in-progress |
+| 2 | Data dan privasi lokasi BTFS | Alur lokal | in-progress |
+| 3 | Rahasia dan riwayat BTFS | Alur lokal | in-progress |
 
 ## Alur lokal
 
-### 1. Sesi mandiri worker BTFS · planned · needs a decision
+### 1. Sesi mandiri worker BTFS · in-progress
 
 Gunakan satu worker Blood Lang per pengguna OS dengan IPC lokal berversi dan login OS atas izin.
 
 **Done when:** Dua peluncuran memakai satu penulis. Pengguna, versi atau bentuk pesan tidak sah ditolak. Tutup UI mengikuti mode latar. Keluar penuh menyimpan progres, berhenti dan menghormati jeda sesudah restart.
 
-- [ ] Rancang (spec): `/architect Sesi mandiri worker BTFS`
+- [x] Rancang (spec): `/architect Sesi mandiri worker BTFS` · [0001](../specs/btfs/0001-worker-file.md)
+- [ ] /develop Sesi mandiri worker BTFS
+    - [ ] Sambungan dan penolakan IPC (AC-1)
+    - [ ] Siklus jendela dan login (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Data dan privasi lokasi BTFS · planned · needs a decision
+### 2. Data dan privasi lokasi BTFS · in-progress
 
 Jaga koneksi, navigasi, simulasi, izin, bukti serta riwayat dalam btfs.sqlite. Staging privat hanya dirujuk dari database.
 
 **Done when:** B02 mencakup transaksi singkat, WAL terkendali, foreign keys aktif, synchronous=FULL dan penghentian paksa. Cadangan konsisten mendahului migrasi. Jika migrasi gagal, mutasi berhenti sampai paket dan skema yang kompatibel pulih serta reservasi, staging dan efek eksternal dicocokkan.
 
-- [ ] Rancang (spec): `/architect Data dan privasi lokasi BTFS`
+- [x] Rancang (spec): `/architect Data dan privasi lokasi BTFS` · [0001](../specs/btfs/0001-worker-file.md)
+- [ ] /develop Data dan privasi lokasi BTFS
+    - [ ] Sesi dan ketahanan SQLite (AC-3)
+    - [ ] Migrasi dan rekonsiliasi (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 3. Rahasia dan riwayat BTFS · planned · needs a decision
+### 3. Rahasia dan riwayat BTFS · in-progress
 
 Pisahkan akses Keychain pengguna, profil, bukti aktif dan objek akhir.
 
 **Done when:** Tanpa penyimpanan aman, hanya sesi sementara atau autentikasi ulang tersedia. Telemetri eksternal mati secara bawaan. Log dan pratinjau ekspor bebas rahasia serta path sensitif. Hapus riwayat mempertahankan objek dan bukti aktif.
 
-- [ ] Rancang (spec): `/architect Rahasia dan riwayat BTFS`
+- [x] Rancang (spec): `/architect Rahasia dan riwayat BTFS` · [0001](../specs/btfs/0001-worker-file.md)
+- [ ] /develop Rahasia dan riwayat BTFS
+    - [ ] Akses per akun dan riwayat privat (AC-5)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
