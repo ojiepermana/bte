@@ -39,7 +39,7 @@ Bagi rentang setelah percobaan nyata dan bukti revisi yang sama. Gunakan offset 
     - [x] Probe dan pembagian (AC-1)
     - [x] Laju dan batas (AC-1)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -54,7 +54,7 @@ Gunakan identitas file, akun, revisi atau validator kuat untuk representasi yang
     - [x] Validator dan panjang (AC-2)
     - [x] Respons gagal (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -68,6 +68,6 @@ Jelaskan pilihan sah dan yang dilewati saat jeda, lanjut, batal, ubah urutan ata
     - [x] Checkpoint dan hash (AC-3)
     - [x] Kendali pilihan (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
