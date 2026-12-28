@@ -39,7 +39,7 @@ Hubungkan desktop ke satu worker Blood Lang per pengguna OS melalui IPC lokal be
     - [x] Koneksi dan penolakan IPC (AC-1)
     - [x] Jendela, login dan jeda (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -54,7 +54,7 @@ Jaga Site, akun, segmen, generasi hasil, aturan, rencana dan bukti dalam bdsm.sq
     - [x] Penulis dan ketahanan SQLite (AC-3)
     - [x] Migrasi dan rekonsiliasi (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -69,6 +69,6 @@ Pisahkan penghapusan akses, riwayat, bagian kerja dan hasil pengguna.
     - [x] Akses per akun (AC-5)
     - [x] Diagnostik dan riwayat (AC-5)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
