@@ -41,4 +41,4 @@ Tawarkan atribut, path tersamarkan, checksum, buat folder, rename dan hapus sesu
 
 **Done when:** Sebelum hapus, lokasi, akun, jumlah, byte dan kemungkinan pemulihan terlihat. Akar profil, jalur keluar akar, revisi berubah, reservasi aktif atau tiadanya hak eksklusif menghalangi mutasi dari semua pintu masuk.
 
-- [ ] Kembangkan: `/develop Mutasi file secara eksplisit`
+- [x] Kembangkan: `/develop Mutasi file secara eksplisit`

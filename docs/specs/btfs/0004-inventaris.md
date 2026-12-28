@@ -52,9 +52,9 @@ Buka komponen relatif tanpa symlink. Larang komponen keluar akar, nama ambigu, s
 
 ## Build plan
 
-- [ ] Buktikan satu file nyata lewat halaman worker, atribut dan checksum. Uji folder kosong, symlink, konflik dan filter (AC-1, AC-3).
-- [ ] Sambungkan dialog, pilihan dan batal. Uji perubahan, halaman terputus, folder tertutup dan total unik lewat IPC serta panel (AC-1, AC-2).
-- [ ] Uji satu perubahan disetujui lalu penolakan akar, izin, produksi sintetis, revisi dan reservasi sesudah restart (AC-3, AC-4).
+- [x] Buktikan satu file nyata lewat halaman worker, atribut dan checksum. Uji folder kosong, symlink, konflik dan filter (AC-1, AC-3).
+- [x] Sambungkan dialog, pilihan dan batal. Uji perubahan, halaman terputus, folder tertutup dan total unik lewat IPC serta panel (AC-1, AC-2).
+- [x] Uji satu perubahan disetujui lalu penolakan akar, izin, produksi sintetis, revisi dan reservasi sesudah restart (AC-3, AC-4).
 
 ## Consequences
 
