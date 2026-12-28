@@ -1,6 +1,6 @@
 # 008 · Worker unduhan
 
-**Pemilik** bdsm · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bdsm · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena siklus worker dan pemulihan database harus terisolasi.
 
@@ -22,32 +22,53 @@ Pengguna dapat membuka kembali BDSM dan mendapatkan pekerjaan yang sama. Worker,
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Sesi mandiri worker BDSM | Alur lokal | planned |
-| 2 | Data dan privasi unduhan | Alur lokal | planned |
-| 3 | Rahasia dan riwayat BDSM | Alur lokal | planned |
+| 1 | Sesi mandiri worker BDSM | Alur lokal | in-progress |
+| 2 | Data dan privasi unduhan | Alur lokal | in-progress |
+| 3 | Rahasia dan riwayat BDSM | Alur lokal | in-progress |
 
 ## Alur lokal
 
-### 1. Sesi mandiri worker BDSM · planned · needs a decision
+### 1. Sesi mandiri worker BDSM · in-progress
 
 Hubungkan desktop ke satu worker Blood Lang per pengguna OS melalui IPC lokal berversi. Login OS hanya memulai worker atas izin.
 
 **Done when:** Peluncuran kedua memakai worker yang sama. Pesan dari pengguna, bentuk atau versi salah ditolak. Tutup UI mengikuti pilihan latar, keluar penuh menyimpan progres dan restart memulihkan jeda manual.
 
-- [ ] Rancang (spec): `/architect Sesi mandiri worker BDSM`
+- [x] Rancang (spec): `/architect Sesi mandiri worker BDSM` · [0001](../specs/bdsm/0001-worker-unduhan.md)
+- [ ] /develop Sesi mandiri worker BDSM
+    - [ ] Koneksi dan penolakan IPC (AC-1)
+    - [ ] Jendela, login dan jeda (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Data dan privasi unduhan · planned · needs a decision
+### 2. Data dan privasi unduhan · in-progress
 
 Jaga Site, akun, segmen, generasi hasil, aturan, rencana dan bukti dalam bdsm.sqlite dengan satu penulis. File kerja tetap privat di disk.
 
 **Done when:** B02 membuktikan transaksi SQLite 3 tetap konsisten setelah penghentian paksa, dengan WAL terkendali, foreign keys aktif, transaksi singkat dan synchronous=FULL. Cadangan konsisten mendahului migrasi. Jika migrasi gagal, mutasi berhenti sampai paket dan skema yang kompatibel pulih serta file, reservasi dan efek eksternal dicocokkan.
 
-- [ ] Rancang (spec): `/architect Data dan privasi unduhan`
+- [x] Rancang (spec): `/architect Data dan privasi unduhan` · [0001](../specs/bdsm/0001-worker-unduhan.md)
+- [ ] /develop Data dan privasi unduhan
+    - [ ] Penulis dan ketahanan SQLite (AC-3)
+    - [ ] Migrasi dan rekonsiliasi (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 3. Rahasia dan riwayat BDSM · planned · needs a decision
+### 3. Rahasia dan riwayat BDSM · in-progress
 
 Pisahkan penghapusan akses, riwayat, bagian kerja dan hasil pengguna.
 
 **Done when:** BDSM hanya mengakses ruang kredensialnya sendiri di Keychain. Jika tak tersedia, gunakan sesi sementara atau login ulang. Telemetri eksternal mati secara bawaan. Pratinjau ekspor dan log bebas rahasia serta URL bertanda tangan. Hapus riwayat mempertahankan file dan bukti aktif.
 
-- [ ] Rancang (spec): `/architect Rahasia dan riwayat BDSM`
+- [x] Rancang (spec): `/architect Rahasia dan riwayat BDSM` · [0001](../specs/bdsm/0001-worker-unduhan.md)
+- [ ] /develop Rahasia dan riwayat BDSM
+    - [ ] Akses per akun (AC-5)
+    - [ ] Diagnostik dan riwayat (AC-5)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
