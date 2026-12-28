@@ -2,13 +2,13 @@
 
 ## P0 macOS Apple Silicon
 
-**6/81 fitur selesai (7,41%) · 35 scope · 52 kebutuhan.** BDSM dan BTFS belum siap rilis. Belum ada pengujian produk yang dinyatakan lulus.
+**9/81 fitur selesai (11,11%) · 35 scope · 52 kebutuhan.** BDSM dan BTFS belum siap rilis. Belum ada pengujian produk yang dinyatakan lulus.
 
-**Pekerjaan aktif** Tidak ada fitur `in-progress`. [001](001-root-kelayakan-macos.md) selesai dengan [bukti kelayakan](001-root-kelayakan-macos/final-report.md). [002](002-root-standar-workspace.md) selesai dengan [bukti pemeriksaan](002-root-standar-workspace/final-report.md). [003](003-bte-kontrak-transfer.md) selesai dengan [bukti kontrak](003-bte-kontrak-transfer/final-report.md).
+**Pekerjaan aktif** Tidak ada fitur `in-progress`. [001](001-root-kelayakan-macos.md) selesai dengan [bukti kelayakan](001-root-kelayakan-macos/final-report.md). [002](002-root-standar-workspace.md) selesai dengan [bukti pemeriksaan](002-root-standar-workspace/final-report.md). [003](003-bte-kontrak-transfer.md) selesai dengan [bukti kontrak](003-bte-kontrak-transfer/final-report.md). [004](004-bte-pencatatan-pekerjaan.md) selesai dengan [bukti pemulihan](004-bte-pencatatan-pekerjaan/final-report.md).
 
-**Langkah pertama yang belum dicentang** `/architect Model data pekerjaan dan bukti` di [004](004-bte-pencatatan-pekerjaan.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
+**Langkah pertama yang belum dicentang** `/architect Komponen Blood UI yang dapat diakses` di [005](005-root-fondasi-desktop.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 112 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 109 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -25,14 +25,14 @@
 
 ## At a glance
 
-Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan wajib. Untuk adapter cukup bukti layanan yang disebut di detail. Untuk 035, tanda † berarti cukup ada kandidat yang bisa dipasang dari fitur pertama pada kedua scope. 004 dan 005 siap dimulai. Tahap lanjutan tidak menghambat rilis P0 macOS.
+Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan wajib. Untuk adapter cukup bukti layanan yang disebut di detail. Untuk 035, tanda † berarti cukup ada kandidat yang bisa dipasang dari fitur pertama pada kedua scope. 005, 006 dan 012 siap dimulai. Tahap lanjutan tidak menghambat rilis P0 macOS.
 
 | No. | Nama scope dan tautan | Pemilik | Fase | Prioritas | Platform | Prasyarat | Bobot | Status | Fitur selesai/total | Langkah berikut |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 001 | [Kelayakan macOS](001-root-kelayakan-macos.md) | root | Fondasi | P0 | macOS Apple Silicon | Tidak ada | M | done | 2/2 | [Bukti](001-root-kelayakan-macos/final-report.md) |
 | 002 | [Standar workspace](002-root-standar-workspace.md) | root | Fondasi | P0 | macOS Apple Silicon | [001](001-root-kelayakan-macos.md) | S | done | 1/1 | [Bukti](002-root-standar-workspace/final-report.md) |
 | 003 | [Kontrak transfer](003-bte-kontrak-transfer.md) | bte | Fondasi | P0 | macOS Apple Silicon | [002](002-root-standar-workspace.md) | M | done | 3/3 | [Bukti](003-bte-kontrak-transfer/final-report.md) |
-| 004 | [Pencatatan pekerjaan](004-bte-pencatatan-pekerjaan.md) | bte | Fondasi | P0 | macOS Apple Silicon | [003](003-bte-kontrak-transfer.md) | L | planned | 0/3 | `/architect Model data pekerjaan dan bukti` |
+| 004 | [Pencatatan pekerjaan](004-bte-pencatatan-pekerjaan.md) | bte | Fondasi | P0 | macOS Apple Silicon | [003](003-bte-kontrak-transfer.md) | L | done | 3/3 | [Bukti](004-bte-pencatatan-pekerjaan/final-report.md) |
 | 005 | [Fondasi desktop](005-root-fondasi-desktop.md) | root | Fondasi | P0 | macOS Apple Silicon | [002](002-root-standar-workspace.md) | M | planned | 0/2 | `/architect Komponen Blood UI yang dapat diakses` |
 | 006 | [Reservasi dan konflik](006-bte-reservasi-dan-konflik.md) | bte | Fondasi | P0 | macOS Apple Silicon | [004](004-bte-pencatatan-pekerjaan.md) | L | planned | 0/2 | `/architect Reservasi file lintas worker` |
 | 007 | [Salin lokal](007-bte-salin-lokal.md) | bte | Alur lokal | P0 | macOS Apple Silicon | [006](006-bte-reservasi-dan-konflik.md) | M | planned | 0/2 | `/architect Salinan lokal yang dapat dipulihkan` |
@@ -99,10 +99,10 @@ Setiap sel prioritas memuat jumlah file scope, lalu fitur selesai dibanding tota
 | Pemilik | P0 macOS | P1 | P2 | Total scope | Total fitur selesai/aktif |
 |---|---|---|---|---|---|
 | root | 4 · 3/8 | 0 · tidak ada fitur | 0 · tidak ada fitur | 4 | 3/8 |
-| bte | 10 · 3/23 | 3 · 0/4 | 2 · 0/2 | 15 | 3/29 |
+| bte | 10 · 6/23 | 3 · 0/4 | 2 · 0/2 | 15 | 6/29 |
 | bdsm | 11 · 0/27 | 5 · 0/7 | 5 · 0/6 | 21 | 0/40 |
 | btfs | 10 · 0/23 | 8 · 0/13 | 4 · 0/5 | 22 | 0/41 |
-| Total | 35 · 6/81 | 16 · 0/24 | 11 · 0/13 | 62 | 6/118 |
+| Total | 35 · 9/81 | 16 · 0/24 | 11 · 0/13 | 62 | 9/118 |
 
 ## Kesiapan rilis macOS
 
@@ -158,7 +158,7 @@ Sumber resmi ialah [BTE 1.0](../bte.md), [BDSM 1.1](../bdsm.md) dan [BTFS 1.0](.
 | P0 | BDSM-002 | [030 Jendela dan notifikasi](030-bdsm-jendela-dan-notifikasi.md) | [033](033-bdsm-rilis-macos-bdsm.md) |
 | P0 | BDSM-016 | [033 Rilis macOS BDSM](033-bdsm-rilis-macos-bdsm.md) | [035](035-root-isolasi-lintas-aplikasi.md) |
 | P0 | BTE-001, BTE-002, BTE-003, BTE-004, BTE-006 | [003 Kontrak transfer](003-bte-kontrak-transfer.md) · [Bukti](003-bte-kontrak-transfer/test-report.md) | [007](007-bte-salin-lokal.md) [033](033-bdsm-rilis-macos-bdsm.md) [034](034-btfs-rilis-macos-btfs.md) [035](035-root-isolasi-lintas-aplikasi.md) |
-| P0 | BTE-005, BTE-008, BTE-009, BTE-010, BTE-019 | [004 Pencatatan pekerjaan](004-bte-pencatatan-pekerjaan.md) | [008](008-bdsm-worker-unduhan.md) [009](009-btfs-worker-file.md) [033](033-bdsm-rilis-macos-bdsm.md) [034](034-btfs-rilis-macos-btfs.md) |
+| P0 | BTE-005, BTE-008, BTE-009, BTE-010, BTE-019 | [004 Pencatatan pekerjaan](004-bte-pencatatan-pekerjaan.md) · [Bukti](004-bte-pencatatan-pekerjaan/test-report.md) | [008](008-bdsm-worker-unduhan.md) [009](009-btfs-worker-file.md) [033](033-bdsm-rilis-macos-bdsm.md) [034](034-btfs-rilis-macos-btfs.md) |
 | P0 | BTE-012, BTE-017 | [006 Reservasi dan konflik](006-bte-reservasi-dan-konflik.md) | [035](035-root-isolasi-lintas-aplikasi.md) |
 | P0 | BTE-014, BTE-018 | [007 Salin lokal](007-bte-salin-lokal.md) | [015](015-bte-volume-dan-server-file.md) [018](018-bte-multipart-dan-rekonsiliasi.md) [025](025-bte-staging-lokal.md) |
 | P0 | BTE-007, BTE-011, BTE-015 | [012 Kendali dan jadwal](012-bte-kendali-dan-jadwal.md) | [024](024-bdsm-antrean-dan-batas-laju.md) [031](031-btfs-antrean-dan-pemantauan.md) |

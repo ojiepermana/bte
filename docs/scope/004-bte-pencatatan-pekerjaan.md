@@ -1,6 +1,6 @@
 # 004 · Pencatatan pekerjaan
 
-**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** L karena pemulihan harus konsisten di antara efek eksternal dan catatan persisten.
 
@@ -24,13 +24,13 @@ Pengembang dapat memulihkan satu pekerjaan per tujuan dari penyimpanan host. BTE
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Model data pekerjaan dan bukti | Fondasi | in-progress |
-| 2 | Checkpoint transfer yang terbukti | Fondasi | in-progress |
-| 3 | Peristiwa dan alasan pemulihan | Fondasi | in-progress |
+| 1 | Model data pekerjaan dan bukti | Fondasi | done |
+| 2 | Checkpoint transfer yang terbukti | Fondasi | done |
+| 3 | Peristiwa dan alasan pemulihan | Fondasi | done |
 
 ## Fondasi
 
-### 1. Model data pekerjaan dan bukti · in-progress
+### 1. Model data pekerjaan dan bukti · done
 
 Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, bukti dan keputusan sumber tanpa skema aplikasi dalam inti.
 
@@ -42,9 +42,9 @@ Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, 
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Checkpoint transfer yang terbukti · in-progress
+### 2. Checkpoint transfer yang terbukti · done
 
 Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan checkpoint transfer dari pemeliharaan WAL oleh host.
 
@@ -56,9 +56,9 @@ Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan c
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 3. Peristiwa dan alasan pemulihan · in-progress
+### 3. Peristiwa dan alasan pemulihan · done
 
 Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efek kegagalan.
 
@@ -70,4 +70,12 @@ Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efe
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti penyelesaian
+
+[Jurnal](../../packages/bte/journal.blood) · [Tes Blood](../../packages/bte/journal_tests.blood) · [Uji restart](../../tests/macos/journal.py) · [Panduan](../../README.md#jurnal-pekerjaan-bte)
+
+[Verifikasi](004-bte-pencatatan-pekerjaan/development-report.md) · [Review](004-bte-pencatatan-pekerjaan/review-report.md) · [Penerimaan](004-bte-pencatatan-pekerjaan/test-report.md) · [Laporan akhir](004-bte-pencatatan-pekerjaan/final-report.md)
+
+B02 tetap menunggu worker dan uji rilis setiap produk.
