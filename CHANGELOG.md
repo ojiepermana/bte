@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Unduhan publik BDSM](docs/scope/010-bdsm-unduhan-pertama/final-report.md) memungkinkan Anda meninjau beberapa URL, memilih nama dan folder lokal, lalu membuka lokasi hasil di Finder. Jika nama sudah terpakai, file lama tetap utuh.
+
 * [Worker BTFS](docs/scope/009-btfs-worker-file/final-report.md) menyimpan jeda dan progres saat aplikasi ditutup. Anda bisa memilih mode latar, meninjau diagnostik tanpa path privat dan menghapus riwayat tanpa menghapus file. Worker menahan perubahan bila bukti sesi tidak cocok.
 
 * [Worker BDSM](docs/scope/008-bdsm-worker-unduhan/final-report.md) mempertahankan jeda dan progres setelah aplikasi dibuka kembali. Anda bisa memilih mode latar, meninjau diagnostik tersamarkan dan menghapus riwayat tanpa menghapus berkas. Worker menahan perubahan bila bukti pemulihan belum lengkap.

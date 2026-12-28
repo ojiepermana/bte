@@ -2,13 +2,13 @@
 
 ## P0 macOS Apple Silicon
 
-**21/81 fitur selesai (25,93%) · 35 scope · 52 kebutuhan.** BDSM dan BTFS belum siap rilis. Belum ada pengujian produk yang dinyatakan lulus.
+**23/81 fitur selesai (28,40%) · 35 scope · 52 kebutuhan.** BDSM dan BTFS belum siap rilis. Belum ada pengujian produk yang dinyatakan lulus.
 
-**Pekerjaan aktif** Tidak ada fitur `in-progress`. [001](001-root-kelayakan-macos.md) selesai dengan [bukti kelayakan](001-root-kelayakan-macos/final-report.md). [002](002-root-standar-workspace.md) selesai dengan [bukti pemeriksaan](002-root-standar-workspace/final-report.md). [003](003-bte-kontrak-transfer.md) selesai dengan [bukti kontrak](003-bte-kontrak-transfer/final-report.md). [004](004-bte-pencatatan-pekerjaan.md) selesai dengan [bukti pemulihan](004-bte-pencatatan-pekerjaan/final-report.md). [005](005-root-fondasi-desktop.md) selesai dengan [bukti desktop](005-root-fondasi-desktop/final-report.md). [006](006-bte-reservasi-dan-konflik.md) selesai dengan [bukti reservasi](006-bte-reservasi-dan-konflik/final-report.md). [007](007-bte-salin-lokal.md) selesai dengan [bukti salinan lokal](007-bte-salin-lokal/final-report.md). [008](008-bdsm-worker-unduhan.md) selesai dengan [bukti worker BDSM](008-bdsm-worker-unduhan/final-report.md). [009](009-btfs-worker-file.md) selesai dengan [bukti worker BTFS](009-btfs-worker-file/final-report.md).
+**Pekerjaan aktif** Tidak ada fitur `in-progress`. [001](001-root-kelayakan-macos.md) selesai dengan [bukti kelayakan](001-root-kelayakan-macos/final-report.md). [002](002-root-standar-workspace.md) selesai dengan [bukti pemeriksaan](002-root-standar-workspace/final-report.md). [003](003-bte-kontrak-transfer.md) selesai dengan [bukti kontrak](003-bte-kontrak-transfer/final-report.md). [004](004-bte-pencatatan-pekerjaan.md) selesai dengan [bukti pemulihan](004-bte-pencatatan-pekerjaan/final-report.md). [005](005-root-fondasi-desktop.md) selesai dengan [bukti desktop](005-root-fondasi-desktop/final-report.md). [006](006-bte-reservasi-dan-konflik.md) selesai dengan [bukti reservasi](006-bte-reservasi-dan-konflik/final-report.md). [007](007-bte-salin-lokal.md) selesai dengan [bukti salinan lokal](007-bte-salin-lokal/final-report.md). [008](008-bdsm-worker-unduhan.md) selesai dengan [bukti worker BDSM](008-bdsm-worker-unduhan/final-report.md). [009](009-btfs-worker-file.md) selesai dengan [bukti worker BTFS](009-btfs-worker-file/final-report.md). [010](010-bdsm-unduhan-pertama.md) selesai dengan [bukti unduhan publik](010-bdsm-unduhan-pertama/final-report.md).
 
-**Langkah pertama yang belum dicentang** `/architect Pratinjau URL dan unduhan lokal` di [010](010-bdsm-unduhan-pertama.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
+**Langkah pertama yang belum dicentang** `/architect Dua panel dan arah pilihan` di [011](011-btfs-salin-antarpanel.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 97 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 95 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -25,7 +25,7 @@
 
 ## At a glance
 
-Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan wajib. Untuk adapter cukup bukti layanan yang disebut di detail. Untuk 035, tanda † berarti cukup ada kandidat yang bisa dipasang dari fitur pertama pada kedua scope. 010, 011 dan 012 siap dimulai. Tahap lanjutan tidak menghambat rilis P0 macOS.
+Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan wajib. Untuk adapter cukup bukti layanan yang disebut di detail. Untuk 035, tanda † berarti cukup ada kandidat yang bisa dipasang dari fitur pertama pada kedua scope. 011 dan 012 siap dimulai. Tahap lanjutan tidak menghambat rilis P0 macOS.
 
 | No. | Nama scope dan tautan | Pemilik | Fase | Prioritas | Platform | Prasyarat | Bobot | Status | Fitur selesai/total | Langkah berikut |
 |---|---|---|---|---|---|---|---|---|---|---|
@@ -38,7 +38,7 @@ Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan w
 | 007 | [Salin lokal](007-bte-salin-lokal.md) | bte | Alur lokal | P0 | macOS Apple Silicon | [006](006-bte-reservasi-dan-konflik.md) | M | done | 2/2 | [Bukti](007-bte-salin-lokal/final-report.md) |
 | 008 | [Worker unduhan](008-bdsm-worker-unduhan.md) | bdsm | Alur lokal | P0 | macOS Apple Silicon | [004](004-bte-pencatatan-pekerjaan.md), [005](005-root-fondasi-desktop.md), [006](006-bte-reservasi-dan-konflik.md) | M | done | 3/3 | [Bukti](008-bdsm-worker-unduhan/final-report.md) |
 | 009 | [Worker file](009-btfs-worker-file.md) | btfs | Alur lokal | P0 | macOS Apple Silicon | [004](004-bte-pencatatan-pekerjaan.md), [005](005-root-fondasi-desktop.md), [006](006-bte-reservasi-dan-konflik.md) | M | done | 3/3 | [Bukti](009-btfs-worker-file/final-report.md) |
-| 010 | [Unduhan pertama](010-bdsm-unduhan-pertama.md) | bdsm | Alur lokal | P0 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [008](008-bdsm-worker-unduhan.md) | M | planned | 0/2 | `/architect Pratinjau URL dan unduhan lokal` |
+| 010 | [Unduhan pertama](010-bdsm-unduhan-pertama.md) | bdsm | Alur lokal | P0 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [008](008-bdsm-worker-unduhan.md) | M | done | 2/2 | [Bukti](010-bdsm-unduhan-pertama/final-report.md) |
 | 011 | [Salin antarpanel](011-btfs-salin-antarpanel.md) | btfs | Alur lokal | P0 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [009](009-btfs-worker-file.md) | M | planned | 0/2 | `/architect Dua panel dan arah pilihan` |
 | 012 | [Kendali dan jadwal](012-bte-kendali-dan-jadwal.md) | bte | Pemulihan | P0 | macOS Apple Silicon | [004](004-bte-pencatatan-pekerjaan.md) | L | planned | 0/3 | `/architect Perintah berversi dan pembatalan` |
 | 013 | [Segmen dan pemulihan](013-bdsm-segmen-dan-pemulihan.md) | bdsm | Pemulihan | P0 | macOS Apple Silicon | [010](010-bdsm-unduhan-pertama.md) | L | planned | 0/3 | `/architect Segmen HTTP dan batas koneksi` |
@@ -100,9 +100,9 @@ Setiap sel prioritas memuat jumlah file scope, lalu fitur selesai dibanding tota
 |---|---|---|---|---|---|
 | root | 4 · 5/8 | 0 · tidak ada fitur | 0 · tidak ada fitur | 4 | 5/8 |
 | bte | 10 · 10/23 | 3 · 0/4 | 2 · 0/2 | 15 | 10/29 |
-| bdsm | 11 · 3/27 | 5 · 0/7 | 5 · 0/6 | 21 | 3/40 |
+| bdsm | 11 · 5/27 | 5 · 0/7 | 5 · 0/6 | 21 | 5/40 |
 | btfs | 10 · 3/23 | 8 · 0/13 | 4 · 0/5 | 22 | 3/41 |
-| Total | 35 · 21/81 | 16 · 0/24 | 11 · 0/13 | 62 | 21/118 |
+| Total | 35 · 23/81 | 16 · 0/24 | 11 · 0/13 | 62 | 23/118 |
 
 ## Kesiapan rilis macOS
 
@@ -147,7 +147,7 @@ Sumber resmi ialah [BTE 1.0](../bte.md), [BDSM 1.1](../bdsm.md) dan [BTFS 1.0](.
 | Prioritas | ID utama | Scope utama | Bukti atau perluasan lain |
 |---|---|---|---|
 | P0 | BDSM-001, BDSM-015 | [008 Worker unduhan](008-bdsm-worker-unduhan.md) · [Bukti](008-bdsm-worker-unduhan/test-report.md) | [019](019-bdsm-bantuan-chromium.md) [033](033-bdsm-rilis-macos-bdsm.md) [035](035-root-isolasi-lintas-aplikasi.md) |
-| P0 | BDSM-003, BDSM-007 | [010 Unduhan pertama](010-bdsm-unduhan-pertama.md) | [013](013-bdsm-segmen-dan-pemulihan.md) [016](016-bdsm-site-dan-akun.md) [019](019-bdsm-bantuan-chromium.md) [028](028-bdsm-otomasi-berizin.md) |
+| P0 | BDSM-003, BDSM-007 | [010 Unduhan pertama](010-bdsm-unduhan-pertama.md) · [Bukti](010-bdsm-unduhan-pertama/test-report.md) | [013](013-bdsm-segmen-dan-pemulihan.md) [016](016-bdsm-site-dan-akun.md) [019](019-bdsm-bantuan-chromium.md) [028](028-bdsm-otomasi-berizin.md) |
 | P0 | BDSM-004, BDSM-005, BDSM-006 | [013 Segmen dan pemulihan](013-bdsm-segmen-dan-pemulihan.md) | [016](016-bdsm-site-dan-akun.md) [019](019-bdsm-bantuan-chromium.md) [024](024-bdsm-antrean-dan-batas-laju.md) |
 | P0 | BDSM-008 | [016 Site dan akun](016-bdsm-site-dan-akun.md) | [028](028-bdsm-otomasi-berizin.md) |
 | P0 | BDSM-009 | [019 Bantuan Chromium](019-bdsm-bantuan-chromium.md) | Di scope utama |

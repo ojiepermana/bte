@@ -1,6 +1,6 @@
 # 010 · Unduhan pertama
 
-**Pemilik** bdsm · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bdsm · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena penerimaan URL dan publikasi harus selamat dari crash.
 
@@ -22,12 +22,12 @@ Pengguna dapat mengunduh satu URL publik sampai file lokal final dan membukanya 
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Pratinjau URL dan unduhan lokal | Alur lokal | in-progress |
-| 2 | Publikasi satu generasi unduhan | Alur lokal | in-progress |
+| 1 | Pratinjau URL dan unduhan lokal | Alur lokal | done |
+| 2 | Publikasi satu generasi unduhan | Alur lokal | done |
 
 ## Alur lokal
 
-### 1. Pratinjau URL dan unduhan lokal · in-progress
+### 1. Pratinjau URL dan unduhan lokal · done
 
 Tinjau sumber HTTP atau HTTPS, nama, akun bila ada, ukuran, folder, kategori, tag, prioritas, waktu dan pilihan transfer setiap file.
 
@@ -40,9 +40,9 @@ Tinjau sumber HTTP atau HTTPS, nama, akun bila ada, ukuran, folder, kategori, ta
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Publikasi satu generasi unduhan · in-progress
+### 2. Publikasi satu generasi unduhan · done
 
 Hanya file lokal lengkap yang boleh melewati batas BTE. Pertahankan reservasi dari file kerja sampai evaluasi pilihan transfer.
 
@@ -55,6 +55,6 @@ Hanya file lokal lengkap yang boleh melewati batas BTE. Pertahankan reservasi da
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
 [Kode](../../apps/bdsm/) · [Verifikasi](010-bdsm-unduhan-pertama/development-report.md) · [Review](010-bdsm-unduhan-pertama/review-report.md) · [Uji](010-bdsm-unduhan-pertama/test-report.md) · [Laporan](010-bdsm-unduhan-pertama/final-report.md)
