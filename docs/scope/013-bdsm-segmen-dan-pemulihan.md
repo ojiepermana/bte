@@ -35,10 +35,10 @@ Bagi rentang setelah percobaan nyata dan bukti revisi yang sama. Gunakan offset 
 **Done when:** Dua koneksi awal naik hanya jika bermanfaat, maksimal delapan per file, delapan per host dan 16 global. Segmen tidak tumpang tindih. B03 mencakup HTTP paralel di atas 4 GB dan pembatalan tanpa callback menggantung. Respons 200 untuk file baru memakai satu aliran.
 
 - [x] Rancang (spec): `/architect Segmen HTTP dan batas koneksi` · [0003](../specs/bdsm/0003-segmen-http.md)
-- [ ] /develop Segmen HTTP dan batas koneksi
-    - [ ] Probe dan pembagian (AC-1)
-    - [ ] Laju dan batas (AC-1)
-- [ ] /check verify
+- [x] /develop Segmen HTTP dan batas koneksi
+    - [x] Probe dan pembagian (AC-1)
+    - [x] Laju dan batas (AC-1)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -50,10 +50,10 @@ Gunakan identitas file, akun, revisi atau validator kuat untuk representasi yang
 **Done when:** Hanya 206 dengan revisi, encoding, Content-Range, total dan panjang sah boleh menyambung. Respons 200, 206 salah atau revisi berbeda tidak menambah byte parsial. Pada 416, hanya rentang lengkap terverifikasi boleh selesai. Laman login ditolak dan ukuran tak diketahui tidak menghasilkan persentase.
 
 - [x] Rancang (spec): `/architect Lanjut web berdasarkan revisi` · [0003](../specs/bdsm/0003-segmen-http.md)
-- [ ] /develop Lanjut web berdasarkan revisi
-    - [ ] Validator dan panjang (AC-2)
-    - [ ] Respons gagal (AC-2)
-- [ ] /check verify
+- [x] /develop Lanjut web berdasarkan revisi
+    - [x] Validator dan panjang (AC-2)
+    - [x] Respons gagal (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -64,10 +64,10 @@ Jelaskan pilihan sah dan yang dilewati saat jeda, lanjut, batal, ubah urutan ata
 
 **Done when:** Flush mendahului checkpoint tiap 2 detik atau 16 MiB perubahan, mana lebih awal. Segmen acak pulih tanpa mengambil ulang byte sah. Disk penuh, sleep atau volume lepas menghentikan tulis sampai identitas dan izin pulih. Hash akhir cocok dan jeda manual bertahan.
 
-- [ ] /develop Pemulihan segmen dan kendali massal
-    - [ ] Checkpoint dan hash (AC-3)
-    - [ ] Kendali pilihan (AC-4)
-- [ ] /check verify
+- [x] /develop Pemulihan segmen dan kendali massal
+    - [x] Checkpoint dan hash (AC-3)
+    - [x] Kendali pilihan (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
