@@ -280,6 +280,8 @@ def capacity(root, server):
     server.release.clear()
     server.calls = []
     with p.worker():
+        # 024 defaults to three files. Isolate the existing connection limits.
+        p.client('--control', '0', data=b'{"downloads":18}')
         for i in range(18):
             host = ['127.0.0.1', 'localhost'][i // 9]
             fetch(p, server.url.replace('127.0.0.1', host) + f'?n={i}', f'queued-{i}')

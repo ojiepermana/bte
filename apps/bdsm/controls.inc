@@ -117,7 +117,14 @@ static const char *control(Number id, NSDictionary *opts) {
         s->rate.limit = 2;
         if (!restoreGaps(s)) return "fresh";
     } else if (file.st_size) return "fresh";
-    if (!run("UPDATE downloads SET state='active',reason=NULL,version=version+1 WHERE id=%lld", id))
+    if ([reason isEqual:@"exhausted"]) {
+        sqlite3_stmt *retry = query("SELECT due FROM http_queue WHERE download=?", id);
+        bool ready = retry && sqlite3_column_int64(retry, 0) <= utcMillis();
+        sqlite3_finalize(retry);
+        if (!ready) return "state";
+        if (!run("UPDATE http_queue SET due=0 WHERE download=%lld", id)) return "save-failed";
+    }
+    if (!run("UPDATE downloads SET state='queued',reason=NULL,version=version+1 WHERE id=%lld", id))
         return "save-failed";
     [pausedSources removeObjectForKey:@(id)];
     activate(s, url, folder, work, dir, priority);
@@ -128,7 +135,9 @@ const char *control_public(Number id, const void *payload, size_t size) {
     @autoreleasepool {
         NSData *data = [NSData dataWithBytes:payload length:size];
         NSDictionary *opts = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        return [opts isKindOfClass:NSDictionary.class] ? control(id, opts) : "invalid";
+        if (![opts isKindOfClass:NSDictionary.class]) return "invalid";
+        if (id) return control(id, opts);
+        return streams.count ? "state" : configure_queue(opts);
     }
 }
 

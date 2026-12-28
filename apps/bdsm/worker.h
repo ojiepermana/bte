@@ -57,7 +57,8 @@ const char *start_public(const void *payload, size_t size, Number *id);
 // control ID receives JSON on stdin with action, version and optional url/http.
 const char *control_public(Number id, const void *payload, size_t size);
 int send_control(Number id, const void *payload, size_t size);
-bool pump_public(void);
+// control 0 configures the queue. A zero poll delay means no pending work.
+int pump_public(void);
 bool public_live(Number id);
 const char *job_command(enum action command, Number id);
 void stop_public(void);

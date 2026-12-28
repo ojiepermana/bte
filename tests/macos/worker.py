@@ -193,7 +193,8 @@ def seed(p, legacy=False):
                         for key, access in claim["rights"].items()])
         db.execute("INSERT INTO history VALUES(1,1,'masked',100,'local','result',1,NULL)")
         if legacy:
-            db.execute("DROP TABLE public_files")
+            for table in ("job_windows", "host_limits", "http_queue", "queue_policy", "public_files"):
+                db.execute(f"DROP TABLE {table}")
             db.execute("DROP TRIGGER record_download")
             db.execute("DROP TABLE events")
             db.execute("PRAGMA user_version=1")
@@ -276,10 +277,10 @@ def migration(p, stage):
         status = fields(p.client("--status", "7"))
         require(status["mode"] == "ready" and not marker.exists(), status)
         p.quit()
-    require(p.query("PRAGMA user_version") == [(3,)], "wrong schema")
+    require(p.query("PRAGMA user_version") == [(4,)], "wrong schema")
     require(p.query("SELECT count(*) FROM history") == [(1,)], "lost history")
     p.integrity()
-    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v3")
+    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v4")
 
 
 def failed_upgrade(p):

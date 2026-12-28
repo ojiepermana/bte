@@ -137,7 +137,7 @@ static enum action parse(int n) {
         if (!*arg || strspn(arg, "0123456789") != strlen(arg) || (*arg == '0' && arg[1])) return INVALID;
         errno = 0;
         request.id = strtoll(arg, NULL, 10);
-        if (errno || (option ? request.id > 1 : request.id < 1)) return INVALID;
+        if (errno || (option ? request.id > 1 : (op != CONTROL && request.id < 1))) return INVALID;
     }
     return op;
 }
@@ -152,9 +152,10 @@ static bool respond(const char *body) {
 }
 
 int32_t bdsm_receive(void) {
-    if (pump_public()) {
+    int delay = pump_public();
+    if (delay) {
         struct pollfd p = { .fd = listener, .events = POLLIN };
-        if (poll(&p, 1, 1) <= 0) return 0;
+        if (poll(&p, 1, delay) <= 0) return 0;
     }
     peer = accept(listener, NULL, NULL);
     if (peer < 0) return errno == EINTR ? 0 : -1;
@@ -436,6 +437,8 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
                     if (!strcmp(phase, "paused")) proof = 3;
                     if (!strcmp(phase, "waiting")) proof = reason && !strcmp(reason, "slot") ? 4 :
                         reason && !strcmp(reason, "response") ? 5 : 6;
+                    if (reason && !strcmp(reason, "exhausted")) proof = 9;
+                    if (reason && (!strcmp(reason, "login") || !strcmp(reason, "denied"))) proof = 10;
                     if (reason && !strcmp(reason, "cancelled")) proof = 7;
                     if (reason && !strcmp(reason, "discarding")) proof = 8;
                 }

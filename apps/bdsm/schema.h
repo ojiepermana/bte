@@ -76,3 +76,24 @@ static const char schema3[] =
     " owner TEXT UNIQUE NOT NULL, digest TEXT, publisher TEXT,"
     " released INTEGER NOT NULL DEFAULT 0 CHECK(released IN(0,1))) STRICT;"
     "PRAGMA user_version=3;";
+
+static const char schema4[] =
+    "CREATE TABLE queue_policy(id INTEGER PRIMARY KEY CHECK(id=1),"
+    " downloads INTEGER NOT NULL CHECK(downloads BETWEEN 1 AND 32),"
+    " sends INTEGER NOT NULL CHECK(sends BETWEEN 1 AND 32),"
+    " target INTEGER NOT NULL CHECK(target BETWEEN 1 AND 2),"
+    " incoming INTEGER NOT NULL CHECK(incoming>=0), outgoing INTEGER NOT NULL CHECK(outgoing>=0),"
+    " file_in INTEGER NOT NULL CHECK(file_in>=0), file_out INTEGER NOT NULL CHECK(file_out>=0),"
+    " zone TEXT NOT NULL, opens INTEGER NOT NULL CHECK(opens BETWEEN 0 AND 1439),"
+    " closes INTEGER NOT NULL CHECK(closes BETWEEN 0 AND 1439),"
+    " unmetered INTEGER NOT NULL CHECK(unmetered IN(0,1)), prefer INTEGER NOT NULL CHECK(prefer IN(0,1)),"
+    " served INTEGER NOT NULL DEFAULT 0 CHECK(served>=0)) STRICT;"
+    "INSERT INTO queue_policy VALUES(1,3,2,2,0,0,0,0,'UTC',0,0,1,0,0);"
+    "CREATE TABLE http_queue(download INTEGER PRIMARY KEY REFERENCES public_files,"
+    " attempts INTEGER NOT NULL DEFAULT 0 CHECK(attempts BETWEEN 0 AND 5),"
+    " due INTEGER NOT NULL DEFAULT 0 CHECK(due>=0)) STRICT;"
+    "INSERT INTO http_queue(download) SELECT download FROM public_files;"
+    "CREATE TABLE host_limits(host TEXT PRIMARY KEY, slots INTEGER NOT NULL CHECK(slots BETWEEN 1 AND 8)) STRICT;"
+    "CREATE TABLE job_windows(job INTEGER PRIMARY KEY REFERENCES jobs, opens INTEGER NOT NULL,"
+    " closes INTEGER NOT NULL CHECK(closes>opens)) STRICT;"
+    "PRAGMA user_version=4;";

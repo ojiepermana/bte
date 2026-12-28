@@ -1,4 +1,7 @@
 #import "public.h"
+#import "queue.h"
+#import <SystemConfiguration/SystemConfiguration.h>
+#include <netinet/in.h>
 #import <AppKit/AppKit.h>
 #include <CommonCrypto/CommonDigest.h>
 #include <curl/curl.h>
@@ -234,7 +237,7 @@ static bool recover_phase(const char *sql) {
 bool recover_public(void) {
     // Settle every interrupted cross-database commit before receipt() checks
     // the whole registry, including owners with larger download identifiers.
-    return recover_phase("SELECT coalesce(min(download),0) FROM public_files JOIN downloads ON id=download "
+    return load_policy() && recover_phase("SELECT coalesce(min(download),0) FROM public_files JOIN downloads ON id=download "
                          "WHERE released=0 AND download>? AND (state='done' OR reason='cancelled' OR (state='waiting' AND reason='registering'))") &&
         recover_phase("SELECT coalesce(min(download),0) FROM public_files WHERE released=0 AND download>?");
 }
@@ -313,6 +316,7 @@ static const char *begin(NSDictionary *options, Number *id) {
                    " VALUES(%lld,%Q,%lld,%lld,%Q,%Q,%Q,%Q,%Q)", *id, folder.UTF8String,
                    (Number)parent.st_dev, (Number)parent.st_ino, name.UTF8String, category.UTF8String,
                    tag.UTF8String, priority.UTF8String, owner.UTF8String) &&
+        run("INSERT INTO http_queue(download) VALUES(%lld)", *id) &&
         apply_rights(db, *id, owner, public_rights(work, final, &file)) &&
         execute("COMMIT");
     if (!ok) {
@@ -330,7 +334,7 @@ static const char *begin(NSDictionary *options, Number *id) {
         return "occupied";
     }
     if (!receipt(*id, owner, public_rights(work, final, &file)) ||
-        !run("UPDATE downloads SET state='active',reason=NULL WHERE id=%lld", *id)) return "save-failed";
+        !run("UPDATE downloads SET state='queued',reason=NULL WHERE id=%lld", *id)) return "save-failed";
     stream->identifier = *id;
     activate(stream, url, folder, work, parent, priority);
     return NULL;
@@ -372,7 +376,7 @@ static bool completed(PublicStream *s, Request *r, long code) {
     return true;
 }
 
-bool pump_public(void) {
+int pump_public(void) {
     @autoreleasepool {
         if (!streams.count) return false;
         for (PublicStream *s in [streams copy]) {
@@ -384,6 +388,7 @@ bool pump_public(void) {
                 else s->idleFlush = YES;
             }
         }
+        admit();
         for (NSInteger priority = 1; priority >= -1; priority--)
             for (PublicStream *s in [streams copy]) if (s->priority == priority) schedule(s);
         int running, pending;
@@ -400,12 +405,18 @@ bool pump_public(void) {
             CURLcode status = msg->data.result;
             curl_multi_remove_handle(multi, r->easy);
             [s->active removeObject:r];
-            if (status != CURLE_OK || !completed(s, r, code))
+            bool transient = code == 429 || code == 503 ||
+                ((code == 0 || code == 200 || code == 206) &&
+                 (status == CURLE_OPERATION_TIMEDOUT || status == CURLE_RECV_ERROR ||
+                  status == CURLE_GOT_NOTHING || status == CURLE_COULDNT_CONNECT));
+            if (transient && !s->single) deferStream(s, r);
+            else if (status != CURLE_OK || !completed(s, r, code))
                 removeStream(s, code == 401 ? "login" : code == 403 ? "denied" :
                              code == 404 ? "missing" : code / 100 == 3 ? "redirect" : "response");
         }
         if (result != CURLM_OK) stop_public();
-        return streams.count > 0;
+        for (PublicStream *s in streams) if (s->admitted) return 1;
+        return streams.count ? 100 : 0;
     }
 }
 

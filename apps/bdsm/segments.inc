@@ -9,6 +9,9 @@ static const Number blockSize = 1024 * 1024;
     int fd;
     Number identifier, bytes, saved, timestamp, total, offset;
     DownloadRate rate;
+    Usage usage;
+    Number due, attempts, hostLimit, checkAfter;
+    BOOL admitted;
     CC_SHA256_CTX hash, readback;
     NSString *publisher, *expected, *unregistered, *work, *folder, *validator;
     NSURL *url;
@@ -48,7 +51,8 @@ static const Number blockSize = 1024 * 1024;
     __weak PublicStream *job;
     CURL *easy;
     struct curl_slist *headers;
-    Number start, end;
+    Number start, end, paid, pausedUntil;
+    BOOL limited;
     NSMutableDictionary *fields;
     NSMutableData *body;
     NSString *digest;
@@ -142,6 +146,9 @@ static size_t header(char *data, size_t unit, size_t count, void *context) {
     size_t n = unit * count;
     NSString *line = [[NSString alloc] initWithBytes:data length:n encoding:NSISOLatin1StringEncoding];
     if ([line hasPrefix:@"HTTP/"]) {
+        long status = 0;
+        curl_easy_getinfo(r->easy, CURLINFO_RESPONSE_CODE, &status);
+        r->limited = status == 429 || status == 503;
         [r->fields removeAllObjects];
         r->digest = nil;
         return n;
@@ -151,6 +158,13 @@ static size_t header(char *data, size_t unit, size_t count, void *context) {
     NSString *key = [line substringToIndex:colon.location].lowercaseString;
     NSString *value = [[line substringFromIndex:colon.location + 1]
                        stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
+    if (r->limited) {
+        if ([key isEqual:@"retry-after"]) {
+            if (!clean(value) || r->fields[key]) r->fields[key] = @"99999999999999999999";
+            else r->fields[key] = value;
+        }
+        return n;
+    }
     if (!clean(value)) return 0;
     if ([@[@"content-range",@"content-length",@"content-encoding",@"content-type",@"etag"] containsObject:key]) {
         if (r->fields[key]) return 0;
@@ -212,6 +226,15 @@ static size_t receive_bytes(char *data, size_t unit, size_t count, void *context
     size_t n = unit * count;
     long code = 0;
     curl_easy_getinfo(r->easy, CURLINFO_RESPONSE_CODE, &code);
+    if (code == 200 || code == 206) {
+        Number second = now() / 1000;
+        r->paid += charge(&s->usage, Download, (Number)n - r->paid, second);
+        if (r->paid < (Number)n) {
+            r->pausedUntil = second + 1;
+            return CURL_WRITEFUNC_PAUSE;
+        }
+        r->paid = 0;
+    }
     if (code == 206) {
         if (n > r->end - r->start - (Number)r->body.length) return 0;
         [r->body appendBytes:data length:n];
@@ -258,7 +281,7 @@ static bool launch(PublicStream *s, Number start, Number end) {
         curl_easy_setopt(easy, CURLOPT_PROXY, "") ||
         curl_easy_setopt(easy, CURLOPT_CONNECTTIMEOUT, 15L) ||
         curl_easy_setopt(easy, CURLOPT_LOW_SPEED_LIMIT, 1L) ||
-        curl_easy_setopt(easy, CURLOPT_LOW_SPEED_TIME, 60L) ||
+        curl_easy_setopt(easy, CURLOPT_LOW_SPEED_TIME, testing && getenv("BDSM_TEST_TIMEOUT") ? 1L : 60L) ||
         curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, receive_bytes) ||
         curl_easy_setopt(easy, CURLOPT_WRITEDATA, (__bridge void *)r) ||
         curl_easy_setopt(easy, CURLOPT_HEADERFUNCTION, header) ||
@@ -319,14 +342,23 @@ static void removeStream(PublicStream *s, const char *reason) {
 }
 
 static void schedule(PublicStream *s) {
-    if (s->verifying) return;
+    if (!s->admitted || s->verifying) return;
+    for (Request *r in s->active) {
+        if (r->pausedUntil && now() / 1000 >= r->pausedUntil) {
+            r->pausedUntil = 0;
+            if (curl_easy_pause(r->easy, CURLPAUSE_CONT) != CURLE_OK) {
+                removeStream(s, "response");
+                return;
+            }
+        }
+    }
     if (s->validator) measure_rate(&s->rate, now(), s->bytes);
     Number global = 0, host = 0;
     for (PublicStream *other in streams) {
         global += other->active.count;
         if ([other->url.host isEqual:s->url.host]) host += other->active.count;
     }
-    while (global < 16 && host < 8 && (Number)s->active.count < s->rate.limit) {
+    while (global < 16 && host < s->hostLimit && (Number)s->active.count < s->rate.limit) {
         Number start = 0, end = blockSize;
         if (s->completeProbe) {
             start = end = s->total;
@@ -343,6 +375,14 @@ static void schedule(PublicStream *s) {
             gap(s, end, NSMaxRange(hole));
         }
         if (!launch(s, start, end)) { removeStream(s, "network"); return; }
+        if (s->due) {
+            if (!run("UPDATE http_queue SET attempts=attempts+1,due=0 WHERE download=%lld", s->identifier)) {
+                removeStream(s, "disk");
+                return;
+            }
+            s->attempts++;
+            s->due = 0;
+        }
         global++;
         host++;
     }
@@ -406,6 +446,8 @@ static void markControl(PublicStream *s) {
     sqlite3_finalize(row);
 }
 
+#include "admission.inc"
+
 static void activate(PublicStream *s, NSURL *url, NSString *folder, NSString *work,
                      struct stat parent, NSString *priority) {
     s->url = url;
@@ -416,5 +458,16 @@ static void activate(PublicStream *s, NSURL *url, NSString *folder, NSString *wo
     s->timestamp = s->rate.sample = now();
     s->slept = sleepTime();
     markControl(s);
+    sqlite3_stmt *row = query("SELECT attempts,due FROM http_queue WHERE download=?", s->identifier);
+    if (!row) { hold(s->identifier, "disk"); return; }
+    s->attempts = sqlite3_column_int64(row, 0);
+    s->due = sqlite3_column_int64(row, 1);
+    sqlite3_finalize(row);
+    char sql[192];
+    snprintf(sql, sizeof sql, "SELECT coalesce((SELECT slots FROM host_limits WHERE host='%s'),8)",
+             opaque(url.host).UTF8String);
+    s->hostLimit = scalar(sql);
+    if (s->hostLimit < 1) { hold(s->identifier, "disk"); return; }
     [streams addObject:s];
+    admit();
 }

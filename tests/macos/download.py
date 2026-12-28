@@ -312,7 +312,8 @@ def upgrade(root):
     with p.worker():
         p.quit()
     with closing(sqlite3.connect(p.db)) as db, db:
-        db.execute("DROP TABLE public_files")
+        for table in ("job_windows", "host_limits", "http_queue", "queue_policy", "public_files"):
+            db.execute(f"DROP TABLE {table}")
         db.execute("PRAGMA user_version=2")
     with p.worker(stop="upgrade", wait=False) as child:
         kill_stopped(child)
@@ -322,9 +323,9 @@ def upgrade(root):
         require(db.execute("PRAGMA user_version").fetchone() == (2,), "wrong snapshot")
     with p.worker():
         require(fields(p.client("--status"))["mode"] == "ready", "upgrade")
-        require(not marker.exists() and p.query("PRAGMA user_version") == [(3,)], "migration")
+        require(not marker.exists() and p.query("PRAGMA user_version") == [(4,)], "migration")
         p.quit()
-    print("AC-4 interrupted v2 upgrade restored v3")
+    print("AC-4 interrupted v2 upgrade restored v4")
 
 
 def main():

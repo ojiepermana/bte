@@ -1,0 +1,22 @@
+namespace bdsm
+
+@export("bdsm_retry_time")
+pub fn retry_time(used: u64, utc: u64, jitter: u64, server: u64) -> u64 {
+    let .Some(due) = bte.retry_time(used, utc, jitter, server) else { return 0 }
+    due
+}
+
+@export("bdsm_allowance")
+pub fn allowance(incoming: u64, outgoing: u64, file_in: u64, file_out: u64, kind: u32, wanted: u64) -> u64 {
+    let slot = bte.Balance { limit: 1, used: 0 }
+    let app = bte.Budget {
+        slots: slot, incoming: bte.Balance { limit: incoming, used: 0 },
+        outgoing: bte.Balance { limit: outgoing, used: 0 }
+    }
+    let file = bte.Budget {
+        slots: slot, incoming: bte.Balance { limit: file_in, used: 0 },
+        outgoing: bte.Balance { limit: file_out, used: 0 }
+    }
+    let traffic = if kind == 1 { bte.Traffic.Upload } else if kind == 2 { bte.Traffic.ReadBack } else { bte.Traffic.Download }
+    bte.allowance(bte.Limits { app, host: app, target: file, job: file }, traffic, wanted)
+}
