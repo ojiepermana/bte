@@ -1,6 +1,6 @@
 # 013 · Segmen dan pemulihan
 
-**Pemilik** bdsm · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bdsm · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** L karena segmen bisa selesai acak dan tautan dapat berganti saat proses berhenti.
 
@@ -22,32 +22,52 @@ Pengguna dapat melanjutkan HTTP dari rentang yang benar dan mengendalikan banyak
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Segmen HTTP dan batas koneksi | Pemulihan | planned |
-| 2 | Lanjut web berdasarkan revisi | Pemulihan | planned |
-| 3 | Pemulihan segmen dan kendali massal | Pemulihan | planned |
+| 1 | Segmen HTTP dan batas koneksi | Pemulihan | in-progress |
+| 2 | Lanjut web berdasarkan revisi | Pemulihan | in-progress |
+| 3 | Pemulihan segmen dan kendali massal | Pemulihan | in-progress |
 
 ## Pemulihan
 
-### 1. Segmen HTTP dan batas koneksi · planned · needs a decision
+### 1. Segmen HTTP dan batas koneksi · in-progress
 
 Bagi rentang setelah percobaan nyata dan bukti revisi yang sama. Gunakan offset 64 bit dan ukur manfaat penambahan koneksi.
 
 **Done when:** Dua koneksi awal naik hanya jika bermanfaat, maksimal delapan per file, delapan per host dan 16 global. Segmen tidak tumpang tindih. B03 mencakup HTTP paralel di atas 4 GB dan pembatalan tanpa callback menggantung. Respons 200 untuk file baru memakai satu aliran.
 
-- [ ] Rancang (spec): `/architect Segmen HTTP dan batas koneksi`
+- [x] Rancang (spec): `/architect Segmen HTTP dan batas koneksi` · [0003](../specs/bdsm/0003-segmen-http.md)
+- [ ] /develop Segmen HTTP dan batas koneksi
+    - [ ] Probe dan pembagian (AC-1)
+    - [ ] Laju dan batas (AC-1)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Lanjut web berdasarkan revisi · planned · needs a decision
+### 2. Lanjut web berdasarkan revisi · in-progress
 
 Gunakan identitas file, akun, revisi atau validator kuat untuk representasi yang sama. Tautan baru tidak otomatis membuktikan isi.
 
 **Done when:** Hanya 206 dengan revisi, encoding, Content-Range, total dan panjang sah boleh menyambung. Respons 200, 206 salah atau revisi berbeda tidak menambah byte parsial. Pada 416, hanya rentang lengkap terverifikasi boleh selesai. Laman login ditolak dan ukuran tak diketahui tidak menghasilkan persentase.
 
-- [ ] Rancang (spec): `/architect Lanjut web berdasarkan revisi`
+- [x] Rancang (spec): `/architect Lanjut web berdasarkan revisi` · [0003](../specs/bdsm/0003-segmen-http.md)
+- [ ] /develop Lanjut web berdasarkan revisi
+    - [ ] Validator dan panjang (AC-2)
+    - [ ] Respons gagal (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 3. Pemulihan segmen dan kendali massal · planned
+### 3. Pemulihan segmen dan kendali massal · in-progress
 
 Jelaskan pilihan sah dan yang dilewati saat jeda, lanjut, batal, ubah urutan atau retry. Batalkan dengan opsi menyimpan bagian.
 
 **Done when:** Flush mendahului checkpoint tiap 2 detik atau 16 MiB perubahan, mana lebih awal. Segmen acak pulih tanpa mengambil ulang byte sah. Disk penuh, sleep atau volume lepas menghentikan tulis sampai identitas dan izin pulih. Hash akhir cocok dan jeda manual bertahan.
 
-- [ ] Kembangkan: `/develop Pemulihan segmen dan kendali massal`
+- [ ] /develop Pemulihan segmen dan kendali massal
+    - [ ] Checkpoint dan hash (AC-3)
+    - [ ] Kendali pilihan (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
