@@ -42,7 +42,7 @@ Batasi mulai, jeda, lanjut, batal, retry, prioritas, verifikasi dan batal retens
     - [x] Batal dan rekonsiliasi (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Giliran antrean dan batas arah · in-progress
@@ -57,7 +57,7 @@ Terapkan batas terkecil dari aplikasi, host, tujuan dan pekerjaan. Hitung masuk 
     - [x] Kuota arah (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 3. Pemulihan gangguan sementara · in-progress
@@ -71,7 +71,7 @@ Bedakan menunggu syarat dengan mencoba lagi setelah kegagalan aman.
     - [x] Retry aman (AC-5)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 [Kode](../../packages/bte/) · [Laporan](012-bte-kendali-dan-jadwal/final-report.md)
