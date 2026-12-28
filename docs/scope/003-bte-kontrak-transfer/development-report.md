@@ -12,3 +12,7 @@ Astra menulis kode dan tes pada main. [Keputusan](../../specs/bte/0001-kontrak-t
 `python3 tools/check.py` keluar 0 untuk keempat target, 9 tes luring lulus tanpa cache. `python3 tests/macos/verify.py` keluar 0. Kedua jendela terbuka dan membaca kembali 101 dan 202 setelah restart. SQLite sementara tetap menolak penanda pecahan dan berkas rusak. Probe hanya menautkan libSystem. Tidak ada perubahan dependensi.
 
 Subagent Developer Sol high mengulang pemeriksaan BTE dan probe di salinan privat pada fcd7248, keduanya keluar 0. Tidak ada perubahan dari subagent.
+
+## Perbaikan cakupan pada 106f635
+
+[BUG-001](bugs/BUG-001.md) mencatat pembuktian dua celah review dan pengujian mutasi. `python3 tools/check.py bte` lulus 11/11 setelah penambahan tes. Implementasi dan probe tetap identik dengan fcd7248.
