@@ -56,6 +56,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(end - start))
             self.end_headers()
             body = block(start // M, total)
+            if mode == 'form' and start:
+                body = b'<html><form>login</form></html> '
             self.wfile.write(body[:-1] if mode == 'short' else body)
         except (BrokenPipeError, ConnectionResetError):
             pass
@@ -131,6 +133,19 @@ def interrupted(root, server):
         require(server.calls == [(M, 2*M, '"rev1"')]*9, server.calls)
         p.quit()
     print('AC-2/3 SIGKILL, eight invalid replies unchanged, only gap requested', flush=True)
+
+
+def login(root, server):
+    server.total = M+32
+    server.mode = 'form'
+    p = Profile(root, 'login')
+    with p.worker():
+        fetch(p, server.url, 'login.bin')
+        until(lambda: p.query('SELECT state,progress FROM downloads') == [('waiting', M)], 'login accepted')
+        require(not (root / 'login.bin').exists() and next((p.root / 'work').iterdir()).stat().st_size == M,
+                'login bytes written')
+        p.quit()
+    print('AC-2 untyped HTML in later 206 refused', flush=True)
 
 
 def controls(root, server):
@@ -276,6 +291,8 @@ def main():
                 transfer(root, server, 6*M+17)
                 interrupted(root, server)
                 controls(root, server)
+                login(root, server)
+                server.mode = ''
                 complete(root, server)
                 capacity(root, server)
                 for fault in ('volume', 'sleep', 'permission'):

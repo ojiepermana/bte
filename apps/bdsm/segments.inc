@@ -258,7 +258,7 @@ static bool acceptRange(PublicStream *s, Request *r) {
         total <= r->start || !parseLength(r->fields[@"content-length"], &length) ||
         length != MIN(total, r->end) - r->start || length != (Number)r->body.length ||
         ![range isEqual:[NSString stringWithFormat:@"bytes %lld-%lld/%lld", r->start,
-                        r->start + length - 1, total]] || (!r->start && loginPage(r->body))) return false;
+                        r->start + length - 1, total]] || loginPage(r->body)) return false;
     unsigned char hash[32];
     CC_SHA256(r->body.bytes, (CC_LONG)length, hash);
     NSString *digest = hexDigest(hash);
