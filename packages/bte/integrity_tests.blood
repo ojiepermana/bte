@@ -9,6 +9,9 @@ test "AC-3 full read back must match the exact final revision and content" {
     assert integrity(proof, 8, proof.bytes, true) == .Hold
     assert integrity(proof, 7, 1, true) == .Isolated
     assert integrity(proof, 7, proof.bytes, false) == .Hold
+    assert integrity(LocalProof { utc: 0, ..proof }, 7, proof.bytes, true) == .Hold
+    assert integrity(LocalProof { sourceSha256: 0, ..proof }, 7, proof.bytes, true) == .Hold
+    assert integrity(LocalProof { version: 0, ..proof }, 0, proof.bytes, true) == .Hold
     proof.observedSha256 = 13
     assert integrity(proof, 7, proof.bytes, true) == .Isolated
     proof.observedSha256 = 0

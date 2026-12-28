@@ -29,8 +29,16 @@ struct CopyProbe {
             let db = try Reservations(directory: URL(fileURLWithPath: root + "/shared"),
                                       provision: args[0] == "init")
             if args[0] == "init" { return }
+            let step = ProcessInfo.processInfo.environment["CLOCK_STEP"].flatMap(Double.init)
+            var tick = 0.0
+            let clock: () -> TimeInterval = {
+                guard let step else { return ProcessInfo.processInfo.systemUptime }
+                tick += step
+                return tick
+            }
             let copy = try LocalCopy(root: root, job: args[1], db: db, controlled: true,
-                                     spaceLimit: ProcessInfo.processInfo.environment["SPACE"].flatMap(UInt64.init)) { point in
+                                     spaceLimit: ProcessInfo.processInfo.environment["SPACE"].flatMap(UInt64.init),
+                                     clock: clock) { point in
                 if ProcessInfo.processInfo.environment["STOP_AT"] == point.rawValue {
                     kill(getpid(), SIGKILL)
                 }

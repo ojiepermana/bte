@@ -27,9 +27,9 @@ def exercise(root):
     for name in ("shared", "input", "output"):
         (root / name).mkdir(mode=0o700)
 
-    def run(command, job, *names, code=0, stop="", space=""):
+    def run(command, job, *names, code=0, stop="", space="", step=""):
         result = subprocess.run([binary, command, job, *names], cwd=root, capture_output=True,
-                                text=True, timeout=30, env=dict(os.environ, STOP_AT=stop, SPACE=space))
+                                text=True, timeout=30, env=dict(os.environ, STOP_AT=stop, SPACE=space, CLOCK_STEP=step))
         expected = -signal.SIGKILL if stop else code
         require(result.returncode == expected, (command, job, result.returncode, result.stderr))
         return result.stdout.strip()
@@ -81,12 +81,16 @@ def exercise(root):
     print("AC-1 cmp", size, "bytes, peak RSS", rss)
 
     payload = os.urandom(17 * MIB + 13)
-    for stage in ("written", "flushed", "checkpoint"):
+    for stage, stop, step, expected in [
+            ("written", "written", "", 0), ("flushed", "flushed", "", 0),
+            ("checkpoint", "checkpoint", "0", 16 * MIB),
+            ("timer", "checkpoint", "0.5", 4 * MIB)]:
+
         source, part, target = start(stage, payload)
-        run("verify", stage, stop=stage)
+        run("verify", stage, stop=stop, step=step)
         saved = record(stage)
         end = saved["end"]
-        require((0 < end < len(payload)) if stage == "checkpoint" else end == 0, stage)
+        require(end == expected, (stage, end, expected))
         require(saved["prefix"] == hashlib.sha256(payload[:end]).hexdigest(), "prefix")
         with part.open("ab") as stream:
             stream.write(b"tentative")

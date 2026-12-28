@@ -67,11 +67,13 @@ struct LocalCopy {
     let job: String
     let db: Reservations
     let spaceLimit: UInt64?
+    let clock: () -> TimeInterval
     let boundary: (Boundary) throws -> Void
 
     private var journal: URL { URL(fileURLWithPath: root + "/" + job + "/copy.json") }
 
     init(root: String, job: String, db: Reservations, controlled: Bool, spaceLimit: UInt64? = nil,
+         clock: @escaping () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
          boundary: @escaping (Boundary) throws -> Void = { _ in }) throws {
         try LocalPath.validate(job)
         let work = try LocalPath(root: root, relative: job)
@@ -92,6 +94,7 @@ struct LocalCopy {
         self.root = root
         self.job = job
         self.db = db
+        self.clock = clock
         self.boundary = boundary
     }
 
@@ -146,13 +149,13 @@ struct LocalCopy {
         var offset = record.end
         try input.seek(toOffset: offset)
         try output.seek(toOffset: offset)
-        var last = ProcessInfo.processInfo.systemUptime
+        var last = clock()
         try consume(input, count: record.size - offset) { data in
             try output.write(contentsOf: data)
             try boundary(.written)
             hash.update(data: data)
             offset += UInt64(data.count)
-            let now = ProcessInfo.processInfo.systemUptime
+            let now = clock()
             if offset == record.size || offset - record.end >= 16 << 20 || now - last >= 2 {
                 try output.synchronize()
                 try boundary(.flushed)

@@ -16,3 +16,7 @@ Pada macOS 27.3.1 arm64, Swift 6.4.4 dan Blood 0.0.23, seluruh perintah berikut 
 Batas ruang diuji dengan kuota contoh di atas pemeriksaan kapasitas OS. Interupsi mematikan proses nyata. Pengujian tidak memutus daya Mac.
 
 Developer Sol medium memeriksa 758df4e secara independen. Uji standar 128 MiB mencapai RSS 10698752 byte. Uji besar mencapai 12173312 byte. Keduanya cocok dengan cmp dan lulus bersama 23 tes inti.
+
+## Tindak lanjut review 947f6f0
+
+`python3 tools/check.py bte` dan `python3 tests/macos/local_copy.py` keluar 0. Tiga bukti tanpa waktu, referensi sumber atau versi sah tertahan. Uji SIGKILL pada jam tetap melanjutkan di 16777216 byte. Dengan kenaikan 0,5 detik tiap blok, proses melanjutkan di 4194304 byte. Keduanya memeriksa isi prefiks sebelum menulis sisanya. Pada salinan sementara dengan ambang sengaja diubah menjadi 200 detik, uji timer gagal tepat pada 16777216 alih alih 4194304. [BUG-002](bugs/BUG-002.md) tertutup.
