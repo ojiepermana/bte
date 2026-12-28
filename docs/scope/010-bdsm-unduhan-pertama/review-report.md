@@ -1,0 +1,64 @@
+# Review, main, 2026-12-28
+
+**Reviewed by**: GPT-6 (author on gpt-6.3-astra)
+**Scope**: 19 berkas, main 6360e09 terhadap 5fb21bc
+**Verdict**: Blocked
+
+## Summary
+
+Worker menangani GET publik, pembuktian byte dan publikasi eksklusif sampai evaluasi lokal. Jalur restart setelah rename dan perbaikan BUG-001 memiliki uji konkret. Pendaftaran hak yang terputus dapat mengunci profil secara permanen, dan pemulihan sesudah kegagalan biasa masih menghambat unduhan lain.
+
+## Blockers
+
+### 🔴 Crash saat mendaftar meninggalkan hak privat tanpa penanda, `apps/bdsm/public.m:356`
+
+**Problem**: Worker melakukan COMMIT ke profil sebelum COMMIT registri. Jika proses mati di antaranya atau COMMIT kedua gagal, profil sudah memuat pekerjaan aktif dan seluruh reservations, sedangkan registri menggulung balik marker. `receipt` pada baris 63 dan 126 lalu gagal di setiap restart.
+
+**Why it matters**: `apps/bdsm/recovery.c:169` menahan semua mutasi profil, termasuk pekerjaan lain. Ini melanggar pemulihan pendaftaran 006 AC-2. Registry yang pulih kembali pun tetap tidak memiliki marker pekerjaan ini.
+
+**Suggested fix**: Simpan fase pendaftaran privat yang bisa direkonsiliasi. Izinkan aliran hanya setelah bukti lengkap cocok. Jika marker kosong dan niat belum aktif, selesaikan penolakan pekerjaan secara aman tanpa membuat ulang hak. Uji penghentian di antara kedua commit serta kegagalan commit kedua, dengan dua restart dan satu pekerjaan terpisah.
+
+## Major
+
+### 🟠 Slot berubah mengunci seluruh profil sesudah restart, `apps/bdsm/public.m:170`
+
+**Problem**: Saat nama final direbut selama unduhan, `public_rights` menolak dua nama yang hadir. `pump_public` menandai satu unduhan sebagai waiting, tetapi `recover_public` mengembalikan false untuk seluruh profil pada restart. Uji `tests/macos/download.py:160` justru mengharuskan recovery global untuk slot terisi.
+
+**Why it matters**: File lama aman, namun BTE 006 AC-2 dan AC-4 meminta pekerjaan terpisah tetap berjalan dan hanya publikasi yang berbenturan ditahan. Pengguna harus memindahkan file lama supaya pekerjaan lain bisa dilanjutkan.
+
+**Suggested fix**: Bedakan konflik tujuan dengan bukti kerja dan hak yang masih cocok dari kerusakan registri. Tahan pekerjaan yang berbenturan, pertahankan nama beku dan uji unduhan lain hingga selesai sesudah dua restart tanpa menyentuh file lama.
+
+### 🟠 Jeda lalu restart menghasilkan tombol lanjut yang selalu gagal, `apps/bdsm/store.c:204`
+
+**Problem**: `stop_public` membuang seluruh stream. Saat restart, `publish` pada baris 143 mempertahankan paused. UI tetap menawarkan Lanjutkan di `apps/bdsm/window.blood:132`, tetapi worker menolak karena `public_live` selalu false untuk pekerjaan itu. Unduhan aktif yang terputus dan respons gagal juga mempertahankan slot tanpa jalur penggantian.
+
+**Why it matters**: Pengguna yang menutup aplikasi sesudah jeda kehilangan tindakan yang dapat dipakai untuk pekerjaan tersebut. Mengirim ulang URL dan nama yang sama sesudah konfirmasi duplikat tetap berbenturan dengan reservasi milik pekerjaan lama.
+
+**Suggested fix**: Tampilkan alasan yang tersimpan dan tindakan mengunduh ulang secara eksplisit saat stream hilang. Pertahankan jeda manual dan parsial, minta sumber baru serta keputusan nama yang aman. Uji jeda saat GET lambat, restart, aksi pengguna dan nol GET otomatis.
+
+### 🟠 Pemeriksaan isi memblokir semua pesan dan aliran, `apps/bdsm/public.m:122`
+
+**Problem**: `ranges` membaca ulang seluruh unduhan, lalu `matches` pada baris 124 dan 137 membacanya dua kali lagi. Pemeriksaan terakhir berjalan di dalam kunci penulis registri bersama. Semuanya berlangsung sinkron di `pump_public`, sebelum `apps/bdsm/worker.c:155` menerima perintah.
+
+**Why it matters**: Untuk file besar, status desktop melewati tenggat satu detik, jeda dan keluar dapat melewati lima detik, dan worker lain gagal mengambil kunci dengan batas 1,5 detik. Kontrak worker 0001 dan transaksi pendek 006 ikut terdampak.
+
+**Suggested fix**: Pecah verifikasi menjadi langkah berbatas yang tetap melayani IPC. Gunakan ulang pembacaan rentang penuh untuk bukti sidik yang sama. Batasi kunci bersama pada pemeriksaan identitas dan efek eksklusif. Uji status serta pekerjaan independen selama pembacaan ulang yang diperlambat.
+
+## Minor
+
+### 🟡 Berkas kerja yatim pada penolakan sebelum mulai, `apps/bdsm/public.m:329`
+
+**Problem**: Sesudah pembuatan eksklusif, beda volume, kegagalan konfigurasi curl dan konflik reservasi dapat keluar sebelum pekerjaan tersimpan. Dealloc hanya menutup descriptor.
+
+**Why it matters**: Setiap percobaan untuk slot yang sedang dicadangkan dapat menambah berkas kosong permanen di work.
+
+**Suggested fix**: Selama pendaftaran belum tersimpan, bersihkan berkas yang identitasnya masih cocok atau catat niat pembersihan yang tahan restart. Bandingkan isi direktori kerja sebelum dan sesudah penolakan.
+
+## Strengths
+
+- Rename eksklusif dan pemeriksaan rentang serta sidik melindungi file yang telah ada.
+- Uji SIGKILL dan kegagalan registri sesudah evaluasi memeriksa jumlah GET, evaluasi dan pelepasan hak.
+
+## Test coverage
+
+Tinjauan statis mencakup diff terintegrasi dan laporan pengembangan. Runner macOS mencakup panel, loopback, TLS, kegagalan tulis, dua restart dan pelepasan ulang. Tambahkan skenario pendaftaran, konflik terisolasi, jeda nyata serta respons IPC selama verifikasi yang dijelaskan di atas. Runner migrasi juga belum menghentikan proses di titik `upgrade` untuk memeriksa cadangan v2 dan penanda menuju v3.
