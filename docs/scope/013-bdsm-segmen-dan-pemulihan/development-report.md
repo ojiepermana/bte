@@ -18,3 +18,7 @@ Developer kedua menjalankan python3 -B tests/macos/segments.py pada a1947d4. Sem
 ## Perbaikan setelah review pertama
 
 Reviewer Sol memblokir ade8aff. Developer ketiga memeriksa cb4df54 setelah perbaikan [BUG-006](bugs/BUG-006.md), [BUG-007](bugs/BUG-007.md) dan [BUG-008](bugs/BUG-008.md). python3 -B tests/macos/segments.py dan python3 tools/check.py lulus, exit 0. Kedua jalur lanjut menjaga 2.000 byte saat tidur dan worker tetap siap. Dua slot jeda menerima antrean baru. Batal tetap tersedia saat folder hilang dan dua restart menyisakan bagian yang dipilih. Isi biner cocok, dokumen login ditahan. Probe laju menunjukkan ambang 5 persen setelah dua detik, penarikan slot tanpa manfaat dan batas delapan. Transfer besar memakai puncak lima koneksi dan hash sama.
+
+## Perbaikan setelah review kedua
+
+Sumber f24432f menutup [BUG-009](bugs/BUG-009.md). Developer keempat menjalankan python3 -B tests/macos/segments.py. Respons 200 dan 206 yang terbelah gagal terbit dengan aman. File biner tetap identik. Puncak empat koneksi pada 4.097 rentang, SHA256 sama. Leader menjalankan python3 tools/check.py dan python3 -B tests/macos/download.py. Ketiganya keluar 0.
