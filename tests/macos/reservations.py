@@ -106,9 +106,18 @@ def exercise(folder):
     # BUG-002: freeze before writing. Only the same partial may be filled.
     (folder / "empty").touch()
     run("select", "fill", "other", "empty", "out", "filled", "keepBoth", expected=-signal.SIGKILL)
-    (folder / "empty").write_bytes(other.read_bytes())
+    partial = folder / "empty"
+    original = partial.stat().st_ino
+    partial.write_bytes(b"OTHER")
+    require(partial.stat().st_size == other.stat().st_size, "same size fixture")
+    run("publish", "fill", "safe", expected=2)
+    require(partial.stat().st_ino == original and partial.read_bytes() == b"OTHER"
+            and not (out / "filled").exists() and not (folder / "fill.intent").exists(),
+            "wrong contents must stop before intent")
+    partial.write_bytes(other.read_bytes())
     run("publish", "fill", "safe")
-    require((out / "filled").read_bytes() == other.read_bytes(), "filled after restart")
+    require((out / "filled").read_bytes() == other.read_bytes()
+            and (out / "filled").stat().st_ino == original, "filled after restart")
     (folder / "swap").touch()
     run("select", "swap.job", "other", "swap", "out", "swapped", "keepBoth")
     (folder / "swap").rename(folder / "previous")

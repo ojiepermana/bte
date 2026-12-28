@@ -18,3 +18,7 @@ Developer Sol high mengulang kedua perintah pada 7537da7. Hasil sama, tanpa peru
 ## Perbaikan setelah review
 
 Pada 6651d9a, Leader dan Developer Sol medium mengulang kedua perintah di atas. Keduanya keluar 0. Seluruh 21 tes Blood dan keempat kelompok penerimaan macOS lulus. Lihat [pemisah Unicode](bugs/BUG-001.md), [pengisian parsial](bugs/BUG-002.md) dan [hak perbandingan](bugs/BUG-003.md). Setiap regresi gagal sebelum perubahan terkait dan lulus sesudahnya.
+
+## Cakupan tambahan BUG-002
+
+Review e96a2c0 meminta bukti negatif. Tanpa perubahan adapter, uji setelah SIGKILL kini menulis OTHER alih alih other. Inode dan ukuran cocok. Probe keluar 2, mempertahankan parsial dan tidak membuat niat atau tujuan. Setelah isi dikoreksi, publikasi memakai inode dan nama yang sama. Kedua perintah di atas keluar 0.
