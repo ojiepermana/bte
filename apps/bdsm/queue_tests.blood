@@ -1,0 +1,14 @@
+namespace bdsm
+
+test "024: incoming readback shares download quota, upload independent" {
+    assert allowance(5, 9, 4, 7, 0, 8) == 4
+    assert allowance(1, 9, 4, 7, 2, 8) == 1
+    assert allowance(0, 9, 0, 7, 1, 8) == 7
+    assert allowance(0, 9, 4, 7, 2, 8) == 0
+}
+
+test "024: Retry-After and exhausted budget" {
+    assert retry_time(0, 100, 333, 2000) == 2000
+    assert retry_time(4, 100, 999, 0) == 17099
+    assert retry_time(5, 100, 0, 0) == 0
+}

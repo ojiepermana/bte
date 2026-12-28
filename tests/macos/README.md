@@ -15,3 +15,17 @@ Hanya gunakan folder uji kosong dan privat. Runner membuat dan membuangnya otoma
 Untuk menguji bagian desktop saja, jalankan `python3 tests/macos/desktop.py`. Runner membangun dua biner sementara dan memuat driver AppKit hanya dalam kedua proses uji. Biarkan ukuran jendela awal selama uji. Driver mengirim Tab dan Spasi ke antrean aplikasi, membaca pohon aksesibilitas dan menekan tombol melalui AX. Setiap host harus mencetak `AX complete`. Perintah `python3 tests/macos/verify.py` juga menjalankannya.
 
 Untuk pemeriksaan manual di folder sementara privat, gunakan Tab dan Spasi untuk memulai contoh. Coba tema gelap, perbesar teks dan pilih Minim gerak. Gunakan Awal, Tengah, Akhir dan navigasi halaman atau Home, End, Page Up dan Page Down. Dengan VoiceOver periksa nama tombol, status dan baris terakhir. Tekan Jeda lalu Tutup. Simulasi tidak memindahkan file. Pengukuran B01 memakai worker sebenarnya pada tahap produk.
+
+## Antrean worker BDSM (024)
+
+Jalankan `python3 -B tests/macos/queue024.py` dari root di sesi uji. Runner membuat profil privat, server HTTP loopback dan pekerjaan tujuan sintetis. Sediakan waktu untuk lima retry nyata. Uji ini tidak mengirim file ke penyedia. Jalankan `python3 -B tests/macos/verify_dependencies.py` untuk kasus negatif graf dan pustaka, lalu `python3 -B tests/macos/verify.py` untuk memeriksa biner sebenarnya.
+
+Worker menerima JSON pada stdin lewat `--control 0` saat tidak ada transfer berjalan. Misalnya, untuk profil uji privat yang sudah dibuat oleh runner, kirim satu objek berikut melalui `p.client('--control', '0', data=json.dumps(options).encode())`.
+
+```json
+{"downloads":3,"sends":2,"target":2,"zone":"Asia/Jakarta","opens":1320,"closes":360,"incoming":1048576,"file_in":524288,"outgoing":0,"file_out":0,"unmetered":1,"prefer":0}
+```
+
+Jam buka dan tutup pengiriman dihitung dalam menit sejak tengah malam setempat. Contoh ini membuka pukul 22.00 sampai sebelum 06.00. Angka sama membuka sepanjang hari. Laju dalam byte per detik, nol tanpa batas. Baca balik remote memotong anggaran masuk. `unmetered` menahan pengiriman pada jaringan berbayar dan `prefer` mendahulukan unduhan bila bernilai 1. Perubahan pengaturan mengembalikan batas koneksi host. Setiap perubahan hanya mengganti bidang yang dikirim.
+
+Worker mencoba lagi GET aman saat menerima 429, 503, timeout atau putus sementara. Status antre menunggu tenggat, jaringan atau slot. Setelah lima retry, periksa sumber melalui Kelola. Untuk 401 atau 403, pulihkan akses dahulu. Sesudah restart masukkan kembali URL yang sama dan konfirmasi HTTP biasa. Bila revisi berubah atau aliran tunggal sudah menulis tanpa validator kuat, simpan parsial dan mulai unduhan terpisah.
