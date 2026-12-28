@@ -62,3 +62,32 @@ Worker menangani GET publik, pembuktian byte dan publikasi eksklusif sampai eval
 ## Test coverage
 
 Tinjauan statis mencakup diff terintegrasi dan laporan pengembangan. Runner macOS mencakup panel, loopback, TLS, kegagalan tulis, dua restart dan pelepasan ulang. Tambahkan skenario pendaftaran, konflik terisolasi, jeda nyata serta respons IPC selama verifikasi yang dijelaskan di atas. Runner migrasi juga belum menghentikan proses di titik `upgrade` untuk memeriksa cadangan v2 dan penanda menuju v3.
+
+# Review kedua, main, 2026-12-28
+
+**Reviewed by**: GPT-6 (author on gpt-6.3-astra)
+**Scope**: 25 berkas, main e7687a3 terhadap 5fb21bc
+**Verdict**: Changes requested
+
+## Ringkasan
+
+Pemeriksaan statis atas diff dan skenario regresi mengonfirmasi perbaikan BUG-001 sampai BUG-004 serta BUG-006. BUG-005 sudah tertangani selama verifikasi sesudah GET. Perintah Buka lokasi dari riwayat masih menghentikan layanan pesan saat membaca ulang file besar.
+
+## Major
+
+### 🟠 Buka lokasi menahan semua perintah sampai pembacaan selesai, `apps/bdsm/public.m:220`
+
+**Masalah**: `reveal_public` memanggil `matches` atas seluruh panjang artefak di satu-satunya loop worker melalui `apps/bdsm/worker.c:464`. Uji `slow_verify` hanya memperlambat verifikasi aliran baru.
+
+**Dampak**: Saat pembacaan melebihi lima detik, pemilih lokasi dapat terbuka setelah UI melaporkan gagal. Permintaan status jendela lain melewati tenggat satu detik di `apps/bdsm/worker.c:258`. Selama pembacaan, aliran lain juga berhenti diproses.
+
+**Perbaikan**: Periksa identitas artefak yang tersimpan secara cepat untuk pemilihan lokasi di Finder sesuai AC-4. Bila seluruh isi perlu dibuktikan kembali, kerjakan bertahap sambil tetap melayani IPC. Uji pemilihan lokasi hasil besar bersamaan dengan status dan GET lain.
+
+## Kekuatan
+
+- Rekonsiliasi dua fase menyelesaikan pendaftaran dan pelepasan sebelum mencocokkan seluruh registri. Uji memeriksa hak pemilik terdahulu sesudah dua restart.
+- Uji konflik tujuan memeriksa isi file pesaing dan penyelesaian unduhan independen. Uji jeda mempertahankan 1000 byte tanpa GET otomatis serta mendeteksi berkas kerja tambahan.
+
+## Cakupan uji
+
+Tinjauan ini memeriksa kode, runner dan laporan pengembangan. Runner meliputi putus saat migrasi v2, kegagalan commit kedua, SIGKILL di sekitar publikasi dan pelepasan, serta verifikasi bertahap. Pengujian Buka lokasi saat ini memakai file 262144 byte dan menguji penghapusan riwayat.
