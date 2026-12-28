@@ -325,6 +325,7 @@ bool pause_public(Number id, bool paused) {
     for (PublicStream *s in streams) {
         if (s->identifier != id) continue;
         if (!paused && !writable(s)) return false;
+        markControl(s);
         s->paused = paused;
         for (Request *r in s->active)
             if (curl_easy_pause(r->easy, paused ? CURLPAUSE_RECV : CURLPAUSE_CONT)) return false;

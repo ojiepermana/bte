@@ -174,7 +174,7 @@ int32_t bdsm_controls(void) {
                 NSButton *check = item[2];
                 if (check.state != NSControlStateValueOn) continue;
                 NSTextField *source = item[3];
-                NSDictionary *opts = @{@"action":action, @"version":item[1], @"url":source.stringValue,
+                NSDictionary *opts = @{@"action":action, @"version":item[1], @"allowProgress":@YES, @"url":source.stringValue,
                                        @"http":@(http.state == NSControlStateValueOn)};
                 NSData *json = [NSJSONSerialization dataWithJSONObject:opts options:0 error:nil];
                 int result = send_control([item[0] longLongValue], json.bytes, json.length);

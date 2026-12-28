@@ -157,7 +157,13 @@ def controls(root, server):
             fetch(p, server.url, f'cancel-{job}', duplicate=job-1)
         until(lambda: p.query('SELECT count(*) FROM downloads WHERE progress=size-1048576') == [(2,)], 'stall')
         require('stale' in control(p, 'pause', False, version=1), 'stale selection')
+        require('stale' in control(p, 'pause', False, version=999, allowProgress=True), 'future version')
+        control(p, 'pause', version=2, allowProgress=True)
+        control(p, 'resume')
+        require('stale' in control(p, 'pause', False, version=2, allowProgress=True), 'pause replay')
+        old = p.query('SELECT version FROM downloads WHERE id=1')[0][0]
         control(p, 'first')
+        require('stale' in control(p, 'pause', False, version=old, allowProgress=True), 'priority replay')
         control(p, 'last', job=2)
         require(p.query('SELECT priority FROM public_files ORDER BY download') == [('Tinggi',), ('Rendah',)], 'order')
         control(p, 'pause')

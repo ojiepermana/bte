@@ -14,7 +14,7 @@ static const Number blockSize = 1024 * 1024;
     NSMutableArray<Request *> *active;
     NSMutableArray<NSValue *> *holes;
     NSInteger priority;
-    Number slept;
+    Number slept, controlVersion;
 }
 @end
 @implementation PublicStream
@@ -388,6 +388,14 @@ static bool prepare(void) {
     return multi != NULL;
 }
 
+// Progress events still get distinct journal versions. A command invalidates
+// every selection made before it, even if the state later looks identical.
+static void markControl(PublicStream *s) {
+    sqlite3_stmt *row = query("SELECT version FROM downloads WHERE id=?", s->identifier);
+    s->controlVersion = row ? sqlite3_column_int64(row, 0) : LLONG_MAX;
+    sqlite3_finalize(row);
+}
+
 static void activate(PublicStream *s, NSURL *url, NSString *folder, NSString *work,
                      struct stat parent, NSString *priority) {
     s->url = url;
@@ -397,5 +405,6 @@ static void activate(PublicStream *s, NSURL *url, NSString *folder, NSString *wo
     s->priority = [priority isEqual:@"Tinggi"] ? 1 : [priority isEqual:@"Rendah"] ? -1 : 0;
     s->timestamp = s->sample = now();
     s->slept = sleepTime();
+    markControl(s);
     [streams addObject:s];
 }

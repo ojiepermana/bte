@@ -38,10 +38,15 @@ static const char *control(Number id, NSDictionary *opts) {
     ino_t ino = sqlite3_column_int64(row, 9), parent = sqlite3_column_int64(row, 12);
     Number volume = sqlite3_column_int64(row, 11);
     sqlite3_finalize(row);
-    if (![opts[@"version"] isEqual:@(version)]) return "stale";
     if ([reason isEqual:@"cancelled"] || !slot(part) || !slot(name) || !folder.isAbsolutePath) return "missing";
     PublicStream *live = nil;
     for (PublicStream *s in streams) if (s->identifier == id) live = s;
+    NSNumber *selected = opts[@"version"];
+    Number observed = selected.longLongValue;
+    if (CFGetTypeID((__bridge CFTypeRef)selected) == CFBooleanGetTypeID() ||
+        ![selected isEqual:@(observed)] || observed > version ||
+        (observed != version && (!live || observed < live->controlVersion ||
+                                 ![@YES isEqual:opts[@"allowProgress"]]))) return "stale";
     if ([action isEqual:@"pause"]) {
         if (!live || live->paused) return "state";
         const char *error = change(PAUSE_JOB, id, NULL, 0);
@@ -53,7 +58,10 @@ static const char *control(Number id, NSDictionary *opts) {
         if (!run("BEGIN IMMEDIATE; UPDATE public_files SET priority=%Q WHERE download=%lld;"
                  "UPDATE downloads SET version=version+1 WHERE id=%lld; COMMIT",
                  first ? "Tinggi" : "Rendah", id, id)) return "save-failed";
-        if (live) live->priority = first ? 1 : -1;
+        if (live) {
+            live->priority = first ? 1 : -1;
+            markControl(live);
+        }
         return NULL;
     }
     bool keep = [action isEqual:@"keep"], discard = [action isEqual:@"discard"];
