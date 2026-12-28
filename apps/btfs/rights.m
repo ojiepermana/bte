@@ -1,7 +1,7 @@
 #import <Foundation/Foundation.h>
 #include <CommonCrypto/CommonDigest.h>
 #include <sys/stat.h>
-#include "worker.h"
+#include "panels.h"
 
 // Format 006, shared/macos/{LocalPath,Reservations}.swift. The receipt is
 // for a physical path. Neither a matching inode alone nor the same spelling
@@ -34,7 +34,7 @@ static NSDictionary *required_rights(const char *path, const struct stat *opened
         struct stat info;
         if (lstat(current.fileSystemRepresentation, &info)) return nil;
         BOOL leaf = i + 1 == parts.count;
-        if (leaf) {
+        if (leaf && opened) {
             if (!S_ISREG(info.st_mode) || info.st_dev != opened->st_dev ||
                 info.st_ino != opened->st_ino) return nil;
         } else if (!S_ISDIR(info.st_mode)) return nil;
@@ -115,4 +115,48 @@ bool protects_sources(Number artifact, Number transfer, const char *path, const 
         sqlite3_finalize(jobs);
         return rc == SQLITE_DONE;
     }
+}
+
+NSDictionary *copy_claims(NSString *source, struct stat *input, NSString *part,
+                          struct stat *output, NSString *target) {
+    NSMutableDictionary *rights = [required_rights(source.fileSystemRepresentation, input, false) mutableCopy];
+    NSDictionary *work = part ? required_rights(part.fileSystemRepresentation, output, true)
+                              : required_rights(target.stringByDeletingLastPathComponent.fileSystemRepresentation, NULL, false);
+    if (!rights || !work) return nil;
+    [rights addEntriesFromDictionary:work];
+    NSString *parent = target.stringByDeletingLastPathComponent;
+    NSString *volume = nil;
+    struct stat st;
+    if (lstat(parent.fileSystemRepresentation, &st) ||
+        ![[NSURL fileURLWithPath:parent] getResourceValue:&volume forKey:NSURLVolumeUUIDStringKey error:nil] ||
+        !volume.length) return nil;
+    NSString *key = opaque([NSString stringWithFormat:@"object:%@:%llu", volume, st.st_ino]);
+    NSString *name = [target.lastPathComponent stringByFoldingWithOptions:NSCaseInsensitiveSearch
+                                                                locale:[NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]];
+    rights[opaque([NSString stringWithFormat:@"slot:%@:%@", key, name.decomposedStringWithCanonicalMapping])] = @1;
+    return rights;
+}
+
+sqlite3 *copy_registry(bool provision) {
+    const char *dir = testing ? "shared" : "../org.blood.reservations";
+    struct stat st;
+    if (provision && mkdir(dir, 0700) && errno != EEXIST) return NULL;
+    if (lstat(dir, &st) || !S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077)) return NULL;
+    char path[PATH_MAX];
+    snprintf(path, sizeof path, "%s/rights.sqlite", dir);
+    bool fresh = lstat(path, &st) != 0;
+    if (fresh ? (!provision || errno != ENOENT || scalar("SELECT count(*) FROM reservations") != 0 ||
+                 scalar("SELECT count(*) FROM local_copies WHERE claims IS NOT NULL") != 0)
+              : (!S_ISREG(st.st_mode) || st.st_nlink != 1 || st.st_uid != geteuid())) return NULL;
+    sqlite3 *db = NULL;
+    int flags = SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_READWRITE | (fresh ? SQLITE_OPEN_CREATE : 0);
+    if (sqlite3_open_v2(path, &db, flags, NULL) || sqlite3_busy_timeout(db, 1500) ||
+        sqlite3_exec(db, "PRAGMA synchronous=FULL;BEGIN IMMEDIATE", NULL, NULL, NULL) ||
+        (fresh && sqlite3_exec(db, "CREATE TABLE marker(resource TEXT, owner TEXT, generation INTEGER NOT NULL,"
+            "access INTEGER NOT NULL, format INTEGER NOT NULL, PRIMARY KEY(resource, owner)) STRICT;"
+            "CREATE INDEX by_owner ON marker(owner);COMMIT;BEGIN IMMEDIATE", NULL, NULL, NULL))) {
+        sqlite3_close(db);
+        return NULL;
+    }
+    return db;
 }

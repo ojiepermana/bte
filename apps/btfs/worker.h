@@ -28,9 +28,14 @@
 // (transaction = before COMMIT of pause/resume). Version 1 lacks events.
 enum action {
     INVALID, STATUS, PAUSE_JOB, RESUME_JOB, BACKGROUND, LOGIN, PREVIEW,
-    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB
+    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB, PANEL_REQUEST
 };
 typedef long long Number;
+// UI only. "1 panels\n" followed by bounded JSON, never echoed to CLI.
+int panel_exchange(const void *bytes, size_t size, char *output);
+char *panel_request(const char *bytes, size_t size);
+bool copy_busy(void);
+void copy_step(void);
 extern bool testing;
 extern char executable[];
 const char *change(enum action op, Number id, const void *secret, size_t size);

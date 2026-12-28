@@ -9,12 +9,12 @@ Package {
     ]
     ffi: Ffi {
         symbols: ["btfs_role", "btfs_listen", "btfs_restore", "btfs_receive",
-                  "btfs_reply", "btfs_stop", "btfs_client", "btfs_field"]
+                  "btfs_reply", "btfs_stop", "btfs_client", "btfs_field", "btfs_panels"]
         macos: Link {
-            c_sources: ["worker.c", "store.c", "recovery.c", "rights.m", "access.m"]
+            c_sources: ["worker.c", "store.c", "recovery.c", "rights.m", "access.m", "panels.m", "copy.m"]
             libs: ["sqlite3"]
             c_flags: ["-fobjc-arc"]
-            frameworks: ["Foundation", "Security", "LocalAuthentication"]
+            frameworks: ["AppKit", "Foundation", "Security", "LocalAuthentication"]
         }
     }
 }

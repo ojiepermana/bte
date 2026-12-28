@@ -77,7 +77,7 @@ static const char *const verbs[] = {
     "clear", "save", "access", "disconnect", "quit", "open", "close", "next"
 };
 static struct {
-    char frame[1088];
+    char frame[65536];
     Number id;
     char *secret;
     size_t size;
@@ -152,6 +152,11 @@ static bool respond(const char *body) {
 }
 
 int32_t btfs_receive(void) {
+    if (copy_busy()) {
+        copy_step();
+        struct pollfd event = { .fd = listener, .events = POLLIN };
+        if (poll(&event, 1, 0) == 0) return 0;
+    }
     peer = accept(listener, NULL, NULL);
     if (peer < 0) return errno == EINTR ? 0 : -1;
     if (!same_user(peer)) {
@@ -159,6 +164,10 @@ int32_t btfs_receive(void) {
         return 0;
     }
     int n = read_frame(peer, request.frame, sizeof request.frame, millis() + 1000);
+    if (n > 9 && !memcmp(request.frame, "1 panels\n", 9)) {
+        request.size = n - 9;
+        return PANEL_REQUEST;
+    }
     enum action op = parse(n);
     if (op == INVALID) respond("1 error invalid\n");
     else if (request.frame[0] != '1') respond("1 error incompatible\n");
@@ -429,12 +438,19 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
 }
 
 int32_t btfs_reply(int32_t command, int32_t ready) {
+    if (command == PANEL_REQUEST) {
+        char *json = ready ? panel_request(request.frame + 9, request.size) : NULL;
+        respond(json ? json : "{}");
+        free(json);
+        return 0;
+    }
     char reply[512];
     const char *error = NULL;
     if (command != STATUS && command != NEXT_JOB && command != PREVIEW && command != QUIT &&
         command != OPEN_WINDOW && command != CLOSE_WINDOW) {
         error = ready ? change(command, request.id, request.secret, request.size) : "recovery";
     }
+    if (command == QUIT && copy_busy()) error = "confirm";
     if (!error && ready && command == QUIT &&
         sqlite3_wal_checkpoint_v2(store, NULL, SQLITE_CHECKPOINT_PASSIVE, NULL, NULL)) error = "save-failed";
     if (!error && (command == SAVE || command == ACCESS || command == DISCONNECT)) {
@@ -472,4 +488,17 @@ int32_t btfs_stop(void) {
     int result = sqlite3_close(store);
     close(lock_fd);
     return result;
+}
+
+int panel_exchange(const void *bytes, size_t size, char *output) {
+    if (size > 65525) return -1;
+    int fd = connect_worker(false, false);
+    if (fd < 0) return -1;
+    struct timeval timeout = { .tv_sec = 2 };
+    setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
+    int n = -1;
+    if (send(fd, "1 panels\n", 9, 0) == 9 && send(fd, bytes, size, 0) == (ssize_t)size &&
+        !shutdown(fd, SHUT_WR)) n = read_frame(fd, output, 65536, millis() + 3000);
+    close(fd);
+    return n;
 }

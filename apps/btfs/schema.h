@@ -104,3 +104,10 @@ static const char schema2[] =
     "CREATE TRIGGER record_transfer AFTER UPDATE OF version ON transfers"
     " BEGIN INSERT INTO events VALUES(NEW.id,NEW.version,unixepoch(),NEW.state,NEW.progress); END;"
     "PRAGMA user_version=2;";
+
+static const char schema3[] =
+    "CREATE TABLE workspace(id INTEGER PRIMARY KEY CHECK(id=1),version INTEGER NOT NULL,"
+    " layout TEXT NOT NULL) STRICT;"
+    "CREATE TABLE local_copies(token TEXT PRIMARY KEY,plan TEXT NOT NULL,"
+    " result TEXT NOT NULL,digest TEXT,claims TEXT) STRICT;"
+    "PRAGMA user_version=3;";

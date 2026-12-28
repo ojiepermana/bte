@@ -12,6 +12,7 @@ priv const CLEAR: i32 = 7
 priv const QUIT: i32 = 11
 priv const OPEN: i32 = 12
 priv const CLOSE: i32 = 13
+priv const PANELS: i32 = 15
 priv const NEXT: i32 = 14
 priv const UNAVAILABLE: i32 = 1
 priv const RESTORING: i32 = 13
@@ -123,6 +124,7 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
                 if s.state == 1 || s.state == 2 { action(mut v, "pause", "Jeda", button, .Request(PAUSE, id)) }
                 if s.state == 3 { action(mut v, "resume", "Lanjutkan", button, .Request(RESUME, id)) }
                 if count > 1 { action(mut v, "next", "Berikutnya", button, .Request(NEXT, id)) }
+                action(mut v, "panels", "Dua panel", button, .Request(PANELS, -1))
                 action(mut v, "preview", "Pratinjau diagnostik", button, .Request(PREVIEW, -1))
                 if history > 0 { action(mut v, "clear", "Hapus riwayat", button, .Request(CLEAR, -1)) }
             }
@@ -200,6 +202,10 @@ pub fn window() -> u8 needs { Mac, ui.WindowHost } {
         let command = s.pending
         if command == 0 { continue }
         s.pending = 0
+        if command == PANELS {
+            s.error = Mac.panels()
+            continue
+        }
         let result = Mac.client(command, s.argument)
         if result == STOPPED { break }
         if s.pid > 0 && (result == UNAVAILABLE || result == RESTORING) {

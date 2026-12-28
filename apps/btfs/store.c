@@ -39,7 +39,8 @@ static bool compatible(sqlite3 *db, int version) {
     const char *catalog = "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type,name";
     bool ok = false;
     if (sqlite3_open(":memory:", &model) || sqlite3_exec(model, schema1, NULL, NULL, NULL) ||
-        (version == 2 && sqlite3_exec(model, schema2, NULL, NULL, NULL)) ||
+        (version >= 2 && sqlite3_exec(model, schema2, NULL, NULL, NULL)) ||
+        (version == 3 && sqlite3_exec(model, schema3, NULL, NULL, NULL)) ||
         sqlite3_prepare_v2(model, catalog, -1, &expected, NULL) ||
         sqlite3_prepare_v2(db, catalog, -1, &source, NULL)) goto out;
     int rc;
@@ -117,7 +118,7 @@ static bool protect_v1(bool retry) {
     }
     ok = ok && integer(copy, "PRAGMA user_version") == 1 && compatible(copy, 1);
     if (sqlite3_close(copy) || !ok) return false;
-    if (exists && !same_backup(scalar("PRAGMA user_version") == 2)) return false;
+    if (exists && !same_backup(scalar("PRAGMA user_version") >= 2)) return false;
     if (!exists && (!sync_item(temporary) || renamex_np(temporary, backup, RENAME_EXCL))) return false;
     if (!retry) {
         int fd = open(pending, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
@@ -139,7 +140,7 @@ int start_store(bool login) {
     if (sqlite3_open_v2("btfs.sqlite", &store, flags, NULL) ||
         !execute("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA foreign_keys=ON;")) return 0;
     Number version = scalar("PRAGMA user_version");
-    if (!fresh && ((version != 1 && version != 2) || !compatible(store, (int)version))) return 0;
+    if (!fresh && ((version != 1 && version != 2 && version != 3) || !compatible(store, (int)version))) return 0;
     if (login && scalar("SELECT login FROM settings") != 1) return -1;
     struct stat st;
     if ((mkdir("staging", 0700) && errno != EEXIST) || lstat("staging", &st) ||
@@ -164,7 +165,9 @@ int start_store(bool login) {
             test_stop("commit");
         }
     }
-    if (!compatible(store, 2) || !reconcile()) return 0;
+    if (version != 3 && !compatible(store, 2)) return 0;
+    if (version != 3 && (!execute("BEGIN IMMEDIATE") || !execute(schema3) || !execute("COMMIT"))) return 0;
+    if (!compatible(store, 3) || !reconcile()) return 0;
     if (guarded && (unlink(pending) || !sync_item("."))) return 0;
     return 1;
 }
