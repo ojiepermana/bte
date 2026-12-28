@@ -35,10 +35,10 @@ Gunakan satu worker Blood Lang per pengguna OS dengan IPC lokal berversi dan log
 **Done when:** Dua peluncuran memakai satu penulis. Pengguna, versi atau bentuk pesan tidak sah ditolak. Tutup UI mengikuti mode latar. Keluar penuh menyimpan progres, berhenti dan menghormati jeda sesudah restart.
 
 - [x] Rancang (spec): `/architect Sesi mandiri worker BTFS` · [0001](../specs/btfs/0001-worker-file.md)
-- [ ] /develop Sesi mandiri worker BTFS
-    - [ ] Sambungan dan penolakan IPC (AC-1)
-    - [ ] Siklus jendela dan login (AC-2)
-- [ ] /check verify
+- [x] /develop Sesi mandiri worker BTFS
+    - [x] Sambungan dan penolakan IPC (AC-1)
+    - [x] Siklus jendela dan login (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -50,10 +50,10 @@ Jaga koneksi, navigasi, simulasi, izin, bukti serta riwayat dalam btfs.sqlite. S
 **Done when:** B02 mencakup transaksi singkat, WAL terkendali, foreign keys aktif, synchronous=FULL dan penghentian paksa. Cadangan konsisten mendahului migrasi. Jika migrasi gagal, mutasi berhenti sampai paket dan skema yang kompatibel pulih serta reservasi, staging dan efek eksternal dicocokkan.
 
 - [x] Rancang (spec): `/architect Data dan privasi lokasi BTFS` · [0001](../specs/btfs/0001-worker-file.md)
-- [ ] /develop Data dan privasi lokasi BTFS
-    - [ ] Sesi dan ketahanan SQLite (AC-3)
-    - [ ] Migrasi dan rekonsiliasi (AC-4)
-- [ ] /check verify
+- [x] /develop Data dan privasi lokasi BTFS
+    - [x] Sesi dan ketahanan SQLite (AC-3)
+    - [x] Migrasi dan rekonsiliasi (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -65,9 +65,9 @@ Pisahkan akses Keychain pengguna, profil, bukti aktif dan objek akhir.
 **Done when:** Tanpa penyimpanan aman, hanya sesi sementara atau autentikasi ulang tersedia. Telemetri eksternal mati secara bawaan. Log dan pratinjau ekspor bebas rahasia serta path sensitif. Hapus riwayat mempertahankan objek dan bukti aktif.
 
 - [x] Rancang (spec): `/architect Rahasia dan riwayat BTFS` · [0001](../specs/btfs/0001-worker-file.md)
-- [ ] /develop Rahasia dan riwayat BTFS
-    - [ ] Akses per akun dan riwayat privat (AC-5)
-- [ ] /check verify
+- [x] /develop Rahasia dan riwayat BTFS
+    - [x] Akses per akun dan riwayat privat (AC-5)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
