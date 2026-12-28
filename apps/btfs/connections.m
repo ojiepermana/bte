@@ -95,7 +95,7 @@ static BOOL configure(int fd, NSDictionary *p, NSDictionary *r) {
     return ok;
 }
 
-static NSDictionary *summary(NSDictionary *p) {
+static NSDictionary *summary(NSDictionary *p, NSNumber *before) {
     if (!p[@"root"]) return p;
     NSMutableDictionary *result = [p mutableCopy];
     sqlite3_stmt *s = NULL;
@@ -108,11 +108,15 @@ static NSDictionary *summary(NSDictionary *p) {
         result[@"report"] = [NSString stringWithUTF8String:(const char *)sqlite3_column_text(s, 1)];
     }
     sqlite3_finalize(s);
-    if (sqlite3_prepare_v2(store, "SELECT residue FROM probes WHERE path=? AND residue IS NOT NULL ORDER BY id DESC LIMIT 1",
+    if (sqlite3_prepare_v2(store, "SELECT id,residue FROM probes WHERE path=? AND residue IS NOT NULL AND id<? ORDER BY id DESC LIMIT 2",
                            -1, &s, NULL)) return nil;
     sqlite3_bind_text(s, 1, [p[@"root"] UTF8String], -1, SQLITE_TRANSIENT);
-    if (sqlite3_step(s) == SQLITE_ROW)
-        result[@"residue"] = [NSString stringWithUTF8String:(const char *)sqlite3_column_text(s, 0)];
+    sqlite3_bind_int64(s, 2, before ? before.longLongValue : INT64_MAX);
+    if (sqlite3_step(s) == SQLITE_ROW) {
+        NSNumber *cursor = @(sqlite3_column_int64(s,0));
+        result[@"residue"] = [NSString stringWithUTF8String:(const char *)sqlite3_column_text(s, 1)];
+        if (sqlite3_step(s) == SQLITE_ROW) result[@"before"] = cursor;
+    }
     sqlite3_finalize(s);
     return result;
 }
@@ -176,16 +180,19 @@ static NSDictionary *trial(int fd, NSDictionary *p, NSDictionary *r, NSString *r
         outcome(YES,wrote),outcome(wrote,resumed),outcome(resumed,verified),outcome(item>=0,removed)];
     if (!sql(store,"UPDATE probes SET report=%Q,residue=%Q WHERE id=%lld",
         status.UTF8String,item<0 || removed ? NULL : leaf,row)) return nil;
-    return summary(p);
+    return summary(p,nil);
 }
 
 static NSDictionary *handle(int fd, NSDictionary *r) {
     NSDictionary *p = policy(fd);
     NSString *op = r[@"op"];
     if (!p) return nil;
-    if ([op isEqual:@"connection"]) return summary(p);
+    if ([op isEqual:@"connection"]) {
+        if (r[@"before"] && ![r[@"before"] isKindOfClass:NSNumber.class]) return nil;
+        return summary(p,r[@"before"]);
+    }
     if (flag(r[@"version"]) || flag(r[@"uid"]) || ![p[@"version"] isEqual:r[@"version"]] || ![p[@"uid"] isEqual:r[@"uid"]]) return nil;
-    if ([op isEqual:@"configure"]) return configure(fd,p,r) ? summary(policy(fd)) : nil;
+    if ([op isEqual:@"configure"]) return configure(fd,p,r) ? summary(policy(fd),nil) : nil;
     if (![p[@"root"] isEqual:physical(fd)] || ![p[@"online"] boolValue]) return nil;
 
     NSString *status = [NSString stringWithFormat:@"Terjangkau · Autentikasi berhasil · Daftar %@ · Baca %@ · ",
@@ -195,7 +202,7 @@ static NSDictionary *handle(int fd, NSDictionary *r) {
     status = [status stringByAppendingString:@"Tulis, lanjut, verifikasi dan pembersihan belum diuji"];
     if (!sql(store,"INSERT INTO probes(path,version,report) VALUES(%Q,%lld,%Q)",
              [p[@"root"] UTF8String],[p[@"version"] longLongValue],status.UTF8String)) return nil;
-    return summary(p);
+    return summary(p,nil);
 }
 
 NSDictionary *connection_request(NSDictionary *request) {

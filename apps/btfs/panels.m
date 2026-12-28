@@ -222,7 +222,21 @@ static NSString *report(NSDictionary *p) {
         [alert addButtonWithTitle:@"Uji koneksi"];
         if (write.state) [alert addButtonWithTitle:@"Uji tulis…"];
     }
+    NSInteger more = alert.buttons.count;
+    if (p[@"before"]) [alert addButtonWithTitle:@"Sisa sebelumnya"];
     NSInteger choice = [alert runModal] - NSAlertFirstButtonReturn;
+    if (choice == more && p[@"before"]) {
+        while (p[@"before"]) {
+            p = call(@{@"op":@"connection", @"path":p[@"root"], @"before":p[@"before"]});
+            NSAlert *page = [NSAlert new];
+            page.messageText = @"Riwayat sisa uji";
+            page.informativeText = p[@"error"] ?: report(p);
+            [page addButtonWithTitle:@"Tutup"];
+            if (p[@"before"]) [page addButtonWithTitle:@"Sisa sebelumnya"];
+            if ([page runModal] != NSAlertSecondButtonReturn) break;
+        }
+        return;
+    }
     if (choice < 1 || choice > 3) return;
     NSMutableDictionary *request = [@{@"path":p[@"root"] ?: path, @"uid":p[@"uid"], @"version":p[@"version"],
         @"name":[path isEqual:p[@"root"]] ? self.tab[@"choice"] : @""} mutableCopy];

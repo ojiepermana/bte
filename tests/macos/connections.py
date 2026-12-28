@@ -103,17 +103,24 @@ def residue(p):
     with p.worker(stop="probe") as worker, ThreadPoolExecutor(1) as pool:
         action(p, right, 0)
         action(p, right, 1, writable=True)
-        token = action(p, right, 2, "trial")["token"]
-        task = pool.submit(action, p, right, 2, "writeTest", token=token, approved=True, alias="Arsip", count="1")
-        wait_stopped(worker)
-        item, = right.iterdir()
-        item.rename(right / "retained")
-        item.write_bytes(b"other")
-        worker.send_signal(signal.SIGCONT)
-        require(task.result()["residue"] == item.name and item.read_bytes() == b"other", "replacement")
+        names = []
+        for i in range(2):
+            before = set(right.iterdir())
+            token = action(p, right, 2, "trial")["token"]
+            task = pool.submit(action, p, right, 2, "writeTest", token=token, approved=True, alias="Arsip", count="1")
+            wait_stopped(worker)
+            item, = set(right.iterdir()) - before
+            names.append(item.name)
+            item.rename(right / f"retained{i}")
+            item.write_bytes(b"other")
+            worker.send_signal(signal.SIGCONT)
+            require(task.result()["residue"] == item.name and item.read_bytes() == b"other", "replacement")
+        action(p, right, 2, online=False)
         p.quit()
     with p.worker():
-        require(request(p, "connection", path=str(right))["residue"] == item.name, "lost warning")
+        latest = request(p, "connection", path=str(right))
+        prior = request(p, "connection", path=str(right), before=latest["before"])
+        require([prior["residue"], latest["residue"]] == names and "before" not in prior, "lost warning")
         p.quit()
     print("014 AC-2 · retained warning after restart, replacement intact")
 
