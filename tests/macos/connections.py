@@ -16,7 +16,7 @@ from panels import Profile, ROOT, fixture, request, require, tab, until, wait_st
 def action(p, path, version, op="configure", **changes):
     fields = dict(path=str(path), uid=os.geteuid(), version=version)
     if op == "configure":
-        fields.update(kind="local", alias="Arsip", production=True, writable=False, online=True)
+        fields.update(kind="local", alias="Sumber" if path.name == "left" else "Arsip", production=True, writable=False, online=True)
     return request(p, op, **{**fields, **changes})
 
 
@@ -33,6 +33,8 @@ def profiles(p):
                         dict(alias=" "), dict(uid=os.geteuid()+1), dict(online="false")]:
             denied(action(p, right, 0, **invalid))
         require(action(p, left, 0)["version"] == 1, "source")
+        denied(action(p, right, 0, alias="Sumber"))
+        denied(action(p, right, 0, alias="SUMBER"))
         require(action(p, right, 0)["version"] == 1, "target")
         denied(action(p, left, 0))
         result = action(p, left, 1, "probe", name=source.name)
@@ -60,8 +62,12 @@ def profiles(p):
             left.chmod(0o700)
         require("time" not in action(p, left, 1, online=False), "stale test")
         denied(request(p, "preview", v=v))
+        denied(action(p, right, 1, alias="Sumber"))
         denied(action(p, left, 2, uid=os.geteuid()+1))
-        require(action(p, left, 2)["version"] == 3, "reconnect")
+        require(action(p, left, 2, alias="Masuk")["version"] == 3, "reconnect")
+        third = p.root / "third"
+        third.mkdir()
+        require(action(p, third, 0, alias="Sumber")["version"] == 1, "released alias")
         require(action(p, right, 1, writable=True)["version"] == 2, "grant")
         consent = dict(alias="Arsip", count="1", approved=True)
         for bad in [dict(approved=False), dict(count="2"), dict(alias="Other")]:

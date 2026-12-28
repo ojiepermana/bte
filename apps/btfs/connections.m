@@ -73,6 +73,23 @@ static BOOL flag(id value) {
     return [value isKindOfClass:NSNumber.class] && CFGetTypeID((__bridge CFTypeRef)value) == CFBooleanGetTypeID();
 }
 
+// A disconnected profile still owns its alias until it is renamed.
+static BOOL alias_available(NSString *path, NSString *alias) {
+    sqlite3_stmt *s = NULL;
+    if (sqlite3_prepare_v2(store, "SELECT alias FROM roots r WHERE path<>? AND version="
+        "(SELECT max(version) FROM roots WHERE path=r.path)", -1, &s, NULL)) return NO;
+    NSString *key = fold_name(alias);
+    int rc = sqlite3_bind_text(s, 1, path.UTF8String, -1, SQLITE_TRANSIENT);
+    if (rc == SQLITE_OK) {
+        while ((rc = sqlite3_step(s)) == SQLITE_ROW) {
+            NSString *other = [NSString stringWithUTF8String:(const char *)sqlite3_column_text(s,0)];
+            if (!other || [key isEqual:fold_name(other)]) break;
+        }
+    }
+    sqlite3_finalize(s);
+    return rc == SQLITE_DONE;
+}
+
 static BOOL configure(int fd, NSDictionary *p, NSDictionary *r) {
     NSString *path = physical(fd), *alias = r[@"alias"];
     struct stat st;
@@ -84,7 +101,7 @@ static BOOL configure(int fd, NSDictionary *p, NSDictionary *r) {
         ![r[@"kind"] isEqual:@"local"] || fstat(fd, &st)) return NO;
     if ([r[@"writable"] boolValue] && (!p[@"root"] ||
         ([r[@"production"] boolValue] && ![p[@"production"] boolValue]))) return NO;
-    BOOL ok = execute("BEGIN IMMEDIATE") && sql(store,
+    BOOL ok = execute("BEGIN IMMEDIATE") && alias_available(path,alias) && sql(store,
         "INSERT INTO roots(path,version,device,inode,uid,alias,production,writable,online)"
         " VALUES(%Q,%lld,%lld,%lld,%lld,%Q,%d,%d,%d)",path.UTF8String,[p[@"version"] longLongValue]+1,
         (Number)st.st_dev,(Number)st.st_ino,(Number)geteuid(),alias.UTF8String,
@@ -212,5 +229,5 @@ NSDictionary *connection_request(NSDictionary *request) {
     NSDictionary *result = fd >= 0 ? handle(fd, request) : nil;
     if ([request[@"op"] isEqual:@"writeTest"]) trialToken = nil;
     if (fd >= 0) close(fd);
-    return result ?: @{@"error":@"Periksa lokasi, akun, versi dan izin koneksi."};
+    return result ?: @{@"error":@"Periksa alias unik, lokasi, akun, versi dan izin koneksi."};
 }
