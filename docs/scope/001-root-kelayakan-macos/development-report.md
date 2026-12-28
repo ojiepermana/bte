@@ -13,3 +13,7 @@ Astra menulis kode dan uji di sesi utama. Basis desain c95bb63, implementasi 1b7
 `python3 tests/macos/verify.py` keluar 0, termasuk blood check, lint tanpa temuan, test 2/2 dan ketiga build. `clang -Wall -Wextra -Werror -fsyntax-only apps/probe/read.c shared/desktop/note.c` keluar 0. Saat menyusun kode, pemeriksaan awal menolak modul desktop yang belum lengkap, argumen teks dan penempatan layanan. Signatur dan pemberian layanan di main diperbaiki. Peringatan penanganan galat umum diselesaikan dengan IoError spesifik.
 
 Subagent Developer Sol memeriksa 94c8a8b tanpa perubahan. Runner keluar 0, PID 5478 dan 5486 untuk BDSM, 5482 dan 5488 untuk BTFS. Nilai 101 dan 202 serta kedua jalur callback cocok. BLOOD_NO_VERDICT_CACHE=1 blood test lulus 2/2.
+
+## Integrasi ulang
+
+[BUG-001](bugs/BUG-001.md) diperbaiki di 830b089. Developer Sol kedua menguji tanpa cache, keluar 0, PID restart 7250 dan 7252. Setelah perubahan eksternal f74bcd5, Developer Sol ketiga membandingkan 49998cc terhadap 830b089. Sumber, manifest dan suite identik. Runner keluar 0, dua tes dari cache, jendela 360 × 160, restart 101 dan 202. Probe menghasilkan 0/0/−1, 2/2/0 dan 1/1/1 untuk jumlah baca, callback dan status.
