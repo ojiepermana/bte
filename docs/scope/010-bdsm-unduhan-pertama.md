@@ -38,7 +38,7 @@ Tinjau sumber HTTP atau HTTPS, nama, akun bila ada, ukuran, folder, kategori, ta
     - [x] Kandidat dan koreksi (AC-1)
     - [x] Aliran publik dan status (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -53,7 +53,7 @@ Hanya file lokal lengkap yang boleh melewati batas BTE. Pertahankan reservasi da
     - [x] Bukti isi (AC-3)
     - [x] Publikasi dan pemulihan (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
