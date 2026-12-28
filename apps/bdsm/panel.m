@@ -103,3 +103,89 @@ int32_t bdsm_panel(void) {
         return 0;
     }
 }
+
+extern int32_t bdsm_client(int32_t command, int64_t id);
+
+static NSString *skipReason(int code) {
+    switch (code) {
+        case 5: return @"Sudah selesai, dibatalkan atau tidak tersedia";
+        case 14: return @"Izin HTTP diperlukan";
+        case 15: return @"Periksa folder, izin dan volume";
+        case 17: return @"Status berubah, pilih lagi";
+        case 18: return @"Tindakan tidak sesuai status";
+        case 19: return @"Periksa URL asli atau pilih Unduh ulang dengan nama baru";
+        default: return @"Periksa worker dan penyimpanan";
+    }
+}
+
+int32_t bdsm_controls(void) {
+    @autoreleasepool {
+        Number selected = bdsm_field(3), count = bdsm_field(7);
+        NSAlert *panel = [NSAlert new];
+        panel.messageText = @"Kelola unduhan";
+        panel.informativeText = @"Pilih unduhan. Setelah restart, isi URL asli untuk lanjut atau coba lagi. URL tidak disimpan.";
+        NSScrollView *scroll = [[NSScrollView alloc] initWithFrame:NSMakeRect(0, 48, 540, 200)];
+        scroll.hasVerticalScroller = YES;
+        NSView *rows = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 520, MAX(200, count * 36))];
+        NSMutableArray *items = [NSMutableArray new];
+        NSArray *states = @[@"Kosong", @"Antre", @"Aktif", @"Dijeda", @"Tertahan", @"Selesai"];
+        Number previous = 0;
+        for (Number i = 0; i < count; ++i) {
+            int result = bdsm_client(previous ? NEXT_JOB : STATUS, previous ? previous : -1);
+            if (result) return result;
+            Number id = bdsm_field(3);
+            if (id <= previous) break;
+            previous = id;
+            NSString *state = bdsm_field(10) == 7 ? @"Dibatalkan" : states[bdsm_field(9)];
+            NSString *label = [NSString stringWithFormat:@"%lld · %@ · %lld byte", id, state, bdsm_field(5)];
+            NSButton *check = [NSButton checkboxWithTitle:label target:nil action:nil];
+            check.state = id == selected ? NSControlStateValueOn : NSControlStateValueOff;
+            CGFloat y = rows.frame.size.height - (i + 1) * 36;
+            check.frame = NSMakeRect(0, y, 260, 30);
+            [rows addSubview:check];
+            NSTextField *source = [NSTextField textFieldWithString:@""];
+            source.placeholderString = @"URL asli";
+            source.accessibilityLabel = [NSString stringWithFormat:@"URL unduhan %lld", id];
+            source.frame = NSMakeRect(265, y, 250, 26);
+            [rows addSubview:source];
+            [items addObject:@[@(id), @(bdsm_field(4)), check, source]];
+        }
+        scroll.documentView = rows;
+        [rows scrollPoint:NSMakePoint(0, rows.frame.size.height - 200)];
+        NSView *form = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, 540, 250)];
+        [form addSubview:scroll];
+        NSPopUpButton *choice = [[NSPopUpButton alloc] initWithFrame:NSMakeRect(0, 5, 295, 32)];
+        choice.accessibilityLabel = @"Tindakan";
+        [choice addItemsWithTitles:@[@"Jeda", @"Lanjutkan", @"Coba lagi", @"Dahulukan", @"Turunkan prioritas",
+                                     @"Batal dan simpan bagian", @"Batal dan bersihkan bagian"]];
+        [form addSubview:choice];
+        NSButton *http = [NSButton checkboxWithTitle:@"Izinkan HTTP tanpa enkripsi" target:nil action:nil];
+        http.frame = NSMakeRect(300, 5, 240, 32);
+        [form addSubview:http];
+        panel.accessoryView = form;
+        [panel addButtonWithTitle:@"Terapkan"];
+        [panel addButtonWithTitle:@"Tutup"];
+        if ([panel runModal] == NSAlertFirstButtonReturn) {
+            NSArray *actions = @[@"pause", @"resume", @"retry", @"first", @"last", @"keep", @"discard"];
+            NSString *action = actions[choice.indexOfSelectedItem];
+            NSMutableArray *skips = [NSMutableArray new];
+            int changed = 0;
+            for (NSArray *item in items) {
+                NSButton *check = item[2];
+                if (check.state != NSControlStateValueOn) continue;
+                NSTextField *source = item[3];
+                NSDictionary *opts = @{@"action":action, @"version":item[1], @"url":source.stringValue,
+                                       @"http":@(http.state == NSControlStateValueOn)};
+                NSData *json = [NSJSONSerialization dataWithJSONObject:opts options:0 error:nil];
+                int result = send_control([item[0] longLongValue], json.bytes, json.length);
+                if (result) [skips addObject:[NSString stringWithFormat:@"%@ · %@", item[0], skipReason(result)]];
+                else changed++;
+            }
+            NSAlert *summary = [NSAlert new];
+            summary.messageText = [NSString stringWithFormat:@"%d diterapkan, %lu dilewati", changed, skips.count];
+            summary.informativeText = [skips componentsJoinedByString:@"\n"];
+            [summary runModal];
+        }
+        return bdsm_client(STATUS, selected);
+    }
+}

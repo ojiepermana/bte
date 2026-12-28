@@ -120,6 +120,7 @@ static bool publish(Number id, const struct stat *verified) {
     // An interrupted preparation can have either zero or all remote markers.
     if ([reason isEqual:@"registering"] && [state isEqual:@"waiting"] && !digest && !length)
         return release_rights(id, owner) && hold(id, "restart");
+    if ([reason isEqual:@"cancelled"]) return release_rights(id, owner);
     if ([state isEqual:@"done"]) {
         sqlite3_stmt *proof = query("SELECT 1 FROM artifacts a JOIN evaluations e ON e.artifact=a.id "
             "AND e.generation=a.generation JOIN downloads d ON d.id=a.download AND d.generation=a.generation "
@@ -206,7 +207,7 @@ bool recover_public(void) {
     // Settle every interrupted cross-database commit before receipt() checks
     // the whole registry, including owners with larger download identifiers.
     return recover_phase("SELECT coalesce(min(download),0) FROM public_files JOIN downloads ON id=download "
-                         "WHERE released=0 AND download>? AND (state='done' OR (state='waiting' AND reason='registering'))") &&
+                         "WHERE released=0 AND download>? AND (state='done' OR reason='cancelled' OR (state='waiting' AND reason='registering'))") &&
         recover_phase("SELECT coalesce(min(download),0) FROM public_files WHERE released=0 AND download>?");
 }
 
@@ -258,7 +259,9 @@ static const char *begin(NSDictionary *options, Number *id) {
     close(dir);
     if (!valid) return "occupied";
     folder = [NSString stringWithUTF8String:physical];
-    if (!folder || [folder hasPrefix:NSFileManager.defaultManager.currentDirectoryPath]) return "folder";
+    NSString *profile = NSFileManager.defaultManager.currentDirectoryPath;
+    if (!folder || [profile isEqual:@"/"] || [folder isEqual:profile] ||
+        [folder hasPrefix:[profile stringByAppendingString:@"/"]]) return "folder";
     NSString *owner = NSUUID.UUID.UUIDString, *part = [owner stringByAppendingString:@".part"];
     NSString *work = workPath(part), *final = [folder stringByAppendingPathComponent:name];
     if (!prepare()) return "unavailable";
@@ -360,8 +363,10 @@ bool pump_public(void) {
             if (sleepTime() - s->slept >= 100) removeStream(s, "sleep");
             else if (s->verifying) {
                 if (!verify_step(s)) removeStream(s, "read");
-            } else if (s->single && s->bytes > s->saved && now() - s->timestamp >= 2000 &&
-                       !checkpoint(s, false)) removeStream(s, "disk");
+            } else if (s->single && s->bytes > s->saved && now() - s->timestamp >= 2000) {
+                if (!checkpoint(s, false)) removeStream(s, "disk");
+                else s->idleFlush = YES;
+            }
         }
         for (NSInteger priority = 1; priority >= -1; priority--)
             for (PublicStream *s in [streams copy]) if (s->priority == priority) schedule(s);
@@ -396,3 +401,5 @@ void stop_public(void) {
     if (multi) curl_multi_cleanup(multi);
     multi = NULL;
 }
+
+#include "controls.inc"

@@ -9,7 +9,7 @@ static const Number blockSize = 1024 * 1024;
     CC_SHA256_CTX hash, readback;
     NSString *publisher, *expected, *unregistered, *work, *folder, *validator;
     NSURL *url;
-    BOOL paused, verifying, single, fallback, completeProbe, trial;
+    BOOL paused, verifying, single, fallback, completeProbe, trial, idleFlush;
     struct stat original, parent;
     NSMutableArray<Request *> *active;
     NSMutableArray<NSValue *> *holes;
@@ -75,7 +75,10 @@ static NSString *finishHash(CC_SHA256_CTX copy) {
 }
 
 static Number now(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000; }
-static Number sleepTime(void) { return now() - (Number)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000); }
+static Number sleepTime(void) {
+    Number elapsed = now() - (Number)(clock_gettime_nsec_np(CLOCK_UPTIME_RAW) / 1000000);
+    return elapsed + (testing && !access("simulate-sleep", F_OK) ? 1000 : 0);
+}
 
 static bool writable(PublicStream *s) {
     struct stat file, path, dir;
@@ -203,7 +206,9 @@ static size_t receive_bytes(char *data, size_t unit, size_t count, void *context
     if (write(s->fd, data, n) != (ssize_t)n) return 0;
     s->bytes += n;
     CC_SHA256_Update(&s->hash, data, (CC_LONG)n);
-    if ((s->bytes - s->saved >= 16777216 || now() - s->timestamp >= 2000) && !checkpoint(s, false)) return 0;
+    if ((s->idleFlush || s->bytes - s->saved >= 16777216 || now() - s->timestamp >= 2000) &&
+        !checkpoint(s, false)) return 0;
+    s->idleFlush = NO;
     return n;
 }
 

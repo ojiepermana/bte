@@ -31,7 +31,7 @@
 // (transaction = before COMMIT of pause/resume). Version 1 lacks events.
 enum action {
     INVALID, STATUS, PAUSE_JOB, RESUME_JOB, BACKGROUND, LOGIN, PREVIEW,
-    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB, FETCH, REVEAL
+    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB, FETCH, REVEAL, CONTROL
 };
 typedef long long Number;
 extern bool testing;
@@ -54,6 +54,9 @@ bool matches(int fd, Number start, Number length, const char *expected);
 bool ranges(int fd, Number download, Number length, Number progress);
 bool recover_public(void);
 const char *start_public(const void *payload, size_t size, Number *id);
+// control ID receives JSON on stdin with action, version and optional url/http.
+const char *control_public(Number id, const void *payload, size_t size);
+int send_control(Number id, const void *payload, size_t size);
 bool pump_public(void);
 bool public_live(Number id);
 bool pause_public(Number id, bool paused);

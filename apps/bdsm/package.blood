@@ -9,7 +9,7 @@ Package {
     ]
     ffi: Ffi {
         symbols: ["bdsm_role", "bdsm_listen", "bdsm_restore", "bdsm_receive",
-                  "bdsm_reply", "bdsm_stop", "bdsm_client", "bdsm_field", "bdsm_panel"]
+                  "bdsm_reply", "bdsm_stop", "bdsm_client", "bdsm_field", "bdsm_panel", "bdsm_controls"]
         macos: Link {
             c_sources: ["worker.c", "store.c", "recovery.c", "rights.m", "access.m", "public.m", "panel.m"]
             libs: ["sqlite3", "curl"]

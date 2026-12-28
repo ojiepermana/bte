@@ -74,7 +74,7 @@ int32_t bdsm_listen(void) {
 
 static const char *const verbs[] = {
     "", "status", "pause", "resume", "background", "login", "preview",
-    "clear", "save", "access", "disconnect", "quit", "open", "close", "next", "fetch", "reveal"
+    "clear", "save", "access", "disconnect", "quit", "open", "close", "next", "fetch", "reveal", "control"
 };
 static struct {
     char frame[16448];
@@ -127,11 +127,11 @@ static enum action parse(int n) {
     char *arg = strchr(frame + 2, ' ');
     if (arg) *arg++ = 0;
     enum action op = STATUS;
-    while (op <= REVEAL && strcmp(frame + 2, verbs[op])) op++;
-    if (op > REVEAL || request.size > (op == FETCH ? 16384 : 1024) || (op == SAVE || op == FETCH) != (request.size != 0)) return INVALID;
+    while (op <= CONTROL && strcmp(frame + 2, verbs[op])) op++;
+    if (op > CONTROL || request.size > (op == FETCH || op == CONTROL ? 16384 : 1024) || (op == SAVE || op == FETCH || op == CONTROL) != (request.size != 0)) return INVALID;
     bool option = op == BACKGROUND || op == LOGIN;
     bool required = option || op == PAUSE_JOB || op == RESUME_JOB || op == SAVE ||
-                    op == ACCESS || op == DISCONNECT || op == NEXT_JOB || op == REVEAL;
+                    op == ACCESS || op == DISCONNECT || op == NEXT_JOB || op == REVEAL || op == CONTROL;
     if ((arg != NULL) != required && op != STATUS) return INVALID;
     if (arg) {
         if (!*arg || strspn(arg, "0123456789") != strlen(arg) || (*arg == '0' && arg[1])) return INVALID;
@@ -298,7 +298,7 @@ static int exchange(int n, bool cli, int command) {
         return 13;
     }
     const char *errors[] = { "", "unavailable", "incompatible", "invalid", "recovery",
-        "missing", "login-required", "save-failed", "confirm", "revoke-failed", "denied", "", "", "duplicate", "insecure", "folder", "occupied" };
+        "missing", "login-required", "save-failed", "confirm", "revoke-failed", "denied", "", "", "duplicate", "insecure", "folder", "occupied", "stale", "state", "fresh" };
     for (int i = 1; i < (int)(sizeof errors / sizeof *errors); ++i) {
         char allowed[64];
         snprintf(allowed, sizeof allowed, "1 error %s\n", errors[i]);
@@ -309,6 +309,13 @@ static int exchange(int n, bool cli, int command) {
     }
     if (cli) puts("1 error invalid");
     return 3;
+}
+
+int send_control(Number id, const void *payload, size_t size) {
+    if (!size || size > 16384) return 3;
+    int n = snprintf(request.frame, 64, "1 control %lld\n", id);
+    memcpy(request.frame + n, payload, size);
+    return exchange(n + size, false, CONTROL);
 }
 
 int send_public(const void *payload, size_t size) {
@@ -328,8 +335,8 @@ int32_t bdsm_client(int32_t command, int64_t id) {
             (argc == 3 && strpbrk(argv[2], " \n"))) goto invalid;
         n = snprintf(request.frame, 64, "1 %s%s%s\n", argv[1] + 2, argc == 3 ? " " : "", argc == 3 ? argv[2] : "");
         if (n < 0 || n >= 64) goto invalid;
-        if (!strcmp(argv[1], "--save") || !strcmp(argv[1], "--fetch")) {
-            size_t limit = !strcmp(argv[1], "--fetch") ? 16384 : 1024;
+        if (!strcmp(argv[1], "--save") || !strcmp(argv[1], "--fetch") || !strcmp(argv[1], "--control")) {
+            size_t limit = !strcmp(argv[1], "--save") ? 1024 : 16384;
             if (isatty(0)) goto invalid;
             size_t size = fread(request.frame + n, 1, limit + 1, stdin);
             if (!size || size > limit || ferror(stdin)) goto invalid;
@@ -408,7 +415,7 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
             char query[128];
             snprintf(query, sizeof query, "SELECT min(id) FROM downloads WHERE id>%lld", request.id);
             id = scalar(query);
-        } else if (op == STATUS || op == FETCH || op == REVEAL || op == PAUSE_JOB || op == RESUME_JOB) id = request.id;
+        } else if (op == STATUS || op == CONTROL || op == FETCH || op == REVEAL || op == PAUSE_JOB || op == RESUME_JOB) id = request.id;
         if (id <= 0 && downloads) id = scalar("SELECT min(id) FROM downloads");
         if (id) {
             sqlite3_stmt *s = NULL;
@@ -429,6 +436,7 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
                     if (!strcmp(phase, "paused")) proof = 3;
                     if (!strcmp(phase, "waiting")) proof = reason && !strcmp(reason, "slot") ? 4 :
                         reason && !strcmp(reason, "response") ? 5 : 6;
+                    if (reason && !strcmp(reason, "cancelled")) proof = 7;
                 }
                 const char *states[] = { "active", "paused", "queued", "waiting", "done" };
                 for (int i = 0; i < 5; ++i)
@@ -460,6 +468,8 @@ int32_t bdsm_reply(int32_t command, int32_t ready) {
                 respond(reply);
                 return 0;
             }
+        } else if (command == CONTROL) {
+            error = control_public(request.id, request.secret, request.size);
         } else if (command == REVEAL) {
             if (!reveal_public(request.id)) error = "missing";
         } else {
