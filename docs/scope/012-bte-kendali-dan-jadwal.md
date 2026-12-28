@@ -37,10 +37,10 @@ Batasi mulai, jeda, lanjut, batal, retry, prioritas, verifikasi dan batal retens
 **Done when:** Perintah ganda berdampak sekali, perintah basi mendapat status terkini dan lanjut setelah batal ditolak. Saat publikasi, permintaan batal tersimpan bersama larangan hapus sumber. Setelah restart hasil nyata diperiksa dan hanya bagian sendiri yang boleh dibersihkan.
 
 - [x] Rancang (spec): `/architect Perintah berversi dan pembatalan` · [0005](../specs/bte/0005-kendali-dan-jadwal.md)
-- [ ] /develop Perintah berversi dan pembatalan
-    - [ ] Perintah dan versi (AC-1)
-    - [ ] Batal dan rekonsiliasi (AC-2)
-- [ ] /check verify
+- [x] /develop Perintah berversi dan pembatalan
+    - [x] Perintah dan versi (AC-1)
+    - [x] Batal dan rekonsiliasi (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -52,10 +52,10 @@ Terapkan batas terkecil dari aplikasi, host, tujuan dan pekerjaan. Hitung masuk 
 **Done when:** Prioritas tinggi didahulukan, urutan masuk berlaku pada prioritas sama dan pekerjaan lama tetap mendapat giliran. Setelah 72 jam offline, hanya pekerjaan sah dalam jendela berikut berjalan sekali sesuai zona serta UTC. Jeda manual bertahan.
 
 - [x] Rancang (spec): `/architect Giliran antrean dan batas arah` · [0005](../specs/bte/0005-kendali-dan-jadwal.md)
-- [ ] /develop Giliran antrean dan batas arah
-    - [ ] Giliran dan jendela (AC-3)
-    - [ ] Kuota arah (AC-4)
-- [ ] /check verify
+- [x] /develop Giliran antrean dan batas arah
+    - [x] Giliran dan jendela (AC-3)
+    - [x] Kuota arah (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -66,10 +66,10 @@ Bedakan menunggu syarat dengan mencoba lagi setelah kegagalan aman.
 
 **Done when:** Maksimal lima retry otomatis dengan jeda meningkat dan variasi acak menghormati penundaan server. Pembatasan mengurangi paralelisme. Login, izin, volume, jaringan dan jadwal tidak menghabiskan kuota. Revisi berubah memerlukan rencana baru.
 
-- [ ] /develop Pemulihan gangguan sementara
-    - [ ] Tunggu syarat (AC-5)
-    - [ ] Retry aman (AC-5)
-- [ ] /check verify
+- [x] /develop Pemulihan gangguan sementara
+    - [x] Tunggu syarat (AC-5)
+    - [x] Retry aman (AC-5)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document

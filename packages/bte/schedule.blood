@@ -1,0 +1,101 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub struct Window {
+    schedule: u64, zone: u64, occurrence: u64, opens: u64, closes: u64
+}
+
+@derive(Copy, Eq)
+pub enum Condition {
+    Clear, Login, Permission, HostKey, Volume, Space, Offline, Battery, Locked, Capability
+}
+
+@derive(Eq)
+pub struct Admission {
+    window: Window, utc: u64, revision: u64, condition: Condition, slots: u64
+}
+
+@derive(Copy, Eq)
+pub enum Eligibility { Eligible, Wait, NewPlan }
+
+pub fn eligible(s: State, key: Binding, schedule: u64, input: Admission) -> Eligibility {
+    let w = input.window
+    if s.cancelled || (s.phase != .Ready && s.phase != .Backoff) { return .Wait }
+    if input.revision != key.revision { return .NewPlan }
+    if !s.requested || s.paused || input.condition != .Clear || input.slots == 0 ||
+        w.schedule != schedule || w.zone == 0 || w.occurrence == 0 ||
+        w.occurrence < s.occurrence || input.utc < w.opens || input.utc >= w.closes ||
+        input.utc < s.due { return .Wait }
+    .Eligible
+}
+
+// arrival is a unique persistent queue ticket, renewed after service.
+@derive(Copy, Eq)
+pub struct Candidate { arrival: u64, priority: u64, eligibility: Eligibility }
+
+pub fn select_next(queue: Vec<Candidate>, served: u64) -> Option<u64> {
+    let best: Option<Candidate> = .None
+    for item in queue {
+        if item.eligibility != .Eligible { continue }
+        if best is .Some(old) {
+            if served % 4 == 3 || old.priority == item.priority {
+                if old.arrival <= item.arrival { continue }
+            } else if old.priority > item.priority { continue }
+        }
+        best = .Some(item)
+    }
+    if best is .Some(item) { return .Some(item.arrival) }
+    .None
+}
+
+@derive(Copy, Eq)
+pub enum Traffic { Download, StageIn, ReadBack, Upload, StageOut }
+
+@derive(Copy, Eq)
+pub struct Balance { limit: u64, used: u64 }
+
+@derive(Copy, Eq)
+pub struct Budget { slots: Balance, incoming: Balance, outgoing: Balance }
+
+@derive(Eq)
+pub struct Limits { app: Budget, host: Budget, target: Budget, job: Budget }
+
+priv fn remaining(b: Balance) -> u64 {
+    if b.used >= b.limit { return 0 }
+    b.limit - b.used
+}
+
+priv fn smaller(a: u64, b: u64) -> u64 { if a < b { a } else { b } }
+
+pub fn available_slots(l: Limits) -> u64 {
+    smaller(smaller(remaining(l.app.slots), remaining(l.host.slots)),
+            smaller(remaining(l.target.slots), remaining(l.job.slots)))
+}
+
+priv fn direction(b: Budget, traffic: Traffic) -> u64 {
+    if traffic == .Upload || traffic == .StageOut { return remaining(b.outgoing) }
+    remaining(b.incoming)
+}
+
+// The host debits all four balances under the same lock before dispatch.
+pub fn allowance(l: Limits, traffic: Traffic, wanted: u64) -> u64 {
+    let shared = smaller(direction(l.app, traffic), direction(l.host, traffic))
+    let local = smaller(direction(l.target, traffic), direction(l.job, traffic))
+    smaller(wanted, smaller(shared, local))
+}
+
+pub fn reduced(limit: u64) -> u64 {
+    if limit <= 1 { return limit }
+    limit / 2
+}
+
+pub fn retry_time(used: u64, utc: u64, jitter: u64, serverUntil: u64) -> Option<u64> {
+    if used >= 5 || jitter >= 1000 { return .None }
+    let delay: u64 = 1000
+    for i in 0..used { delay = delay * 2 }
+    delay = delay + jitter
+    if utc > std.u64.MAX - delay { return .None }
+    let due = utc + delay
+    if due < serverUntil { return .Some(serverUntil) }
+    .Some(due)
+}

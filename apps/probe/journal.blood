@@ -2,7 +2,7 @@ namespace probe
 
 // Fixture format 1 fixes grants, names and conditions at acceptance.
 // Replaying this observation grants no permission to perform new I/O.
-priv fn fixture(id: u64, group: u64, revision: u64, size: u64) -> Option<bte.Plan> {
+pub fn fixture(id: u64, group: u64, revision: u64, size: u64) -> Option<bte.Plan> {
     let host = bte.Host { adapter: 7, versions: bte.supported() }
     let volume: u64 = 1
     let object: u64 = 1

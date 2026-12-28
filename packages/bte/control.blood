@@ -1,0 +1,283 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum Phase {
+    Ready, Running, Publishing, Checking, Reconciling, Unverified, Complete,
+    Cancelled, Backoff, Exhausted, Isolated, Replan, Held
+}
+
+@derive(Copy, Eq)
+pub enum Action { Start, Pause, Resume, Cancel, Retry, Priority(u64), Verify, Keep }
+
+@derive(Copy, Eq)
+pub enum Scope { Destination(u64), Group(u64) }
+
+@derive(Copy, Eq)
+pub struct Command { id: u64, request: u64, scope: Scope, expected: u64, action: Action }
+
+// Fresh host observations, never supplied by the command issuer.
+@derive(Copy, Eq)
+pub struct Authority { allowed: bool, readBack: bool, deleting: bool, resolved: bool }
+
+@derive(Copy, Eq)
+pub enum Decision { Applied, Duplicate, Conflict, Denied, Stale, Invalid }
+
+@derive(Copy, Eq)
+pub struct State {
+    version: u64, phase: Phase, priority: u64, requested: bool, paused: bool, cancelled: bool,
+    keep: bool, occurrence: u64, retries: u64, due: u64, resultVersion: u64
+}
+
+// A controlled worker owns its journal. All mutations, including commands,
+// compare the control version in the host's single writer transaction.
+pub struct Control {
+    priv job: Job, priv zone: u64, priv opens: u64, priv closes: u64, priv group: u64, priv schedule: u64,
+    priv state: State, priv commands: Vec<Command>, priv retired: Vec<u64>
+}
+
+pub fn controlled(plan: Plan, destination: u64, temporary: u64, session: u64,
+                  utc: u64) -> Option<Control> {
+    let .Some(job) = queued(plan, destination, temporary, session, utc) else { return .None }
+    let request = plan.snapshot()
+    let state = State {
+        version: 1, phase: .Ready, priority: 0, requested: false, paused: false, cancelled: false,
+        keep: false, occurrence: 0, retries: 0, due: 0, resultVersion: 0
+    }
+    .Some(Control { job, zone: 0, opens: 0, closes: 0, group: request.group, schedule: request.schedule, state, commands: [], retired: [] })
+}
+
+pub fn Control.status(c: Control) -> State { c.state }
+pub fn Control.event(c: Control) -> Event { c.job.snapshot() }
+pub fn Control.key(c: Control) -> Binding { c.job.binding() }
+pub fn Control.owner(c: Control) -> u64 { c.job.generation() }
+pub fn Control.outcome(c: Control) -> Option<Outcome> { c.job.outcome() }
+
+priv fn transition(mut s: State, action: Action, auth: Authority) -> bool {
+    if action == .Keep {
+        if auth.deleting || s.keep { return false }
+        s.keep = true
+        return true
+    }
+    if (s.cancelled && action != .Verify) || s.phase == .Complete { return false }
+    match action {
+        .Start => {
+            if s.phase != .Ready || s.paused || s.requested || s.occurrence != 0 { return false }
+            s.requested = true
+        },
+        .Pause => {
+            if s.paused || s.phase == .Exhausted || s.phase == .Replan ||
+                s.phase == .Isolated || s.phase == .Unverified { return false }
+            s.paused = true
+        },
+        .Resume => {
+            if !s.paused || s.phase == .Running { return false }
+            s.paused = false
+        },
+        .Cancel => {
+            s.cancelled = true
+            s.keep = true
+            if s.phase != .Running && s.phase != .Publishing && s.phase != .Reconciling &&
+                s.phase != .Checking && s.phase != .Held && s.phase != .Unverified && s.phase != .Isolated {
+                s.phase = .Cancelled
+            }
+        },
+        .Retry => {
+            if !auth.resolved || (s.phase != .Exhausted && s.phase != .Backoff) { return false }
+            s.phase = .Ready
+        },
+        .Priority(value) => { s.priority = value },
+        .Verify => {
+            if s.phase != .Unverified || !auth.readBack { return false }
+            s.phase = .Checking
+        },
+        .Keep => return false,
+    }
+    true
+}
+
+pub fn command(mut c: Control, cmd: Command, auth: Authority) -> Decision {
+    let key = c.key()
+    if !auth.allowed || cmd.id == 0 || cmd.request != key.request ||
+        (cmd.scope != .Destination(key.destination) && cmd.scope != .Group(c.group)) {
+        return .Denied
+    }
+    for previous in c.commands {
+        if previous.id == cmd.id {
+            if previous == cmd { return .Duplicate }
+            return .Conflict
+        }
+    }
+    if cmd.expected != c.state.version { return .Stale }
+    if cmd.expected == std.u64.MAX || !transition(mut c.state, cmd.action, auth) { return .Invalid }
+    c.commands.push(cmd)
+    c.state.version = cmd.expected + 1
+    .Applied
+}
+
+pub fn Control.admission(c: Control, input: Admission) -> Eligibility {
+    let w = input.window
+    if c.zone != 0 && (c.zone != w.zone ||
+        (w.occurrence == c.state.occurrence && (w.opens != c.opens || w.closes != c.closes))) {
+        return .Wait
+    }
+    eligible(c.state, c.key(), c.schedule, input)
+}
+
+priv fn current(c: Control, w: Write) -> bool {
+    w.key == c.key() && w.expected == c.state.version && w.expected != std.u64.MAX &&
+        w.owner != 0 && w.owner == c.owner()
+}
+
+// Control versions also count commands. Receipt sequence belongs to Job.
+priv fn record_change(mut c: Control, w: Write, change: Change) -> bool {
+    let stamp = w.clone()
+    stamp.expected = c.event().sequence
+    advance(mut c.job, stamp, change)
+}
+
+pub fn dispatch(mut c: Control, w: Write, input: Admission) -> bool {
+    if w.key != c.key() || w.expected != c.state.version || w.expected == std.u64.MAX ||
+        input.utc != w.utc || c.admission(input) != .Eligible { return false }
+    if !record_change(mut c, w, .Acquire) { return false }
+    if c.state.phase == .Backoff { c.state.retries = c.state.retries + 1 }
+    c.state.phase = .Running
+    c.zone = input.window.zone
+    c.opens = input.window.opens
+    c.closes = input.window.closes
+    c.state.occurrence = input.window.occurrence
+    c.state.due = 0
+    c.state.version = w.expected + 1
+    true
+}
+
+pub fn Control.may_work(c: Control, utc: u64) -> bool {
+    c.state.phase == .Running && !c.state.paused && !c.state.cancelled &&
+        utc >= c.opens && utc < c.closes
+}
+
+// A final flushed range may arrive after a stop request. The host confirms
+// the writer has stopped before yielding or cleaning up.
+pub fn checkpoint(mut c: Control, w: Write, row: Option<Receipt>, stopped: bool) -> bool {
+    if !current(c, w) || c.state.phase != .Running { return false }
+    if row is .Some(part) {
+        if !record_change(mut c, w, .Durable(part)) { return false }
+    } else if !stopped { return false }
+    if stopped {
+        c.state.phase = if c.state.cancelled { .Cancelled } else { .Ready }
+    }
+    c.state.version = w.expected + 1
+    true
+}
+
+pub fn publish(mut c: Control, w: Write, intent: u64) -> bool {
+    for prior in c.retired {
+        if intent == prior { return false }
+    }
+    if !current(c, w) || !c.may_work(w.utc) || !record_change(mut c, w, .Publish(intent)) {
+        return false
+    }
+    c.state.phase = .Publishing
+    c.state.version = w.expected + 1
+    true
+}
+
+@derive(Copy, Eq)
+pub enum Observation { Unknown, Absent, Visible(u64), Verified(Outcome), Corrupt }
+
+// Absent means definitive evidence for this intent, not a timeout or a
+// missing listing. No new publication is issued from reconciliation.
+pub fn reconcile(mut c: Control, w: Write, intent: u64, evidence: Observation) -> bool {
+    let s = c.state
+    if !current(c, w) || c.job.publication() != .Some(intent) ||
+        (s.phase != .Publishing && s.phase != .Reconciling && s.phase != .Checking) {
+        return false
+    }
+    match evidence {
+        .Unknown => { c.state.phase = .Reconciling },
+        .Absent => {
+            if s.resultVersion != 0 { return false }
+            if c.job.event.sequence == std.u64.MAX { return false }
+            c.retired.push(intent)
+            c.job.intent = .None
+            c.job.event.sequence = c.job.event.sequence + 1
+            c.job.event.stage = .Queued
+            c.job.event.utc = w.utc
+            c.job.event.rate = .None
+            c.state.phase = if s.cancelled { .Cancelled } else { .Ready }
+        },
+        .Visible(version) => {
+            if version == 0 || (s.resultVersion != 0 && version != s.resultVersion) {
+                return false
+            }
+            c.state.resultVersion = version
+            c.state.phase = .Unverified
+        },
+        .Verified(result) => {
+            if (s.resultVersion != 0 && result.version != s.resultVersion) ||
+                !record_change(mut c, w, .Verify(result)) { return false }
+            c.state.phase = .Complete
+            c.state.resultVersion = result.version
+        },
+        .Corrupt => { c.state.phase = .Isolated },
+    }
+    c.state.version = w.expected + 1
+    true
+}
+
+pub fn Control.cleanable(c: Control, part: Binding, exclusive: bool) -> bool {
+    exclusive && c.state.phase == .Cancelled && c.state.cancelled &&
+        c.state.keep && part == c.key()
+}
+
+@derive(Copy, Eq)
+pub enum Fault { Temporary, Throttled, Changed, Integrity, Uncertain }
+
+@derive(Copy, Eq)
+pub struct Incident { fault: Fault, effect: Effect, jitter: u64, serverUntil: u64, hostLimit: u64 }
+
+// Commit the returned host cap with this transition. A condition such as
+// offline uses checkpoint(stopped=true) instead of reporting an incident.
+pub fn interrupt(mut c: Control, w: Write, incident: Incident) -> Option<u64> {
+    if !current(c, w) || c.state.phase != .Running { return .None }
+    let limit = incident.hostLimit
+    let fault = incident.fault
+    if fault == .Integrity {
+        c.state.phase = .Isolated
+    } else if incident.effect != .Absent || fault == .Uncertain {
+        c.state.phase = .Held
+    } else if c.state.cancelled {
+        c.state.phase = .Cancelled
+    } else if fault == .Changed {
+        c.state.phase = .Replan
+    } else {
+        if fault == .Throttled { limit = reduced(limit) }
+        if c.state.retries >= 5 {
+            c.state.phase = .Exhausted
+            c.state.due = incident.serverUntil
+        } else {
+            let next = retry_time(c.state.retries, w.utc, incident.jitter, incident.serverUntil)
+            if incident.jitter >= 1000 { return .None }
+            if next is .Some(due) {
+                c.state.phase = .Backoff
+                c.state.due = due
+            } else {
+                c.state.phase = .Held
+            }
+        }
+    }
+    c.state.version = w.expected + 1
+    .Some(limit)
+}
+
+// After exclusive takeover the new worker may inspect the outstanding
+// intent, never issue another publish or assume the previous writer's ID.
+pub fn recover_intent(mut c: Control, w: Write) -> bool {
+    let phase = c.state.phase
+    if w.key != c.key() || w.expected != c.state.version || w.expected == std.u64.MAX ||
+        w.owner <= c.owner() || (phase != .Publishing && phase != .Checking &&
+        phase != .Reconciling) { return false }
+    c.job.owner = w.owner
+    c.state.phase = .Reconciling
+    c.state.version = w.expected + 1
+    true
+}

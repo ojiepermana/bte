@@ -1,0 +1,201 @@
+namespace bte
+
+priv fn controller() -> Option<Control> {
+    let g = sample()
+    let r = Request {
+        id: 42, group: 2, source: g.source.clone(), routes: [g.route.clone()],
+        mode: 1, retention: 1, schedule: 1, rule: 1
+    }
+    let .Ok(plan) = freeze(r, [g], conditions(), .None) else { return .None }
+    controlled(plan, 0, 11, 12, 10)
+}
+
+priv fn rights() -> Authority {
+    Authority { allowed: true, readBack: true, deleting: false, resolved: true }
+}
+
+priv fn issue(mut c: Control, action: Action) -> Decision {
+    let version = c.status().version
+    let cmd = Command { id: version, request: 42, scope: .Destination(0), expected: version, action }
+    command(mut c, cmd, rights())
+}
+
+priv fn writer(c: Control, utc: u64) -> Write {
+    Write { key: c.key(), expected: c.status().version, owner: c.owner(), utc, rate: .None }
+}
+
+priv fn open_window(utc: u64) -> Admission {
+    let window = Window { schedule: 1, zone: 9, occurrence: 4, opens: 20, closes: 100000 }
+    Admission { window, utc, revision: 6, condition: .Clear, slots: 1 }
+}
+
+priv fn run_at(mut c: Control, utc: u64) -> bool {
+    let w = writer(c, utc)
+    w.owner = w.owner + 1
+    dispatch(mut c, w, open_window(utc))
+}
+
+test "control: scoped commands, retention race and safe pause" {
+    let .Some(c) = controller() else { assert false; return }
+    let cmd = Command { id: 1, request: 42, scope: .Group(3), expected: 1, action: .Start }
+    assert command(mut c, cmd, rights()) == .Denied
+    cmd.scope = .Destination(1)
+    assert command(mut c, cmd, rights()) == .Denied
+    cmd.scope = .Group(2)
+    cmd.action = .Keep
+    assert command(mut c, cmd, Authority { deleting: true, ..rights() }) == .Invalid
+    assert !run_at(mut c, 20)
+    assert issue(mut c, .Start) == .Applied
+    assert issue(mut c, .Keep) == .Applied
+    assert !run_at(mut c, 19)
+    assert run_at(mut c, 20)
+    assert !run_at(mut c, 20)
+    assert c.may_work(99999) && !c.may_work(100000)
+    let stale = writer(c, 21)
+    assert issue(mut c, .Pause) == .Applied
+    assert issue(mut c, .Priority(7)) == .Applied
+    assert !c.may_work(21) && c.status().priority == 7
+    assert !checkpoint(mut c, stale, .None, true)
+    let stop = writer(c, 22)
+    assert checkpoint(mut c, stop, .None, true)
+    assert !run_at(mut c, 23)
+    assert issue(mut c, .Resume) == .Applied
+    let input = open_window(23)
+    input.window.zone = 10
+    assert c.admission(input) == .Wait
+    input = open_window(23)
+    input.window.occurrence = 3
+    assert c.admission(input) == .Wait
+    assert run_at(mut c, 23)
+    let old = writer(c, 24)
+    old.owner = 1
+    assert !checkpoint(mut c, old, .None, true)
+    assert issue(mut c, .Cancel) == .Applied
+    assert !c.cleanable(c.key(), true)
+    let finish = writer(c, 24)
+    assert checkpoint(mut c, finish, .None, true)
+    assert c.cleanable(c.key(), true) && !c.cleanable(c.key(), false)
+    assert issue(mut c, .Resume) == .Invalid
+}
+
+test "control: read back requires cost approval and a stable published version" {
+    let .Some(c) = controller() else { assert false; return }
+    assert issue(mut c, .Start) == .Applied
+    assert run_at(mut c, 20)
+    let w = writer(c, 21)
+    assert checkpoint(mut c, w, .Some(Receipt { start: 0, end: 60, proof: 1 }), false)
+    w = writer(c, 22)
+    assert publish(mut c, w, 19)
+    assert issue(mut c, .Pause) == .Applied
+    w = writer(c, 23)
+    assert !reconcile(mut c, w, 18, .Visible(5))
+    assert reconcile(mut c, w, 19, .Visible(5))
+    let cmd = Command {
+        id: 99, request: 42, scope: .Group(2), expected: c.status().version, action: .Verify
+    }
+    assert command(mut c, cmd, Authority { readBack: false, ..rights() }) == .Invalid
+    assert issue(mut c, .Verify) == .Applied
+    w = writer(c, 24)
+    let proof = Outcome { intent: 19, version: 6, proof: 22 }
+    assert !reconcile(mut c, w, 19, .Verified(proof))
+    proof.version = 5
+    assert reconcile(mut c, w, 19, .Verified(proof))
+    assert c.outcome() == .Some(proof)
+    assert issue(mut c, .Cancel) == .Invalid
+}
+
+test "control: five automatic retries, server floor, waits and manual retry" {
+    let .Some(c) = controller() else { assert false; return }
+    assert issue(mut c, .Start) == .Applied
+    let now: u64 = 20
+    let fault = Incident { fault: .Throttled, effect: .Absent, jitter: 23, serverUntil: 2000, hostLimit: 8 }
+    let delays: Vec<u64> = [1980, 2023, 4023, 8023, 16023]
+    for i in 0..5 {
+        assert run_at(mut c, now)
+        let w = writer(c, now)
+        assert interrupt(mut c, w, fault) == .Some(4)
+        assert interrupt(mut c, w, fault) == .None
+        now = now + delays[i]
+        assert c.status().due == now
+        assert !run_at(mut c, now - 1)
+        let input = open_window(now)
+        for reason in [Condition.Login, Condition.Permission, Condition.HostKey, Condition.Volume,
+                       Condition.Space, Condition.Offline, Condition.Battery, Condition.Locked,
+                       Condition.Capability] {
+            input.condition = reason
+            assert c.admission(input) == .Wait
+        }
+        assert c.status().retries == i
+    }
+    assert run_at(mut c, now)
+    let w = writer(c, now)
+    assert interrupt(mut c, w, fault) == .Some(4)
+    assert c.status().phase == .Exhausted && !run_at(mut c, now)
+    assert issue(mut c, .Retry) == .Applied && run_at(mut c, now)
+    assert c.status().retries == 5
+    fault.effect = .Possible
+    w = writer(c, now)
+    assert interrupt(mut c, w, fault) == .Some(8)
+    assert issue(mut c, .Retry) == .Invalid
+    assert issue(mut c, .Cancel) == .Applied
+    assert !c.cleanable(c.key(), true)
+    assert retry_time(0, std.u64.MAX, 0, 0) == .None
+    assert retry_time(0, 0, 999, 0) == .Some(1999)
+    assert reduced(1) == 1 && reduced(0) == 0
+}
+
+test "control: FIFO, aging and directional balances" {
+    let queue: Vec<Candidate> = [
+        Candidate { arrival: 1, priority: 0, eligibility: .Eligible },
+        Candidate { arrival: 3, priority: 4, eligibility: .Eligible },
+        Candidate { arrival: 2, priority: 4, eligibility: .Eligible },
+        Candidate { arrival: 4, priority: 5, eligibility: .Wait }
+    ]
+    assert select_next(queue, 0) == .Some(2)
+    assert select_next(queue, 3) == .Some(1)
+    let free = Balance { limit: 100, used: 0 }
+    let base = Budget { slots: free, incoming: free, outgoing: free }
+    let l = Limits { app: base, host: base, target: base, job: base }
+    l.app.incoming.used = 60
+    l.target.incoming.limit = 38
+    l.job.outgoing.used = 71
+    l.host.slots.used = 99
+    assert available_slots(l) == 1
+    for flow in [Traffic.StageIn, Traffic.ReadBack, Traffic.Download] {
+        assert allowance(l, flow, 80) == 38
+    }
+    assert allowance(l, .Upload, 80) == 29
+    assert allowance(l, .StageOut, 10) == 10
+    l.app.outgoing.used = 101
+    l.job.slots.limit = 0
+    assert available_slots(l) == 0 && allowance(l, .StageOut, 80) == 0
+}
+
+test "control: revision and uncertain effects cannot reenter the queue" {
+    let .Some(c) = controller() else { assert false; return }
+    assert issue(mut c, .Start) == .Applied
+    let input = open_window(21)
+    input.revision = 7
+    assert c.admission(input) == .NewPlan
+    input.revision = 6
+    input.slots = 0
+    assert c.admission(input) == .Wait
+    assert run_at(mut c, 21)
+    let w = writer(c, 22)
+    let changed = Incident { fault: .Changed, effect: .Absent, jitter: 0, serverUntil: 0, hostLimit: 8 }
+    assert interrupt(mut c, w, changed) == .Some(8)
+    assert c.status().phase == .Replan && issue(mut c, .Retry) == .Invalid
+    assert !run_at(mut c, 23)
+}
+
+test "control: deadline overflow holds a throttled transfer" {
+    let .Some(c) = controller() else { assert false; return }
+    assert issue(mut c, .Start) == .Applied
+    assert run_at(mut c, 100)
+    let w = writer(c, std.u64.MAX - 1000)
+    let fault = Incident { fault: .Throttled, effect: .Absent, jitter: 1, serverUntil: 0, hostLimit: 8 }
+    assert retry_time(0, w.utc, 0, 0) == .Some(std.u64.MAX)
+    assert interrupt(mut c, w, fault) == .Some(4)
+    assert c.status().phase == .Held && c.status().version == 4
+    assert c.status().retries == 0 && !c.may_work(101)
+}

@@ -1,0 +1,125 @@
+namespace probe
+
+priv fn execute(mut c: bte.Control, op: u64, version: u64, a: u64, b: u64, d: u64) -> u64 {
+    if op >= 10 {
+        let w = bte.Write { key: c.key(), owner: c.owner(), expected: version, utc: a, rate: .None }
+        if op == 10 {
+            w.owner = w.owner + 1
+            let window = bte.Window {
+                schedule: 1, zone: 2, occurrence: b, opens: d, closes: d + 7200000
+            }
+            let input = bte.Admission { window, utc: a, revision: 9, condition: .Clear, slots: 1 }
+            if bte.dispatch(mut c, w, input) { return 1 }
+            return 6
+        }
+        if op == 18 {
+            w.owner = b
+            if bte.recover_intent(mut c, w) { return 1 }
+            return 6
+        }
+        let ok = match op {
+            11 => bte.checkpoint(mut c, w, .Some(bte.Receipt { start: 0, end: 4, proof: b }), false),
+            12 => bte.publish(mut c, w, b),
+            13 => bte.reconcile(mut c, w, b, .Unknown),
+            14 => bte.reconcile(mut c, w, b, .Absent),
+            15 => bte.reconcile(mut c, w, b, .Verified(bte.Outcome { intent: b, version: d, proof: 7 })),
+            16 => bte.checkpoint(mut c, w, .None, true),
+            17 => bte.interrupt(mut c, w, bte.Incident {
+                fault: .Throttled, effect: .Absent, jitter: b, serverUntil: d, hostLimit: 8
+            }) == .Some(4),
+            _ => false,
+        }
+        if ok { return 1 }
+        return 6
+    }
+    let action: bte.Action = match op {
+        1 => .Start,
+        2 => .Pause,
+        3 => .Resume,
+        4 => .Cancel,
+        5 => .Retry,
+        6 => .Priority(d),
+        7 => .Verify,
+        8 => .Keep,
+        _ => return 0,
+    }
+    let cmd = bte.Command { id: a, request: 42, scope: .Group(2), expected: version, action }
+    let auth = bte.Authority { allowed: b == 1, readBack: true, deleting: false, resolved: true }
+    match bte.command(mut c, cmd, auth) {
+        .Applied => 1,
+        .Duplicate => 2,
+        .Conflict => 3,
+        .Denied => 4,
+        .Stale => 5,
+        .Invalid => 6,
+    }
+}
+
+priv fn run_control(data: Vec<u64>) -> Option<str> {
+    if data.len() % 5 != 0 { return .None }
+    let .Some(plan) = fixture(42, 2, 9, 4) else { return .None }
+    let .Some(c) = bte.controlled(plan, 0, 11, 21, 2) else { return .None }
+    let code: u64 = 1
+    let i: u64 = 0
+    while i < data.len() {
+        if code != 1 { return .None }
+        code = execute(mut c, data[i], data[i+1], data[i+2], data[i+3], data[i+4])
+        i = i + 5
+    }
+    let s = c.status()
+    let own = c.cleanable(c.key(), true)
+    let foreign = c.key()
+    foreign.temporary = 12
+    let other = c.cleanable(foreign, true)
+    .Some("$code ${s.version} ${s.paused} ${s.keep} ${s.cancelled} $own $other ${s.resultVersion} ${s.occurrence} ${s.retries} ${s.due}")
+}
+
+pub fn control() -> u8 needs { std.sys.Stdio } {
+    try {
+        let buf = std.bytes.Bytes.new()
+        while std.sys.Stdio.read_in(mut buf)? > 0 {}
+        let data: Vec<u64> = []
+        for token in buf.to_str()?.trim().split(" ") {
+            data.push(std.num.parse_u64(token)?)
+        }
+        let .Some(line) = run_control(data) else { return 2 }
+        std.sys.Stdio.write_out("$line\n")?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
+}
+
+// One host second. Reserve an incoming staging read, a read back and an
+// outgoing write. The host keeps the balances across all jobs in this tick.
+pub fn traffic() -> u8 needs { std.sys.Stdio } {
+    let free = bte.Balance { limit: 100, used: 0 }
+    let base = bte.Budget { slots: free, incoming: free, outgoing: free }
+    let limits = bte.Limits { app: base, host: base, job: base, target: base }
+    limits.job.slots.limit = 2
+    limits.target.outgoing.limit = 40
+    limits.host.incoming.limit = 90
+    let queue: Vec<bte.Candidate> = [
+        bte.Candidate { arrival: 1, priority: 0, eligibility: .Eligible },
+        bte.Candidate { arrival: 2, priority: 9, eligibility: .Eligible },
+        bte.Candidate { arrival: 3, priority: 9, eligibility: .Eligible }
+    ]
+    let first = bte.select_next(queue, 0) ?? 0
+    let fourth = bte.select_next(queue, 3) ?? 0
+    let slots = bte.available_slots(limits)
+    let stage = bte.allowance(limits, .StageIn, 80)
+    limits.app.incoming.used = stage
+    limits.host.incoming.used = stage
+    limits.target.incoming.used = stage
+    limits.job.incoming.used = stage
+    let verify = bte.allowance(limits, .ReadBack, 80)
+    let upload = bte.allowance(limits, .StageOut, 80)
+    try {
+        std.sys.Stdio.write_out("$first $fourth $slots $stage $verify $upload\n")?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+    }
+}

@@ -13,6 +13,8 @@ pub fn progress(index: u32, first: u8, second: u8, cancel: u32) -> i32 {
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let args = std.os.args()
     if args.len() == 1 && args[0] == "journal" { return journal() }
+    if args.len() == 1 && args[0] == "control" { return control() }
+    if args.len() == 1 && args[0] == "traffic" { return traffic() }
     if args.len() == 4 && args[0] == "integrity" {
         return assess(args[1], args[2], args[3])
     }
