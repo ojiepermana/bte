@@ -1,0 +1,9 @@
+{
+  "tool": "blood test",
+  "gate": null,
+  "additionalTools": [],
+  "e2eTool": "python3 tests/macos/verify.py",
+  "testDir": "beside source",
+  "filePattern": "*_tests.blood",
+  "packageManager": "blood pkg"
+}
