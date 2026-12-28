@@ -41,7 +41,7 @@ Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang s
     - [x] Pemulihan dan isolasi (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Nama akhir terlindungi · in-progress
@@ -56,5 +56,5 @@ Pertahankan pilihan nama baru sebagai bawaan, dengan tanya, lewati, bandingkan d
     - [x] Publikasi dan restart (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
