@@ -48,5 +48,5 @@ Jelaskan kapan pemulihan otomatis layak dan kapan pengguna harus memulihkan akse
 
 - [x] /check verify
 - [x] /check review
-- [ ] /test
+- [x] /test
 - [ ] /document
