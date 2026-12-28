@@ -1,5 +1,6 @@
 """Check the Blood workspace or one independent target without launching UI."""
 import argparse
+import json
 import os
 from pathlib import Path
 import shutil
@@ -25,10 +26,12 @@ def check(target, folder):
             if target == "workspace":
                 shutil.copyfile(ROOT / "workspace.blood", cwd / "workspace.blood")
             else:
-                members = (f"apps/{target}", "shared/desktop")
+                members = [f"apps/{target}", "shared/desktop"]
+                if target == "bdsm":
+                    members.append("packages/bte")
                 (cwd / "workspace.blood").write_text(
                     'Workspace { toolchain: "0.0.23"\n'
-                    f'    members: ["apps/{target}", "shared/desktop"]\n}}\n')
+                    f'    members: {json.dumps(members)}\n}}\n')
             for member in members:
                 shutil.copytree(ROOT / member, cwd / member, ignore=shutil.ignore_patterns(".blood"))
             lock = (ROOT / "package.lock").read_bytes()

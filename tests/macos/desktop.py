@@ -19,7 +19,7 @@ def main():
                            cwd=ROOT, check=True)
             result = subprocess.run(
                 [binary], cwd=folder, timeout=15, check=True, stdout=subprocess.PIPE, text=True,
-                env=dict(os.environ, DYLD_INSERT_LIBRARIES=str(driver)))
+                env=dict(os.environ, BDSM_DEMO="1", DYLD_INSERT_LIBRARIES=str(driver)))
             print(result.stdout, end="")
             if "AX complete" not in result.stdout.splitlines():
                 raise RuntimeError(f"{host} closed before completing AX checks")

@@ -1,0 +1,135 @@
+#import <Foundation/Foundation.h>
+#import <Security/Security.h>
+#import <LocalAuthentication/LocalAuthentication.h>
+#include <errno.h>
+#include <pwd.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#include "worker.h"
+
+static bool agent(bool enable) {
+    NSString *directory = @"LaunchAgents";
+    if (!testing) {
+        struct passwd *user = getpwuid(geteuid());
+        if (!user) return false;
+        directory = [[NSString stringWithUTF8String:user->pw_dir] stringByAppendingString:@"/Library/LaunchAgents"];
+    }
+    const char *dir = directory.fileSystemRepresentation;
+    if (enable && mkdir(dir, 0700) && errno != EEXIST) return false;
+    struct stat st;
+    if (lstat(dir, &st)) return !enable && errno == ENOENT;
+    if (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 0022)) return false;
+    NSString *path = [directory stringByAppendingPathComponent:@"org.blood.bdsm.plist"];
+    const char *name = path.fileSystemRepresentation;
+    if (!lstat(name, &st) && (!S_ISREG(st.st_mode) || st.st_nlink != 1 || st.st_uid != geteuid())) return false;
+    if (!enable) return unlink(name) == 0 || errno == ENOENT;
+    NSMutableDictionary *entry = [NSMutableDictionary dictionaryWithDictionary:@{
+        @"Label": @"org.blood.bdsm", @"RunAtLoad": @YES,
+        @"ProgramArguments": @[[NSString stringWithUTF8String:executable], @"--login"]
+    }];
+    if (testing) entry[@"EnvironmentVariables"] = @{@"BDSM_TEST_ROOT": NSFileManager.defaultManager.currentDirectoryPath};
+    return [entry writeToFile:path atomically:YES] && chmod(name, 0600) == 0;
+}
+
+bool preference(bool login, bool value) {
+    @autoreleasepool {
+        if (!login) return execute(value ? "UPDATE settings SET background=1" : "UPDATE settings SET background=0");
+        // The database opt-in is authoritative, even if a stale plist survives.
+        if (!value) return execute("UPDATE settings SET login=0") && agent(false);
+        return agent(true) && execute("UPDATE settings SET login=1");
+    }
+}
+
+// Keys are scoped by an application-fixed service and an opaque per-account
+// reference, independent of domain, alias and reusable local row numbers.
+static NSString *reference(Number account) {
+    sqlite3_stmt *s = NULL;
+    if (sqlite3_prepare_v2(store, "SELECT credential_ref FROM accounts WHERE id=?", -1, &s, NULL)) return nil;
+    sqlite3_bind_int64(s, 1, account);
+    NSString *key = nil;
+    if (sqlite3_step(s) == SQLITE_ROW && sqlite3_column_bytes(s, 0) == 32) {
+        const char *ref = (const char *)sqlite3_column_text(s, 0);
+        if (strspn(ref, "0123456789ABCDEF") == 32) key = [NSString stringWithFormat:@"%lld-%s", account, ref];
+    }
+    sqlite3_finalize(s);
+    return key;
+}
+
+static OSStatus keychain(enum action op, NSString *key, NSData *secret) {
+    if (testing) return errSecNotAvailable;
+    LAContext *context = [LAContext new];
+    context.interactionNotAllowed = YES;
+    NSDictionary *query = @{
+        (__bridge id)kSecClass: (__bridge id)kSecClassGenericPassword,
+        (__bridge id)kSecAttrService: @"org.blood.bdsm.accounts",
+        (__bridge id)kSecAttrAccount: key,
+        (__bridge id)kSecUseAuthenticationContext: context
+    };
+    OSStatus status;
+    if (op == DISCONNECT) status = SecItemDelete((__bridge CFDictionaryRef)query);
+    else if (op == ACCESS) {
+        NSMutableDictionary *read = [NSMutableDictionary dictionaryWithDictionary:query];
+        read[(__bridge id)kSecReturnData] = @YES;
+        CFTypeRef item = NULL;
+        status = SecItemCopyMatching((__bridge CFDictionaryRef)read, &item);
+        if (item) CFRelease(item);
+    } else {
+        NSDictionary *values = @{ (__bridge id)kSecValueData: secret };
+        status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)values);
+        if (status == errSecItemNotFound) {
+            NSMutableDictionary *item = [NSMutableDictionary dictionaryWithDictionary:query];
+            [item addEntriesFromDictionary:values];
+            status = SecItemAdd((__bridge CFDictionaryRef)item, NULL);
+        }
+    }
+    return status;
+}
+
+static NSMutableDictionary *session;
+
+bool key_available(Number account) {
+    @autoreleasepool {
+        NSString *key = reference(account);
+        char query[128];
+        snprintf(query, sizeof query, "SELECT connected FROM accounts WHERE id=%lld", account);
+        return key && (session[key] || (scalar(query) == 1 && keychain(ACCESS, key, nil) == errSecSuccess));
+    }
+}
+
+// A temporary login can wake the queue during this process only. Never
+// authorize an older Keychain item on restart if an update failed.
+static bool connected(Number account, bool enabled, bool persistent) {
+    char sql[512];
+    snprintf(sql, sizeof sql,
+        "BEGIN IMMEDIATE; UPDATE accounts SET connected=%d WHERE id=%lld;"
+        "UPDATE downloads SET version=version+1,state='%s',reason=%s WHERE account=%lld AND %s; COMMIT;",
+        persistent, account, enabled ? "queued" : "waiting", enabled ? "NULL" : "'login'", account,
+        enabled ? "state='waiting' AND reason='login'" : "state IN ('queued','active')");
+    return execute(sql);
+}
+
+const char *account_action(enum action op, Number account, const void *secret, size_t size) {
+    @autoreleasepool {
+        NSString *key = reference(account);
+        if (!key) return "missing";
+        if (op == ACCESS) {
+            if (key_available(account)) return NULL;
+            return connected(account, false, false) ? "login-required" : "save-failed";
+        }
+        if (op == SAVE) {
+            NSData *data = [NSData dataWithBytes:secret length:size];
+            bool persistent = keychain(SAVE, key, data) == errSecSuccess;
+            if (persistent) [session removeObjectForKey:key];
+            else {
+                if (!session) session = [NSMutableDictionary new];
+                session[key] = data;
+            }
+            return connected(account, true, persistent) ? NULL : "save-failed";
+        }
+        if (!connected(account, false, false)) return "save-failed";
+        [session removeObjectForKey:key];
+        if (testing) return NULL;
+        OSStatus status = keychain(DISCONNECT, key, nil);
+        return status == errSecSuccess || status == errSecItemNotFound ? NULL : "revoke-failed";
+    }
+}

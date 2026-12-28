@@ -1,4 +1,5 @@
 """Run from a logged-in Mac. No access to product databases or screen pixels."""
+import os
 from pathlib import Path
 import platform
 import resource
@@ -109,6 +110,7 @@ def verify(folder):
 
 
 if __name__ == "__main__":
+    os.environ["BDSM_DEMO"] = "1"
     with tempfile.TemporaryDirectory() as directory:
         verify(Path(directory))
     print(run(sys.executable, ROOT / "tests/macos/journal.py"))

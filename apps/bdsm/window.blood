@@ -1,0 +1,197 @@
+namespace bdsm
+
+// Local adapter command numbers follow worker.h. Commands carry the desired
+// value observed when the user pressed the button, never a blind toggle.
+priv const STATUS: i32 = 1
+priv const PAUSE: i32 = 2
+priv const RESUME: i32 = 3
+priv const BACKGROUND: i32 = 4
+priv const LOGIN: i32 = 5
+priv const PREVIEW: i32 = 6
+priv const CLEAR: i32 = 7
+priv const QUIT: i32 = 11
+priv const OPEN: i32 = 12
+priv const CLOSE: i32 = 13
+priv const NEXT: i32 = 14
+
+@derive(Copy, Eq)
+priv enum Msg { Request(i32, i64), Tick, Cancel, Theme, Size, Dismiss }
+
+priv struct Screen {
+    pid: i64 = 0
+    background: i64 = 0
+    login: i64 = 0
+    id: i64 = 0
+    version: i64 = 0
+    progress: i64 = 0
+    history: i64 = 0
+    count: i64 = 0
+    recovery: bool = false
+    state: i64 = 0
+    pending: i32 = 0
+    argument: i64 = -1
+    error: i32 = 0
+    preview: bool = false
+    dark: bool = false
+    large: bool = false
+}
+
+priv fn refresh(mut s: Screen) needs { Mac } {
+    s.pid = Mac.field(0)
+    s.background = Mac.field(1)
+    s.login = Mac.field(2)
+    s.id = Mac.field(3)
+    s.version = Mac.field(4)
+    s.progress = Mac.field(5)
+    s.history = Mac.field(6)
+    s.count = Mac.field(7)
+    s.recovery = Mac.field(8) != 0
+    s.state = Mac.field(9)
+}
+
+priv fn status(state: i64) -> str {
+    if state == 1 { return "Antre" }
+    if state == 2 { return "Mengunduh" }
+    if state == 3 { return "Dijeda" }
+    if state == 4 { return "Perlu login ulang" }
+    "Selesai"
+}
+
+priv fn action(mut v: ui.View<Msg>, key: str, label: str, style: ui.Style, msg: Msg) {
+    let id = v.scope_id().child(key)
+    v.button_box(key, label, .Fill, .Fill, v.style(ui.Style { focus_for: id, ..style }), msg)
+}
+
+priv fn draw(s: Screen, mut v: ui.View<Msg>) {
+    let paper = ui.Color.srgb(247, 250, 255, 1.0)
+    let navy = ui.Color.srgb(10, 26, 46, 1.0)
+    let ink = if s.dark { paper } else { navy }
+    let bg = if s.dark { navy } else { paper }
+    let accent = if s.dark { ui.Color.srgb(46, 212, 199, 1.0) } else { ui.Color.srgb(0, 87, 102, 1.0) }
+    let font = ui.Font.sized(if s.large { 20.0 } else { 15.0 }, 0)
+    let base = v.style(ui.Style { bg: .Some(bg) })
+    let line = v.style(ui.Style { color: .Some(ink), font })
+    let heading = v.style(ui.Style { color: .Some(accent), font: ui.Font.sized(if s.large { 25.0 } else { 21.0 }, 0) })
+    let button = ui.Style {
+        font, radius: 7.0, bg: .Some(ink), color: .Some(bg),
+        hover_bg: .Some(accent), hover_color: .Some(bg),
+        pressed_bg: .Some(accent), pressed_color: .Some(bg),
+        border_w: 2.0, border: .Some(ink), pressed_border: .Some(bg)
+    }
+    let bar = ui.Box { gap: 8.0, h: .Fixed { pt: 44.0 } }
+    let id = s.id
+    let pid = s.pid
+    let version = s.version
+    let progress = s.progress
+    let history = s.history
+    let count = s.count
+    v.col("downloads", ui.Box { style: base, h: .Fill, gap: 10.0 }.with_pad_all(16.0)) { mut v =>
+        if s.pid == 0 {
+            let message = if s.error == 2 { "Versi worker berbeda. Pulihkan paket BDSM yang kompatibel." }
+                          else { "Worker belum siap. Periksa profil dan coba lagi." }
+            v.text_box("failure", message, .Fill, .Fixed { pt: 44.0 }, line)
+            v.row("retry", bar) { mut v =>
+                action(mut v, "retry", "Coba lagi", button, .Request(OPEN, -1))
+                action(mut v, "dismiss", "Tutup", button, .Dismiss)
+            }
+            return
+        }
+        v.text_box("title", "Unduhan   ·   $count pekerjaan", .Fill, .Fixed { pt: 36.0 }, heading)
+        if s.recovery {
+            v.text_box("held", "Pemulihan diperlukan. Semua perubahan ditahan.", .Fill, .Fixed { pt: 36.0 }, line)
+            v.text_box("recover", "Pulihkan paket, berkas dan bukti yang cocok lalu buka ulang BDSM.", .Fill, .Fixed { pt: 36.0 }, line)
+        } else {
+            if id == 0 {
+                v.text_box("empty", "Belum ada unduhan tersimpan di profil ini.", .Fill, .Fixed { pt: 36.0 }, line)
+            } else {
+                let label = status(s.state)
+                v.text_box("job", "Unduhan $id   ·   $label   ·   $progress byte   ·   Versi $version", .Fill, .Fixed { pt: 36.0 }, line)
+            }
+            v.row("jobs", bar) { mut v =>
+                if s.state == 1 || s.state == 2 { action(mut v, "pause", "Jeda", button, .Request(PAUSE, id)) }
+                if s.state == 3 { action(mut v, "resume", "Lanjutkan", button, .Request(RESUME, id)) }
+                if count > 1 { action(mut v, "next", "Berikutnya", button, .Request(NEXT, id)) }
+                action(mut v, "preview", "Pratinjau diagnostik", button, .Request(PREVIEW, -1))
+                if history > 0 { action(mut v, "clear", "Hapus riwayat", button, .Request(CLEAR, -1)) }
+            }
+            if s.preview {
+                v.text_box("diagnostics", "BTE 1   ·   $count unduhan   ·   $history riwayat   ·   Telemetri mati", .Fill, .Fixed { pt: 36.0 }, line)
+            }
+            v.text_box("settings", "Perilaku aplikasi", .Fill, .Fixed { pt: 36.0 }, heading)
+            v.row("preferences", bar) { mut v =>
+                let bgLabel = if s.background == 1 { "Matikan mode latar" } else { "Aktifkan mode latar" }
+                let loginLabel = if s.login == 1 { "Batalkan mulai saat login" } else { "Mulai saat login" }
+                action(mut v, "background", bgLabel, button, .Request(BACKGROUND, 1 - s.background))
+                action(mut v, "login", loginLabel, button, .Request(LOGIN, 1 - s.login))
+            }
+        }
+        let note = if s.error == 8 { "Jendela terakhir. Simpan progres dan hentikan worker?" }
+                   else if s.error == 6 { "Login kembali ke akun unduhan ini." }
+                   else if s.error != 0 { "Perubahan gagal disimpan. Periksa profil lalu buka ulang." }
+                   else { "Terhubung ke worker $pid" }
+        v.text_box("connection", note, .Fill, .Fixed { pt: 36.0 }, line)
+        v.row("tools", bar) { mut v =>
+            if s.error == 8 {
+                action(mut v, "cancel", "Batal", button, .Cancel)
+            } else {
+                action(mut v, "theme", if s.dark { "Tema terang" } else { "Tema gelap" }, button, .Theme)
+                action(mut v, "size", if s.large { "Teks biasa" } else { "Perbesar teks" }, button, .Size)
+                action(mut v, "close", "Tutup", button, .Request(CLOSE, -1))
+            }
+            action(mut v, "quit", "Keluar sepenuhnya", button, .Request(QUIT, -1))
+        }
+    }
+}
+
+priv fn on(mut s: Screen, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match msg {
+        .Dismiss => cmds.quit()
+        .Theme => s.dark = !s.dark
+        .Size => s.large = !s.large
+        .Cancel => s.error = 0
+        .Request(command, argument) => {
+            s.pending = command
+            s.argument = argument
+        }
+        .Tick => {
+            if s.pending == 0 && s.pid > 0 {
+                s.pending = STATUS
+                s.argument = if s.id > 0 { s.id } else { -1 }
+            }
+        }
+    }
+}
+
+pub fn window() -> u8 needs { Mac, ui.WindowHost } {
+    let s = Screen { error: Mac.client(OPEN, -1) }
+    if s.error == 0 { refresh(mut s) }
+    let runner = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer runner.close()
+    while runner.next(mut s, |state, mut shell| {
+        shell.window_with(ui.app.MAIN, "BDSM", ui.app.WindowSpec {
+            kind: .Standard {
+                initial_size: ui.app.Size.new(900.0, 440.0)
+                min: .Some(ui.app.Size.new(840.0, 420.0))
+                close: .Ask
+            }
+            motion: .Instant
+        })
+        if state.pid == 0 { shell.on_close(.Dismiss) }
+        else { shell.on_close(.Request(CLOSE, -1)) }
+        shell.every("snapshot", std.time.millis(500), .Tick)
+    }, |_id, state, mut v| draw(state, mut v), on) {
+        if !runner.is_open(ui.app.MAIN) { return 2 }
+        let command = s.pending
+        if command == 0 { continue }
+        s.pending = 0
+        let result = Mac.client(command, s.argument)
+        if command == STATUS && (result == 1 || (result == 0 && Mac.field(0) != s.pid)) { break }
+        if command != STATUS || result != 0 { s.error = result }
+        if result == 0 {
+            if command == QUIT || command == CLOSE { break }
+            refresh(mut s)
+            if command == PREVIEW { s.preview = !s.preview }
+        }
+    }
+    0
+}
