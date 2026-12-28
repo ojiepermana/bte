@@ -119,7 +119,9 @@ static bool discardWork(Number id, NSString *part, Number dev, ino_t ino, NSStri
     return hold(id, "cancelled") && release_rights(id, owner);
 }
 
-static bool publish(Number id, const struct stat *verified) {
+// Only an explicit command passes an output for conflicts. Never persist an
+// unfrozen state before the exclusive rename has actually succeeded.
+static bool publish(Number id, const struct stat *verified, bool *occupied) {
     sqlite3_stmt *s = query("SELECT folder,p.device,p.inode,filename,owner,digest,publisher,"
         "name,d.device,d.inode,d.length,d.progress,d.size,d.generation,d.state,d.reason "
         "FROM public_files p JOIN downloads d ON d.id=p.download WHERE download=?", id);
@@ -174,8 +176,8 @@ static bool publish(Number id, const struct stat *verified) {
         !fstat(fd, &after) && after.st_ctimespec.tv_sec == before.st_ctimespec.tv_sec &&
         after.st_ctimespec.tv_nsec == before.st_ctimespec.tv_nsec;
     bool conflict = ok && !moved && !fstatat(dir, name.fileSystemRepresentation, &st, AT_SYMLINK_NOFOLLOW);
-    bool frozen = !moved && [reason isEqual:@"slot"];
-    if (ok && digest && !conflict && !frozen && ![state isEqual:@"paused"]) {
+    bool frozen = !occupied && !moved && ([reason isEqual:@"slot"] || [state isEqual:@"paused"]);
+    if (ok && digest && !conflict && !frozen) {
         if (!moved) {
             ok = !renameatx_np(AT_FDCWD, work.fileSystemRepresentation, dir,
                                name.fileSystemRepresentation, RENAME_EXCL);
@@ -190,7 +192,11 @@ static bool publish(Number id, const struct stat *verified) {
     sqlite3_close(registry);
     if (fd >= 0) close(fd);
     close(dir);
-    if (ok && (frozen || [state isEqual:@"paused"])) return true;
+    if (ok && frozen) return true;
+    if (conflict && occupied) {
+        *occupied = true;
+        return false;
+    }
     if (conflict) return [reason isEqual:@"slot"] || hold(id, "slot");
     if (!ok) return false;
     if (!digest) return [state isEqual:@"waiting"] || [state isEqual:@"paused"] || hold(id, "restart");
@@ -220,7 +226,7 @@ static bool recover_phase(const char *sql) {
             last = sqlite3_column_int64(s, 0);
             sqlite3_finalize(s);
             if (!last) return true;
-            if (!publish(last, NULL)) return false;
+            if (!publish(last, NULL, NULL)) return false;
         }
     }
 }

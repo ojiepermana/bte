@@ -367,6 +367,36 @@ def cancel_missing(root, server):
     print('AC-4 cancel without destination, keep and discard across two restarts', flush=True)
 
 
+def retry_slot(root, server):
+    p = Profile(root, 'conflict')
+    server.mode = 'stall'
+    server.release.clear()
+    server.calls = []
+    server.total = 3*M
+    target = root / 'slot.bin'
+    with p.worker():
+        fetch(p, server.url, target.name)
+        until(lambda: p.query('SELECT progress FROM downloads') == [(2*M,)], 'slot pending')
+        target.write_bytes(b'other')
+        server.release.set()
+        until(lambda: p.query('SELECT reason FROM downloads') == [('slot',)], 'slot conflict')
+        require('occupied' in control(p, 'retry', False), 'reported success on conflict')
+        require(target.read_bytes() == b'other' and not p.query('SELECT * FROM artifacts'), 'clobbered')
+        target.rename(root / 'rival')
+        p.quit()
+    with p.worker():
+        require(not target.exists(), 'automatic retry')
+        control(p, 'retry')
+        require(target.read_bytes() == b''.join(block(i, server.total) for i in range(3)), 'retry content')
+        p.quit()
+    with p.worker():
+        require(len(server.calls) == 3 and (root / 'rival').read_bytes() == b'other', 'repeated GET')
+        for table in ('artifacts', 'history', 'evaluations'):
+            require(p.query('SELECT count(*) FROM ' + table) == [(1,)], table)
+        p.quit()
+    print('AC-4 explicit retry after conflict, three GETs and one publication', flush=True)
+
+
 def desktop(root, server):
     p = Profile(root, 'desktop')
     server.mode = 'stall'
@@ -417,6 +447,7 @@ def main():
                 for fault in ('volume', 'sleep', 'permission'):
                     interruption(root, server, fault)
                 cancel_missing(root, server)
+                retry_slot(root, server)
                 desktop(root, server)
                 server.mode = ''
                 transfer(root, server, 4096*M+17)

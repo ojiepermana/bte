@@ -111,6 +111,7 @@ static NSString *skipReason(int code) {
         case 5: return @"Sudah selesai, dibatalkan atau tidak tersedia";
         case 14: return @"Izin HTTP diperlukan";
         case 15: return @"Periksa folder, izin dan volume";
+        case 16: return @"Nama masih terpakai, bagian tetap disimpan";
         case 17: return @"Status berubah, pilih lagi";
         case 18: return @"Tindakan tidak sesuai status";
         case 20: return @"Dibatalkan, pembersihan menunggu bukti file";

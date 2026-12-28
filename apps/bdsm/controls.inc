@@ -87,13 +87,11 @@ static const char *control(Number id, NSDictionary *opts) {
         bool retry = [action isEqual:@"retry"] && [state isEqual:@"waiting"];
         if ((!resume && !retry) || live) return "state";
         if (digest) {
-            if (![state isEqual:@"paused"]) return "fresh";
-            if (!run("UPDATE downloads SET state='active',reason=NULL,version=version+1 WHERE id=%lld", id))
-                return "save-failed";
+            if (retry && ![reason isEqual:@"slot"]) return "fresh";
+            bool occupied = false;
+            if (!publish(id, NULL, &occupied)) return occupied ? "occupied" : "folder";
             [pausedSources removeObjectForKey:@(id)];
-            if (publish(id, NULL)) return NULL;
-            hold(id, "slot");
-            return "folder";
+            return NULL;
         }
     }
     NSString *work = workPath(part), *final = [folder stringByAppendingPathComponent:name];

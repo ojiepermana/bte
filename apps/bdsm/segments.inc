@@ -385,7 +385,7 @@ static bool verify_step(PublicStream *s) {
         test_stop("verified");
     }
     if (![s->expected isEqual:finishHash(s->readback)]) return false;
-    if (!publish(s->identifier, &s->original)) hold(s->identifier, "slot");
+    if (!publish(s->identifier, &s->original, NULL)) hold(s->identifier, "slot");
     [streams removeObject:s];
     return true;
 }
