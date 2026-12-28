@@ -1,6 +1,8 @@
 """Run from a logged-in Mac. No access to product databases or screen pixels."""
 from pathlib import Path
 import platform
+import resource
+import signal
 import sqlite3
 import subprocess
 import tempfile
@@ -44,6 +46,12 @@ def scalar(db):
     return run("sqlite3", "-readonly", db, "SELECT marker FROM note ORDER BY id")
 
 
+def limit_file_size():
+    # Only the child is constrained. The low marker fits, the high one cannot.
+    signal.signal(signal.SIGXFSZ, signal.SIG_IGN)
+    resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024))
+
+
 def verify(folder):
     print(platform.mac_ver()[0], platform.machine(), sqlite3.sqlite_version)
     require(platform.system() == "Darwin" and platform.machine() == "arm64"
@@ -59,8 +67,13 @@ def verify(folder):
     deps = run("blood", "map", "--deps", "probe", "bte")
     libs = run("otool", "-L", folder / "probe")
     print(deps, libs, sep="\n")
-    require("apps/probe -> packages/bte" in deps and "ui" not in deps.lower()
+    require(deps.splitlines() == ["apps/probe -> packages/bte (2)", "skipped=0"]
             and len(libs.splitlines()) == 2 and "/libSystem." in libs, "unexpected dependency")
+    failed = subprocess.run([folder / "probe"], cwd=folder, capture_output=True,
+                            timeout=10, text=True, preexec_fn=limit_file_size)
+    print("limited probe", failed.returncode, failed.stdout.strip())
+    require(failed.returncode == 1 and failed.stdout.strip() ==
+            "offset=4294967313 reads=0 callbacks=0 status=-1", "native I/O failure lost")
     output = run(folder / "probe", cwd=folder, timeout=10)
     print(output)
     require(output.splitlines() == [
@@ -81,6 +94,11 @@ def verify(folder):
         require(scalar(db) == str(replacement), "marker changed")
     for name, _, _ in HOSTS:
         db = folder / (name + ".sqlite3")
+        run("sqlite3", db, "UPDATE note SET marker=101.5")
+        invalid = subprocess.run([folder / name], cwd=folder, capture_output=True, timeout=10)
+        print(name, invalid.returncode, invalid.stderr.decode().strip())
+        require(invalid.returncode == 1 and b"invalid marker" in invalid.stderr
+                and scalar(db) == "101.5", "fractional marker silently converted")
         bad = b"invalid sqlite file" * 32
         db.write_bytes(bad)
         failed = subprocess.run([folder / name], cwd=folder, capture_output=True, timeout=10)

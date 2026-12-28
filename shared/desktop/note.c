@@ -17,6 +17,14 @@ int32_t probe_note(const char *path, int32_t seed) {
         != SQLITE_OK) goto done;
     int rc = sqlite3_step(stmt);
     if (rc == SQLITE_ROW) {
+        if (sqlite3_column_type(stmt, 0) != SQLITE_INTEGER ||
+            sqlite3_column_int64(stmt, 0) < 1 ||
+            sqlite3_column_int64(stmt, 0) > INT32_MAX) {
+            fprintf(stderr, "SQLite: invalid marker\n");
+            sqlite3_finalize(stmt);
+            sqlite3_close(db);
+            return -1;
+        }
         value = sqlite3_column_int(stmt, 0);
     } else if (rc == SQLITE_DONE) {
         sqlite3_finalize(stmt);
