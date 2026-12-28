@@ -1,6 +1,7 @@
 #import "panels.h"
 #include <CommonCrypto/CommonDigest.h>
 #include <fcntl.h>
+#include <dirent.h>
 #include <sys/mount.h>
 #include <sys/stat.h>
 #include <unistd.h>
@@ -108,6 +109,34 @@ static NSArray *revision(struct stat st) {
              @(st.st_ctimespec.tv_sec), @(st.st_ctimespec.tv_nsec)];
 }
 
+// Enumerate the pinned directory, including on case sensitive volumes.
+// Two equivalent entries are ambiguous. Never choose between them.
+static NSDictionary *entries(int fd) {
+    int scan = openat(fd, ".", O_RDONLY | O_DIRECTORY);
+    if (scan < 0) return nil;
+    DIR *stream = fdopendir(scan);
+    if (!stream) { close(scan); return nil; }
+    NSMutableDictionary *names = [NSMutableDictionary new];
+    for (;;) {
+        errno = 0;
+        struct dirent *item = readdir(stream);
+        if (!item) {
+            BOOL ok = !errno;
+            closedir(stream);
+            return ok ? names : nil;
+        }
+        NSString *name = [NSString stringWithUTF8String:item->d_name];
+        if (!name) { closedir(stream); return nil; }
+        NSString *key = fold_name(name);
+        names[key] = names[key] ? NSNull.null : name;
+    }
+}
+
+static BOOL vacant(int fd, NSString *name) {
+    NSDictionary *items = entries(fd);
+    return items && !items[fold_name(name)];
+}
+
 static NSDictionary *inspect(NSDictionary *layout, Number version, int src, int dst,
                              int *file, NSString **problem, Number *freeBytes) {
     int side = [layout[@"active"] intValue];
@@ -122,21 +151,28 @@ static NSDictionary *inspect(NSDictionary *layout, Number version, int src, int 
     *problem = @"Izin baca sumber atau tulis tujuan tidak tersedia.";
     *file = openat(src, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (*file < 0 || fstat(*file, &item) || !S_ISREG(item.st_mode) || faccessat(dst, ".", W_OK | X_OK, 0)) return nil;
+    *problem = @"Daftar tujuan belum lengkap.";
+    NSDictionary *names = entries(dst);
+    if (!names) return nil;
     NSString *result = name;
     NSMutableArray *conflicts = [NSMutableArray new];
     for (int n = 2; ; n++) {
         *problem = @"Nama tujuan tidak aman atau tidak tersedia.";
         if (n > 102 || !result.length) return nil;
-        if (fstatat(dst, result.fileSystemRepresentation, &other, AT_SYMLINK_NOFOLLOW)) {
-            if (errno == ENOENT) break;
-            return nil;
-        }
+        NSString *existing = names[fold_name(result)];
+        if (!existing) break;
+        if (![existing isKindOfClass:NSString.class] ||
+            fstatat(dst, existing.fileSystemRepresentation, &other, AT_SYMLINK_NOFOLLOW)) return nil;
         *problem = @"Tujuan sama dengan sumber atau berupa tautan.";
         if (S_ISLNK(other.st_mode) || (other.st_dev == item.st_dev && other.st_ino == item.st_ino)) return nil;
-        [conflicts addObject:revision(other)];
+        [conflicts addObject:@[existing, revision(other)]];
         result = [name.stringByDeletingPathExtension stringByAppendingFormat:@" (%d)", n];
         if (name.pathExtension.length) result = [result stringByAppendingPathExtension:name.pathExtension];
     }
+    *problem = @"Nama atau file sedang dipesan, atau bukti reservasi tidak tersedia. Tinjau ulang.";
+    NSDictionary *needed = copy_claims([tab[@"dir"] stringByAppendingPathComponent:name], &item,
+                                      nil, NULL, [dest stringByAppendingPathComponent:result]);
+    if (!claims_available(needed, NULL, nil)) return nil;
     struct statfs fs;
     *problem = @"Ruang bebas belum diketahui.";
     if (fstatfs(dst, &fs)) return nil;
@@ -166,7 +202,7 @@ static BOOL reserve(sqlite3 *db) {
     NSString *dir = running[@"to"];
     NSDictionary *required = copy_claims([running[@"from"] stringByAppendingPathComponent:running[@"name"]],
         &st, nil, NULL, [dir stringByAppendingPathComponent:running[@"result"]]);
-    if (!required) return NO;
+    if (!required || !vacant(folder, running[@"result"]) || !claims_available(required, db, nil)) return NO;
     for (int step = 0; step < 2; step++) {
         if (step) {
             output = openat(folder, partName.fileSystemRepresentation, O_RDWR | O_CREAT | O_EXCL | O_NOFOLLOW, 0600);
@@ -282,7 +318,7 @@ void copy_step(void) {
         }
         sqlite3 *db = copy_registry(false);
         NSString *name = running[@"result"];
-        BOOL ok = [expected isEqual:digest()] && matches(db) && stable() &&
+        BOOL ok = [expected isEqual:digest()] && matches(db) && claims_available(held, db, ticket) && vacant(folder, name) && stable() &&
             !fstat(output, &st) && [written isEqual:revision(st)] &&
             !renameatx_np(folder, partName.fileSystemRepresentation, folder, name.fileSystemRepresentation, RENAME_EXCL);
         struct stat final;

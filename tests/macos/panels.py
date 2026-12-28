@@ -56,7 +56,8 @@ def copy_case(p):
         require("error" in request(p, "preview", v=v), "symlink followed")
         target.unlink()
         preview = request(p, "preview", v=v)
-        target.write_bytes(b"existing")
+        variant = right / "Contoh.bin"
+        variant.write_bytes(b"existing")
         require("error" in request(p, "confirm", v=v, token=preview["token"]), "slot changed")
         plan = request(p, "preview", v=v)
         require(plan["plan"]["result"] == "contoh (2).bin", plan)
@@ -65,7 +66,7 @@ def copy_case(p):
         request(p, "save", v=v, state=state)
         until(lambda: "Terverifikasi" in str(request(p, "drawer")), "verification")
         require("error" in request(p, "confirm", v=v, token=plan["token"]), "replayed")
-        require(target.read_bytes() == b"existing" and (right / "contoh (2).bin").read_bytes() ==
+        require(variant.read_bytes() == b"existing" and (right / "contoh (2).bin").read_bytes() ==
                 source.read_bytes() == data and len(list(right.iterdir())) == 2, "copy mismatch")
         require(p.query("SELECT digest FROM local_copies") == [(hashlib.sha256(data).hexdigest(),)], "hash")
         p.quit()
@@ -116,8 +117,9 @@ def contention(p):
     (right / source.name).unlink()
     before = set(right.iterdir())
     with p.worker():
-        token = request(p, "preview", v=v)["token"]
-        require("error" in request(p, "confirm", v=v, token=token), "reserved slot")
+        denied = request(p, "preview", v=v)
+        require("token" not in denied and "dipesan" in denied["error"], "reserved slot")
+        require(len(p.query("SELECT token FROM local_copies")) == 1, "new job for reserved slot")
         require(before == set(right.iterdir()), "reservation refusal left a partial")
         p.quit()
     print("AC-3/4 rival preserved, existing claim prevented a second partial")

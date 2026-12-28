@@ -15,6 +15,12 @@ static NSString *opaque(NSString *value) {
     return [NSString stringWithUTF8String:hex];
 }
 
+NSString *fold_name(NSString *name) {
+    NSString *folded = [name stringByFoldingWithOptions:NSCaseInsensitiveSearch
+                                               locale:[NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]];
+    return folded.decomposedStringWithCanonicalMapping;
+}
+
 static NSDictionary *required_rights(const char *path, const struct stat *opened, bool exclusive) {
     NSString *full = [NSString stringWithUTF8String:path];
     if (!full) return nil;
@@ -23,7 +29,6 @@ static NSDictionary *required_rights(const char *path, const struct stat *opened
         full = [root stringByAppendingFormat:@"/%@", full];
     }
     NSArray *parts = [[full substringFromIndex:1] componentsSeparatedByString:@"/"];
-    NSLocale *locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     NSMutableDictionary *rights = [NSMutableDictionary new];
     NSString *current = @"", *parent = nil;
     for (NSUInteger i = 0; i < parts.count; ++i) {
@@ -42,9 +47,7 @@ static NSDictionary *required_rights(const char *path, const struct stat *opened
         if (![[NSURL fileURLWithPath:current] getResourceValue:&volume
                 forKey:NSURLVolumeUUIDStringKey error:nil] || !volume.length) return nil;
         if (parent) {
-            NSString *folded = [name stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:locale];
-            NSString *slot = [NSString stringWithFormat:@"slot:%@:%@", parent,
-                               folded.decomposedStringWithCanonicalMapping];
+            NSString *slot = [NSString stringWithFormat:@"slot:%@:%@", parent, fold_name(name)];
             rights[opaque(slot)] = @(leaf && exclusive);
         }
         parent = opaque([NSString stringWithFormat:@"object:%@:%llu", volume, info.st_ino]);
@@ -131,9 +134,7 @@ NSDictionary *copy_claims(NSString *source, struct stat *input, NSString *part,
         ![[NSURL fileURLWithPath:parent] getResourceValue:&volume forKey:NSURLVolumeUUIDStringKey error:nil] ||
         !volume.length) return nil;
     NSString *key = opaque([NSString stringWithFormat:@"object:%@:%llu", volume, st.st_ino]);
-    NSString *name = [target.lastPathComponent stringByFoldingWithOptions:NSCaseInsensitiveSearch
-                                                                locale:[NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"]];
-    rights[opaque([NSString stringWithFormat:@"slot:%@:%@", key, name.decomposedStringWithCanonicalMapping])] = @1;
+    rights[opaque([NSString stringWithFormat:@"slot:%@:%@", key, fold_name(target.lastPathComponent)])] = @1;
     return rights;
 }
 
@@ -159,4 +160,40 @@ sqlite3 *copy_registry(bool provision) {
         return NULL;
     }
     return db;
+}
+
+// A missing registry is normal before the first reservation. Simulation must
+// neither provision it nor repair missing evidence from a prior operation.
+bool claims_available(NSDictionary *required, sqlite3 *db, NSString *owner) {
+    if (!required.count) return false;
+    bool own = db == NULL;
+    if (own) {
+        const char *dir = testing ? "shared" : "../org.blood.reservations";
+        char path[PATH_MAX];
+        snprintf(path, sizeof path, "%s/rights.sqlite", dir);
+        struct stat st;
+        if (!lstat(dir, &st) && (!S_ISDIR(st.st_mode) || st.st_uid != geteuid() || (st.st_mode & 077))) return false;
+        if (lstat(path, &st)) return errno == ENOENT && scalar("SELECT count(*) FROM reservations") == 0 &&
+            scalar("SELECT count(*) FROM local_copies WHERE claims IS NOT NULL") == 0;
+        if (!S_ISREG(st.st_mode) || st.st_uid != geteuid() || st.st_nlink != 1 ||
+            sqlite3_open_v2(path, &db, SQLITE_OPEN_READONLY | SQLITE_OPEN_NOFOLLOW, NULL) ||
+            sqlite3_exec(db, "BEGIN", NULL, NULL, NULL)) {
+            sqlite3_close(db);
+            return false;
+        }
+    }
+    sqlite3_stmt *s = NULL;
+    bool ok = !sqlite3_prepare_v2(db, "SELECT 1 FROM marker WHERE resource=? AND owner IS NOT ? "
+        "AND (? OR access!=0 OR format!=1 OR generation<=0 OR length(owner)!=36)", -1, &s, NULL);
+    for (NSString *key in required) {
+        if (!ok || sqlite3_reset(s) || sqlite3_bind_text(s, 1, key.UTF8String, -1, SQLITE_TRANSIENT) ||
+            sqlite3_bind_text(s, 2, owner.UTF8String, -1, SQLITE_TRANSIENT) ||
+            sqlite3_bind_int(s, 3, [required[key] intValue]) || sqlite3_step(s) != SQLITE_DONE) {
+            ok = false;
+            break;
+        }
+    }
+    sqlite3_finalize(s);
+    if (own) sqlite3_close(db);
+    return ok;
 }
