@@ -40,7 +40,7 @@ Selesaikan satu rencana nyata dari file lokal sampai hasil akhir menggunakan buf
     - [x] Salinan langsung (AC-1)
     - [x] Pemulihan dan niat (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -55,6 +55,6 @@ Pisahkan kelengkapan transport dari bukti isi, termasuk kemungkinan baca balik y
     - [x] Bukti dan isolasi (AC-3)
     - [x] Izin dan bukti lemah (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
