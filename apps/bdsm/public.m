@@ -370,7 +370,6 @@ bool pump_public(void) {
     @autoreleasepool {
         if (!streams.count) return false;
         for (PublicStream *s in [streams copy]) {
-            if (s->paused) continue;
             if (sleepTime() - s->slept >= 100) removeStream(s, "sleep");
             else if (s->verifying) {
                 if (!verify_step(s)) removeStream(s, "read");
@@ -407,7 +406,7 @@ bool pump_public(void) {
 void stop_public(void) {
     for (PublicStream *s in [streams copy]) {
         if (s->single && !s->verifying && s->bytes > s->saved) checkpoint(s, false);
-        removeStream(s, s->paused ? NULL : "restart");
+        removeStream(s, "restart");
     }
     if (multi) curl_multi_cleanup(multi);
     multi = NULL;

@@ -360,6 +360,10 @@ def desktop(root, server):
 def main():
     with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
         root = Path(tmp).resolve()
+        subprocess.run(['clang', '-Wall', '-Werror', 'tests/macos/download_rate.c',
+                        '-o', root / 'rate'], check=True, cwd=ROOT)
+        subprocess.run([root / 'rate'], check=True)
+        print('AC-1 two seconds, 4% flat, 5% increase, trial rollback, cap eight', flush=True)
         subprocess.run(['blood', 'build', 'bdsm.main', '-o', root / 'bdsm'], check=True, cwd=ROOT)
         with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
             server.url = f'http://127.0.0.1:{server.server_port}/source'

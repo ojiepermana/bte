@@ -1,3 +1,5 @@
+#include "rate.h"
+
 // Only the worker loop touches these objects. A transfer owns the descriptor,
 // each request owns its callback storage until curl is detached.
 static const Number blockSize = 1024 * 1024;
@@ -5,11 +7,12 @@ static const Number blockSize = 1024 * 1024;
 @interface PublicStream : NSObject {
 @public
     int fd;
-    Number identifier, bytes, saved, timestamp, total, offset, limit, sample, baseline, measured;
+    Number identifier, bytes, saved, timestamp, total, offset;
+    DownloadRate rate;
     CC_SHA256_CTX hash, readback;
     NSString *publisher, *expected, *unregistered, *work, *folder, *validator;
     NSURL *url;
-    BOOL paused, verifying, single, fallback, completeProbe, trial, idleFlush;
+    BOOL verifying, single, fallback, completeProbe, idleFlush;
     struct stat original, parent;
     NSMutableArray<Request *> *active;
     NSMutableArray<NSValue *> *holes;
@@ -22,7 +25,7 @@ static const Number blockSize = 1024 * 1024;
     if ((self = [super init])) {
         fd = -1;
         total = -1;
-        limit = 1;
+        rate.limit = 1;
         active = [NSMutableArray new];
         holes = [NSMutableArray new];
         CC_SHA256_Init(&hash);
@@ -273,8 +276,9 @@ static bool acceptRange(PublicStream *s, Request *r) {
         if (!strong(tag)) { s->fallback = YES; return true; }
         s->validator = tag;
         s->total = total;
-        s->limit = 2;
-        s->sample = now();
+        s->rate.limit = 2;
+        s->rate.sample = now();
+        s->rate.measured = length;
         gap(s, length, total);
     }
     if (![tag isEqual:s->validator] || total != s->total || !writable(s) ||
@@ -302,27 +306,14 @@ static void removeStream(PublicStream *s, const char *reason) {
 }
 
 static void schedule(PublicStream *s) {
-    if (s->paused || s->verifying) return;
-    Number elapsed = now() - s->sample;
-    if (s->validator && elapsed >= 2000) {
-        Number rate = (s->bytes - s->measured) * 1000 / elapsed;
-        if (s->trial && rate <= s->baseline) {
-            s->limit--;
-            s->trial = NO;
-        } else {
-            s->trial = s->limit < 8 && s->baseline > 0 && rate >= s->baseline * 1.05;
-            if (s->trial) s->limit++;
-        }
-        s->baseline = rate;
-        s->measured = s->bytes;
-        s->sample = now();
-    }
+    if (s->verifying) return;
+    if (s->validator) measure_rate(&s->rate, now(), s->bytes);
     Number global = 0, host = 0;
     for (PublicStream *other in streams) {
         global += other->active.count;
         if ([other->url.host isEqual:s->url.host]) host += other->active.count;
     }
-    while (global < 16 && host < 8 && (Number)s->active.count < s->limit) {
+    while (global < 16 && host < 8 && (Number)s->active.count < s->rate.limit) {
         Number start = 0, end = blockSize;
         if (s->completeProbe) {
             start = end = s->total;
@@ -409,7 +400,7 @@ static void activate(PublicStream *s, NSURL *url, NSString *folder, NSString *wo
     s->work = work;
     s->parent = parent;
     s->priority = [priority isEqual:@"Tinggi"] ? 1 : [priority isEqual:@"Rendah"] ? -1 : 0;
-    s->timestamp = s->sample = now();
+    s->timestamp = s->rate.sample = now();
     s->slept = sleepTime();
     markControl(s);
     [streams addObject:s];

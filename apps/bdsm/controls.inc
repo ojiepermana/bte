@@ -49,7 +49,7 @@ static const char *control(Number id, NSDictionary *opts) {
         (observed != version && (!live || observed < live->controlVersion ||
                                  ![@YES isEqual:opts[@"allowProgress"]]))) return "stale";
     if ([action isEqual:@"pause"]) {
-        if (!live || live->paused) return "state";
+        if (!live) return "state";
         if (live->single && !live->verifying && live->bytes > live->saved &&
             !checkpoint(live, false)) {
             removeStream(live, "disk");
@@ -115,8 +115,8 @@ static const char *control(Number id, NSDictionary *opts) {
         if (!strong(tag) || total <= 0 || file.st_size > total) return "fresh";
         s->validator = tag;
         s->total = total;
-        s->bytes = s->measured = progress;
-        s->limit = 2;
+        s->bytes = s->rate.measured = progress;
+        s->rate.limit = 2;
         if (!restoreGaps(s)) return "fresh";
     } else if (file.st_size) return "fresh";
     if (!run("UPDATE downloads SET state='active',reason=NULL,version=version+1 WHERE id=%lld", id))
