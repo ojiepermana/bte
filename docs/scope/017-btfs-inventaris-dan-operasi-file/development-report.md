@@ -15,3 +15,7 @@ Pada d15151d dan uji 1a04d06 di macOS arm64, seluruh perintah di bawah keluar 0.
 Satu sesi worker menampung sampai 9.999 entri di luar akar. Batas menghasilkan status parsial. Checksum interaktif dibatasi 64 MiB untuk menjaga waktu respons worker. Pengguna perlu menjaga pohon lokal stabil selama efek seperti kontrak 006. Transaksi reservasi melindungi penulis yang memakai registri bersama. Tidak ada penghapusan berulang otomatis.
 
 Validator kedua Astra high mengulang inventory.py pada 1a04d06 dan memeriksa 18 variasi perubahan mode pada tiga tingkat sebelum tinjauan atau persetujuan. Semuanya menahan perubahan. Sesudah hak pulih, rename baru berhasil.
+
+## Putaran perbaikan review
+
+Pada 54050c9, pemeriksaan revisi dibatasi per halaman. Pada 9070a4e setiap folder rekursif dikirim sekali bersama hasil buka. Lihat [BUG-005](bugs/BUG-005.md) dan [BUG-006](bugs/BUG-006.md). Dua investigasi Sol high hanya membaca. Astra menerapkan perubahan. Uji ulang `python3 tests/macos/inventory.py` dan `python3 tools/check.py btfs` keluar 0. Pohon sedalam 300 folder dengan 9.301 entri selesai. Permintaan terlama 0,060 detik. Folder tak terbaca tetap membawa jenis dan alasan pada satu baris. Verifikasi yang dibatalkan, terputus atau menemukan perubahan menahan operasi.
