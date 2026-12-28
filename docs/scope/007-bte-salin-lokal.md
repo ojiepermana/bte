@@ -36,10 +36,10 @@ Selesaikan satu rencana nyata dari file lokal sampai hasil akhir menggunakan buf
 **Done when:** Daftar, baca dan tulis lokal bekerja tanpa internet. Setelah interupsi, hanya rentang sah yang dipakai kembali. Niat publikasi diperiksa sebelum mengulang. Hasil cocok dengan pembanding independen dan sumber tetap ada.
 
 - [x] Rancang (spec): `/architect Salinan lokal yang dapat dipulihkan` · [0004](../specs/bte/0004-salin-lokal.md)
-- [ ] /develop Salinan lokal yang dapat dipulihkan
-    - [ ] Salinan langsung (AC-1)
-    - [ ] Pemulihan dan niat (AC-2)
-- [ ] /check verify
+- [x] /develop Salinan lokal yang dapat dipulihkan
+    - [x] Salinan langsung (AC-1)
+    - [x] Pemulihan dan niat (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -51,10 +51,10 @@ Pisahkan kelengkapan transport dari bukti isi, termasuk kemungkinan baca balik y
 **Done when:** Bukti mencatat metode, algoritme, cakupan, pembanding, versi, waktu dan hasil. Satu byte berbeda mengisolasi hasil. Ukuran atau ETag multipart saja memberi status Terkirim · Belum terverifikasi dan menahan penghapusan.
 
 - [x] Rancang (spec): `/architect Bukti integritas per versi akhir` · [0004](../specs/bte/0004-salin-lokal.md)
-- [ ] /develop Bukti integritas per versi akhir
-    - [ ] Bukti dan isolasi (AC-3)
-    - [ ] Izin dan bukti lemah (AC-4)
-- [ ] /check verify
+- [x] /develop Bukti integritas per versi akhir
+    - [x] Bukti dan isolasi (AC-3)
+    - [x] Izin dan bukti lemah (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
