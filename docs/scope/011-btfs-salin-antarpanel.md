@@ -27,18 +27,32 @@ Pengguna dapat memilih satu file lokal, melihat dampak, menyalin ke panel lain d
 
 ## Alur lokal
 
-### 1. Dua panel dan arah pilihan · planned · needs a decision
+### 1. Dua panel dan arah pilihan · planned
 
 Simpan tab, posisi, filter, urutan, pilihan, riwayat navigasi, bookmark dan pasangan favorit pada panel yang bisa ditukar.
 
 **Done when:** Arah mengikuti panel aktif. Setelah tukar dan buka ulang, keadaan pulih tanpa transfer. Menutup tab tidak membatalkan pekerjaan. Seret dan keyboard membuka pratinjau Salin yang sama.
 
-- [ ] Rancang (spec): `/architect Dua panel dan arah pilihan`
+- [x] Rancang (spec): `/architect Dua panel dan arah pilihan` · [0002](../specs/btfs/0002-salin-antarpanel.md)
+- [ ] /develop Dua panel dan arah pilihan
+    - [ ] Navigasi dan arah (AC-1)
+    - [ ] Masukan dan siklus tab (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Simulasi dan salinan lokal BTFS · planned · needs a decision
+### 2. Simulasi dan salinan lokal BTFS · planned
 
 Pengguna dapat memeriksa akun, arah, jumlah, byte, metode, kebutuhan ruang, nama, izin, biaya dan syarat pemulihan sebelum konfirmasi.
 
 **Done when:** Simulasi tidak menulis. Nilai tak diketahui terlihat. Perubahan material meminta tinjauan baru. Setelah disetujui, satu salinan lokal cocok, sumber tetap utuh dan laci menampilkan hasil per file serta tujuan.
 
-- [ ] Rancang (spec): `/architect Simulasi dan salinan lokal BTFS`
+- [x] Rancang (spec): `/architect Simulasi dan salinan lokal BTFS` · [0002](../specs/btfs/0002-salin-antarpanel.md)
+- [ ] /develop Simulasi dan salinan lokal BTFS
+    - [ ] Simulasi dan konfirmasi (AC-3)
+    - [ ] Publikasi dan laci (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
