@@ -36,3 +36,7 @@ Paket mandiri membuat dependensi UI yang tak disengaja terlihat. Pemeriksaan gab
 ## Consequences
 
 Salinan baru membutuhkan waktu kompilasi dan akses awal ke paket terkunci untuk desktop. Uji penerimaan mengulang perintah lengkap dari dua checkout, menyisipkan kesalahan sementara pada tiap target dan menguji inti tanpa host. Tidak ada migrasi. Jika perlu, kembalikan perubahan alat dan jalankan perintah Blood secara manual.
+
+## Bukti desain
+
+Inspeksi independen arch002 pada 8611922 mengidentifikasi risiko pemuatan UI di root. Percobaan lokal membuktikan dua tes dijalankan dari paket mandiri dengan cache kosong dan mode luring. Build BDSM bersama desktop di direktori sementara mempertahankan isi lock. Audit 632916d mencatat kelima anggota di bawah pedoman root.
