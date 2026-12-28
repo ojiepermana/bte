@@ -1,7 +1,7 @@
 # 0003. Izin koneksi lokal BTFS
 
 **Date**: 2026-12-28
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

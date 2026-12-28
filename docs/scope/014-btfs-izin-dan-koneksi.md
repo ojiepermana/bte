@@ -1,6 +1,6 @@
 # 014 · Izin dan koneksi
 
-**Pemilik** btfs · **Fase** Akses · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** btfs · **Fase** Akses · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena izin harus berlaku untuk semua pintu masuk.
 
@@ -22,12 +22,12 @@ Pengguna dapat menyimpan profil koneksi dan menguji izin per operasi. Profil lok
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Koneksi berversi dan uji akses | Akses | in-progress |
-| 2 | Perlindungan produksi di worker | Akses | in-progress |
+| 1 | Koneksi berversi dan uji akses | Akses | done |
+| 2 | Perlindungan produksi di worker | Akses | done |
 
 ## Akses
 
-### 1. Koneksi berversi dan uji akses · in-progress
+### 1. Koneksi berversi dan uji akses · done
 
 Pisahkan keterjangkauan, autentikasi, daftar, baca, tulis, resume, verifikasi dan pembersihan per alias, akun, lingkungan dan akar.
 
@@ -40,9 +40,9 @@ Pisahkan keterjangkauan, autentikasi, daftar, baca, tulis, resume, verifikasi da
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Perlindungan produksi di worker · in-progress
+### 2. Perlindungan produksi di worker · done
 
 Batasi operasi pada irisan hak profil dan server, termasuk saat berasal dari panel, seret, profil tersimpan atau antrean lama.
 
@@ -55,6 +55,6 @@ Batasi operasi pada irisan hak profil dan server, termasuk saat berasal dari pan
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
 [Kode](../../apps/btfs/) · [Verifikasi](014-btfs-izin-dan-koneksi/development-report.md) · [Review](014-btfs-izin-dan-koneksi/review-report.md) · [Uji](014-btfs-izin-dan-koneksi/test-report.md) · [Laporan](014-btfs-izin-dan-koneksi/final-report.md)
