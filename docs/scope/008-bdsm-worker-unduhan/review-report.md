@@ -62,3 +62,36 @@ Worker menyatukan penulisan SQLite dan menyimpan jeda sebelum membalas klien. Du
 ## Test coverage
 
 Saya membaca perubahan 20 berkas, skenario AC-1 sampai AC-5 dan hasil verifikasi pengembang. Saya menjalankan ulang kueri rekonsiliasi serta transisi pekerjaan dari commit pada SQLite dalam memori. Pemeriksaan integritas menghasilkan `ok` dan pemeriksaan foreign key kosong pada contoh bukti satu byte. `git diff --check b9749a8 b985c58` lulus. Bukti eksekusi biner Blood, jendela AX dan penghentian paksa berasal dari laporan pengembang. Tinjauan ini tidak menjalankan ulang suite macOS, login OS atau Keychain pribadi.
+
+# Review, main, 2026-12-28 · Siklus kedua
+
+**Reviewed by**: gpt-6.2-sol (author on gpt-6.3-astra)
+
+**Scope**: 27 files, main vs origin/main (`b9749a8..27d7a94`)
+
+**Verdict**: Blocked
+
+## Summary
+
+Kelima reproduksi awal sudah tertangani untuk niat eksternal, parsial, sambungan dua jendela dan akses yang gagal disimpan. Pemeriksaan hak atas parsial masih menyisakan satu jalur terpisah pada AC-4. Sesudah migrasi terputus, worker bisa mengantrekan pekerjaan yang sumbernya kehilangan perlindungan 006.
+
+## Blockers
+
+### 🔴 Pekerjaan aktif kembali ke antrean tanpa reservasi sumber, `apps/bdsm/recovery.c:163`
+
+**Masalah** — Kueri pekerjaan hanya memeriksa versi profil dan pemilik yang terisi. `check_files(false)` memeriksa identitas dan isi artefak, sedangkan `check_rights()` di baris 94–95 mengembalikan sukses saat tabel reservasi kosong. Baris 175–176 kemudian menaikkan generasi dan versi serta mengantrekan pekerjaan aktif. Spesifikasi BDSM 0001 baris 66 dan 73 serta BTE 0003 mensyaratkan pencocokan hak sebelum pemulihan pekerjaan. Hak atas parsial saja juga belum membuktikan perlindungan sumber akhir.
+
+**Bukti** — Saya membangun biner Blood dari 27d7a94 di direktori privat. Pada profil v1 saya memasukkan unduhan selesai tanpa parsial, artefak lokal sembilan byte dengan identitas dan SHA256 sesuai, rencana serta tujuan versi 1, satu pekerjaan aktif dengan UUID pemilik dan nol reservasi. Saya menghentikan proses dengan SIGKILL pada titik `commit` migrasi. Sebelum restart, `recovery.pending` ada dan pekerjaan masih `active` dengan versi dan generasi 1. Sesudah restart, `--status` mengembalikan `mode=ready`, marker menghilang, pekerjaan berubah menjadi `queued` dengan versi dan generasi 2, jumlah reservasi tetap nol dan `--background 1` berhasil. Pemeriksaan integritas lulus dan foreign key valid. Percobaan lain memakai hak eksklusif yang sah untuk parsial milik unduhan yang sama, dengan artefak sumber berbeda. Pekerjaan juga kembali ke antrean.
+
+**Dampak** — Worker menyatakan pekerjaan layak dilanjutkan saat pemilik lain masih bebas memindahkan atau menghapus sumber. Ini melanggar AC-4 sebelum ada transfer nyata. Pengujian memperlihatkan perubahan antrean dan hilangnya penanda pemulihan. Pengujian ini tidak menjalankan efek pengiriman.
+
+**Perbaikan** — Telusuri pekerjaan melalui rencana ke artefak, tuntut tanda terima privat lengkap yang melindungi objek, slot dan leluhur sumber sesuai 006, lalu cocokkan dengan registri. Tahan pekerjaan yang belum dapat dibuktikan sebelum pengambilalihan atau penghapusan marker. Tambahkan kasus migrasi dengan reservasi kosong dan reservasi yang hanya mencakup parsial. Periksa bahwa mutasi ditolak, marker bertahan dan keadaan pekerjaan tetap sama. Uji kelanjutan dengan tanda terima yang sesuai.
+
+## Strengths
+
+- BUG-001 dan BUG-002 tertangani untuk niat eksternal dan parsial. Uji mengikat objek dan slot dengan klaim riil adapter 006, serta menolak bukti publikasi yang belum dapat diverifikasi.
+- BUG-003 dan BUG-004 membedakan pemulihan lambat, gangguan status dan keluar global. BUG-005 menerbitkan sesi sementara atau referensi baru setelah commit.
+
+## Test coverage
+
+Saya membaca 27 berkas perubahan dan menjalankan `git diff --check b9749a8 27d7a94`. Di profil sementara macOS arm64 saya membangun ulang worker dan menjalankan penguji UID, pengganti Keychain, `concurrent_launch`, `wrong_claim`, `external_effect`, `failed_upgrade`, `login`, `access` dan `slow_windows`. Semuanya lulus. Pengujian mencakup AC-1 hingga AC-5, termasuk dua jendela AX sesudah penghentian sementara. Uji `external_effect` menambahkan pekerjaan aktif bersamaan dengan niat publikasi sehingga pemeriksaan niat menghentikan pemulihan lebih awal. Kasus pekerjaan aktif tanpa niat dan tanpa hak sumber di atas memeriksa jalur yang terlewat itu. Bukti beban WAL, transaksi jeda dan suite regresi lengkap mengikuti laporan pengembang.
