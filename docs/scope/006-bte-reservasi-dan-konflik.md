@@ -40,7 +40,7 @@ Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang s
     - [x] Pembaca dan mutasi (AC-1)
     - [x] Pemulihan dan isolasi (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -55,6 +55,6 @@ Pertahankan pilihan nama baru sebagai bawaan, dengan tanya, lewati, bandingkan d
     - [x] Kebijakan nama (AC-3)
     - [x] Publikasi dan restart (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
