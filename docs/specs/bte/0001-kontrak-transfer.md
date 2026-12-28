@@ -59,9 +59,9 @@ Urutan tujuan adalah bagian dari muatan. Simpan bukti yang dipilih bersama renca
 
 ## Build plan
 
-1. [ ] Jalankan satu pilihan adapter di probe sampai versi dapat diperiksa (AC-1).
-2. [ ] Uji alias nyata, perubahan bukti dan rute dengan biaya diketahui serta tidak diketahui (AC-2, AC-3).
-3. [ ] Uji pembekuan banyak tujuan, konflik, replay dan perubahan aturan lewat API publik (AC-4).
+1. [x] Jalankan satu pilihan adapter di probe sampai versi dapat diperiksa (AC-1).
+2. [x] Uji alias nyata, perubahan bukti dan rute dengan biaya diketahui serta tidak diketahui (AC-2, AC-3).
+3. [x] Uji pembekuan banyak tujuan, konflik, replay dan perubahan aturan lewat API publik (AC-4).
 
 ## Consequences
 
