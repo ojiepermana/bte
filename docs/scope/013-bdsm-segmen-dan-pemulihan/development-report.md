@@ -14,3 +14,7 @@ Leader Astra 6.3 menulis spesifikasi, kode dan pengujian di sesi utama. Architec
 Debugger Sol high membantu melacak [nama SDK](bugs/BUG-001.md), [jalur folder](bugs/BUG-002.md) dan [driver AX](bugs/BUG-003.md). Pemeriksaan pertama Developer menemukan [login tanpa tipe](bugs/BUG-004.md) dan [versi progres](bugs/BUG-005.md). Uji terarah mengonfirmasi perbaikan keduanya. Profil uji memakai jalur pendek karena batas panjang soket Unix.
 
 Developer kedua menjalankan python3 -B tests/macos/segments.py pada a1947d4. Semua kasus termasuk kedua regresi lulus, exit 0. Transfer besar memakai puncak empat koneksi dengan hash identik.
+
+## Perbaikan setelah review pertama
+
+Reviewer Sol memblokir ade8aff. Developer ketiga memeriksa cb4df54 setelah perbaikan [BUG-006](bugs/BUG-006.md), [BUG-007](bugs/BUG-007.md) dan [BUG-008](bugs/BUG-008.md). python3 -B tests/macos/segments.py dan python3 tools/check.py lulus, exit 0. Kedua jalur lanjut menjaga 2.000 byte saat tidur dan worker tetap siap. Dua slot jeda menerima antrean baru. Batal tetap tersedia saat folder hilang dan dua restart menyisakan bagian yang dipilih. Isi biner cocok, dokumen login ditahan. Probe laju menunjukkan ambang 5 persen setelah dua detik, penarikan slot tanpa manfaat dan batas delapan. Transfer besar memakai puncak lima koneksi dan hash sama.
