@@ -35,10 +35,10 @@ Hubungkan desktop ke satu worker Blood Lang per pengguna OS melalui IPC lokal be
 **Done when:** Peluncuran kedua memakai worker yang sama. Pesan dari pengguna, bentuk atau versi salah ditolak. Tutup UI mengikuti pilihan latar, keluar penuh menyimpan progres dan restart memulihkan jeda manual.
 
 - [x] Rancang (spec): `/architect Sesi mandiri worker BDSM` · [0001](../specs/bdsm/0001-worker-unduhan.md)
-- [ ] /develop Sesi mandiri worker BDSM
-    - [ ] Koneksi dan penolakan IPC (AC-1)
-    - [ ] Jendela, login dan jeda (AC-2)
-- [ ] /check verify
+- [x] /develop Sesi mandiri worker BDSM
+    - [x] Koneksi dan penolakan IPC (AC-1)
+    - [x] Jendela, login dan jeda (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -50,10 +50,10 @@ Jaga Site, akun, segmen, generasi hasil, aturan, rencana dan bukti dalam bdsm.sq
 **Done when:** B02 membuktikan transaksi SQLite 3 tetap konsisten setelah penghentian paksa, dengan WAL terkendali, foreign keys aktif, transaksi singkat dan synchronous=FULL. Cadangan konsisten mendahului migrasi. Jika migrasi gagal, mutasi berhenti sampai paket dan skema yang kompatibel pulih serta file, reservasi dan efek eksternal dicocokkan.
 
 - [x] Rancang (spec): `/architect Data dan privasi unduhan` · [0001](../specs/bdsm/0001-worker-unduhan.md)
-- [ ] /develop Data dan privasi unduhan
-    - [ ] Penulis dan ketahanan SQLite (AC-3)
-    - [ ] Migrasi dan rekonsiliasi (AC-4)
-- [ ] /check verify
+- [x] /develop Data dan privasi unduhan
+    - [x] Penulis dan ketahanan SQLite (AC-3)
+    - [x] Migrasi dan rekonsiliasi (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -65,10 +65,10 @@ Pisahkan penghapusan akses, riwayat, bagian kerja dan hasil pengguna.
 **Done when:** BDSM hanya mengakses ruang kredensialnya sendiri di Keychain. Jika tak tersedia, gunakan sesi sementara atau login ulang. Telemetri eksternal mati secara bawaan. Pratinjau ekspor dan log bebas rahasia serta URL bertanda tangan. Hapus riwayat mempertahankan file dan bukti aktif.
 
 - [x] Rancang (spec): `/architect Rahasia dan riwayat BDSM` · [0001](../specs/bdsm/0001-worker-unduhan.md)
-- [ ] /develop Rahasia dan riwayat BDSM
-    - [ ] Akses per akun (AC-5)
-    - [ ] Diagnostik dan riwayat (AC-5)
-- [ ] /check verify
+- [x] /develop Rahasia dan riwayat BDSM
+    - [x] Akses per akun (AC-5)
+    - [x] Diagnostik dan riwayat (AC-5)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
