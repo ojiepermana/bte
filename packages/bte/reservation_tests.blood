@@ -1,0 +1,38 @@
+namespace bte
+
+test "AC-1 and AC-2 every marker must permit sharing" {
+    let reader = Marker { owner: 1, generation: 1, access: .Read, format: 1 }
+    let other = Marker { owner: 2, ..reader }
+    let writer = Marker { access: .Exclusive, ..reader }
+    assert available(reader, [other])
+    assert available(writer, [])
+    assert !available(writer, [other])
+    assert !available(reader, [other, Marker { owner: 3, access: .Exclusive, ..reader }])
+    assert !available(reader, [reader])
+    assert !available(reader, [Marker { format: 2, ..other }])
+    assert !available(Marker { generation: 0, ..writer }, [])
+    assert !available(Marker { owner: 0, ..writer }, [])
+}
+
+test "AC-3 and AC-4 replacement is conditional and bound to one revision" {
+    let slot = Slot {
+        presence: .Present(8), reserved: false, safePath: true, createExclusive: true,
+        approvedRevision: 0, currentRevision: 4, conditionalReplace: true
+    }
+    assert chooseName(slot, .KeepBoth) == .NextName
+    assert chooseName(slot, .Ask) == .Ask
+    assert chooseName(slot, .Skip) == .Skip
+    assert chooseName(slot, .Compare) == .Compare
+    assert chooseName(slot, .Replace) == .Hold
+    slot.approvedRevision = 4
+    assert chooseName(slot, .Replace) == .Replace
+    assert chooseName(Slot { currentRevision: 5, ..slot }, .Replace) == .Hold
+    assert chooseName(Slot { conditionalReplace: false, ..slot }, .Replace) == .Hold
+    assert chooseName(Slot { reserved: true, ..slot }, .Replace) == .Hold
+    assert chooseName(Slot { presence: .Unknown, ..slot }, .KeepBoth) == .Hold
+    slot.presence = .Absent
+    assert chooseName(slot, .KeepBoth) == .Create
+    assert chooseName(Slot { reserved: true, ..slot }, .KeepBoth) == .NextName
+    assert chooseName(Slot { safePath: false, ..slot }, .KeepBoth) == .Hold
+    assert chooseName(Slot { createExclusive: false, ..slot }, .KeepBoth) == .Hold
+}

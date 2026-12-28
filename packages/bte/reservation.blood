@@ -1,0 +1,51 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum Access { Read, Exclusive }
+
+@derive(Copy, Eq)
+pub struct Marker {
+    format: u32, owner: u64, generation: u64, access: Access
+}
+
+// Host supplies all markers for ONE canonical resource under the writer lock.
+// An existing owner must reconcile its complete set instead of acquiring again.
+pub fn available(request: Marker, held: Vec<Marker>) -> bool {
+    if request.format != supported().reservation || request.owner == 0 ||
+        request.generation == 0 { return false }
+    for other in held {
+        if other.format != request.format || other.owner == 0 || other.generation == 0 ||
+            other.owner == request.owner || other.access != .Read ||
+            request.access != .Read { return false }
+    }
+    true
+}
+
+@derive(Copy, Eq)
+pub enum ConflictPolicy { KeepBoth, Ask, Skip, Compare, Replace }
+
+@derive(Copy, Eq)
+pub enum NameAction { Create, NextName, Ask, Skip, Compare, Replace, Hold }
+
+@derive(Copy, Eq)
+pub struct Slot {
+    presence: Presence, reserved: bool, safePath: bool, createExclusive: bool,
+    approvedRevision: u64, currentRevision: u64, conditionalReplace: bool
+}
+
+// Only during selection. Once frozen, no transition back to NextName.
+pub fn chooseName(slot: Slot, policy: ConflictPolicy) -> NameAction {
+    if !slot.safePath || slot.presence == .Unknown { return .Hold }
+    if !slot.reserved && slot.presence == .Absent {
+        if slot.createExclusive { return .Create }
+        return .Hold
+    }
+    if policy == .KeepBoth { return .NextName }
+    if policy == .Ask { return .Ask }
+    if policy == .Skip { return .Skip }
+    if slot.reserved || slot.presence == .Present(0) { return .Hold }
+    if policy == .Compare { return .Compare }
+    if slot.conditionalReplace && slot.currentRevision != 0 &&
+        slot.currentRevision == slot.approvedRevision { return .Replace }
+    .Hold
+}
