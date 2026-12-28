@@ -39,7 +39,7 @@ Simpan tab, posisi, filter, urutan, pilihan, riwayat navigasi, bookmark dan pasa
     - [x] Masukan dan siklus tab (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Simulasi dan salinan lokal BTFS · planned
@@ -54,5 +54,5 @@ Pengguna dapat memeriksa akun, arah, jumlah, byte, metode, kebutuhan ruang, nama
     - [x] Publikasi dan laci (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
