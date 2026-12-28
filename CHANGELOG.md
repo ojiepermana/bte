@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Worker BTFS](docs/scope/009-btfs-worker-file/final-report.md) menyimpan jeda dan progres saat aplikasi ditutup. Anda bisa memilih mode latar, meninjau diagnostik tanpa path privat dan menghapus riwayat tanpa menghapus file. Worker menahan perubahan bila bukti sesi tidak cocok.
+
 * [Worker BDSM](docs/scope/008-bdsm-worker-unduhan/final-report.md) mempertahankan jeda dan progres setelah aplikasi dibuka kembali. Anda bisa memilih mode latar, meninjau diagnostik tersamarkan dan menghapus riwayat tanpa menghapus berkas. Worker menahan perubahan bila bukti pemulihan belum lengkap.
 
 * [Salinan lokal BTE](docs/scope/007-bte-salin-lokal/final-report.md) melanjutkan bagian yang terbukti utuh setelah proses berhenti. Baca balik berizin memeriksa versi akhir dan mengisolasi isi yang berbeda tanpa menghapus sumber.

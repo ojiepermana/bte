@@ -1,6 +1,6 @@
 # 009 · Worker file
 
-**Pemilik** btfs · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** btfs · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena data panel, persetujuan dan pekerjaan harus pulih bersama.
 
@@ -22,13 +22,13 @@ Pengguna dapat menutup dan membuka BTFS tanpa kehilangan antrean. Worker, konfig
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Sesi mandiri worker BTFS | Alur lokal | in-progress |
-| 2 | Data dan privasi lokasi BTFS | Alur lokal | in-progress |
-| 3 | Rahasia dan riwayat BTFS | Alur lokal | in-progress |
+| 1 | Sesi mandiri worker BTFS | Alur lokal | done |
+| 2 | Data dan privasi lokasi BTFS | Alur lokal | done |
+| 3 | Rahasia dan riwayat BTFS | Alur lokal | done |
 
 ## Alur lokal
 
-### 1. Sesi mandiri worker BTFS · in-progress
+### 1. Sesi mandiri worker BTFS · done
 
 Gunakan satu worker Blood Lang per pengguna OS dengan IPC lokal berversi dan login OS atas izin.
 
@@ -41,9 +41,9 @@ Gunakan satu worker Blood Lang per pengguna OS dengan IPC lokal berversi dan log
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Data dan privasi lokasi BTFS · in-progress
+### 2. Data dan privasi lokasi BTFS · done
 
 Jaga koneksi, navigasi, simulasi, izin, bukti serta riwayat dalam btfs.sqlite. Staging privat hanya dirujuk dari database.
 
@@ -56,9 +56,9 @@ Jaga koneksi, navigasi, simulasi, izin, bukti serta riwayat dalam btfs.sqlite. S
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 3. Rahasia dan riwayat BTFS · in-progress
+### 3. Rahasia dan riwayat BTFS · done
 
 Pisahkan akses Keychain pengguna, profil, bukti aktif dan objek akhir.
 
@@ -70,4 +70,12 @@ Pisahkan akses Keychain pengguna, profil, bukti aktif dan objek akhir.
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti penyelesaian
+
+[Worker Blood](../../apps/btfs/main.blood) · [Jendela](../../apps/btfs/window.blood) · [IPC](../../apps/btfs/worker.c) · [Skema](../../apps/btfs/schema.h) · [SQLite](../../apps/btfs/store.c) · [Pemulihan](../../apps/btfs/recovery.c) · [Reservasi](../../apps/btfs/rights.m) · [Akses](../../apps/btfs/access.m)
+
+[Verifikasi](009-btfs-worker-file/development-report.md) · [Review](009-btfs-worker-file/review-report.md) · [Penerimaan](009-btfs-worker-file/test-report.md) · [Laporan akhir](009-btfs-worker-file/final-report.md)
+
+Bukti B02, TF01 dan TF18 mencakup worker lokal. Distribusi dan isolasi paket mengikuti 034 dan 035.
