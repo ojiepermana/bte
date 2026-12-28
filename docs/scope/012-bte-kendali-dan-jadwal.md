@@ -41,7 +41,7 @@ Batasi mulai, jeda, lanjut, batal, retry, prioritas, verifikasi dan batal retens
     - [x] Perintah dan versi (AC-1)
     - [x] Batal dan rekonsiliasi (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -56,7 +56,7 @@ Terapkan batas terkecil dari aplikasi, host, tujuan dan pekerjaan. Hitung masuk 
     - [x] Giliran dan jendela (AC-3)
     - [x] Kuota arah (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -70,7 +70,7 @@ Bedakan menunggu syarat dengan mencoba lagi setelah kegagalan aman.
     - [x] Tunggu syarat (AC-5)
     - [x] Retry aman (AC-5)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
