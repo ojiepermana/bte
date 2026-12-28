@@ -100,7 +100,7 @@ static NSDictionary *record(struct stat s) {
     _records = [@{@"":record(st)} mutableCopy];
     _ancestors = [self ancestry:_root];
     order = [NSMutableArray new];
-    pending = [NSMutableArray arrayWithObject:@""];
+    pending = [NSMutableArray arrayWithObject:[@{@"path":@""} mutableCopy]];
     return YES;
 }
 
@@ -152,7 +152,10 @@ static NSDictionary *record(struct stat s) {
                 [self verifyPage];
                 break;
             }
-            folder = pending.lastObject;
+            // Emit each recursive folder once, with its actual open result.
+            NSMutableDictionary *directory = pending.lastObject;
+            folder = directory[@"path"];
+            if (folder.length) [rows addObject:directory];
             [pending removeLastObject];
             int fd = [self openFolder:folder];
             int reader = fd < 0 ? -1 : openat(fd,".",O_RDONLY | O_DIRECTORY);
@@ -161,7 +164,7 @@ static NSDictionary *record(struct stat s) {
             if (!stream) {
                 if (reader >= 0) close(reader);
                 problem = @"Folder tidak terbaca atau berubah";
-                [rows addObject:@{@"path":folder,@"issue":problem}];
+                directory[@"issue"] = problem;
                 continue;
             }
             names = [NSMutableDictionary new];
@@ -198,7 +201,10 @@ static NSDictionary *record(struct stat s) {
         }
         if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))
             row[@"issue"] = problem = @"Symlink atau file khusus dilewati";
-        else if (S_ISDIR(st.st_mode) && _recursive) [pending addObject:path];
+        else if (S_ISDIR(st.st_mode) && _recursive) {
+            [pending addObject:row];
+            [rows removeLastObject];
+        }
         [order addObject:path];
         _records[path] = record(st);
         [row addEntriesFromDictionary:_records[path]];

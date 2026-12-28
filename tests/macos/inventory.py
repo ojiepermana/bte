@@ -17,6 +17,7 @@ def scan(p, root):
     while result["more"]:
         result = request(p, "page", id=result["id"], page=result["page"]+1)
         rows.extend(result["rows"])
+    require(len(rows) == len({r["path"] for r in rows}), "duplicate path across pages")
     return result, {r["path"]: r for r in rows}
 
 
@@ -62,7 +63,8 @@ def exceptions(p):
         try:
             result, rows = scan(p, root)
             require(not result["complete"] and "link/outside" not in rows and rows["link"]["issue"]
-                    and rows["private"]["issue"] and any("conflict" in r for r in rows.values()), rows.keys())
+                    and rows["private"]["kind"] == "Folder" and rows["private"]["issue"]
+                    and any("conflict" in r for r in rows.values()), rows.keys())
             denied(request(p, "prepareFile", id=result["id"], action="delete", path=source.name))
         finally:
             (root / "private").chmod(0o700)
