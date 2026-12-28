@@ -21,3 +21,5 @@ Batas pengiriman dan baca balik diuji dengan pekerjaan lokal sintetis. 026 memas
 Pada regresi host_wait dengan empat koneksi penuh, file tetap dalam antrean lalu mulai sekali sesudah jaringan pulih. Uji native kini memisahkan 05.00 saat luring dan 06.00 saat tersambung kembali setelah 73 jam. Keduanya keluar 0. Lihat [BUG-002](bugs/BUG-002.md).
 
 Debugger dbg024c (Sol 6.2 xhigh) memeriksa debit pada rentang paralel setelah lanjut. Leader memperbaiki penanda per putaran. Uji gabungan parallel_login, host_wait dan login_wait lewat worker nyata keluar 0. Kasus 401 dan 403 mempertahankan jumlah sebelumnya dan satu MiB yang sudah sah.
+
+Pada 2bf8e6f, segments.py mengulang 4.097 rentang dan hash yang sama, lalu tools/check.py lulus seluruh target. Dev024b (Sol 6.2 high) memverifikasi temuan reviewer secara terpisah dan menemukan [BUG-003](bugs/BUG-003.md) pada rangkaian gabungan. Dbg024d memeriksa event bersama. Setelah isolasi oleh Leader, python3 -Bu tests/macos/queue024.py keluar 0. Kelima jeda 1,224, 2,344, 4,479, 8,231 dan 16,374 detik. Tidak ada perubahan produksi sesudah 2bf8e6f pada putaran ini.

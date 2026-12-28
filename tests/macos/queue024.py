@@ -157,6 +157,7 @@ def ranges(root, server):
 
 
 def capacity(root, server):
+    server.release = threading.Event()
     p = Profile(root, 'capacity')
     with p.worker():
         for i in range(6):
