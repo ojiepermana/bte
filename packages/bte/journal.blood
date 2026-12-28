@@ -1,0 +1,189 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub struct Binding {
+    request: u64, destination: u64, revision: u64, temporary: u64, session: u64
+}
+
+@derive(Copy, Eq)
+pub enum Stage { Queued, Transfer, Publishing, Verified }
+
+@derive(Copy, Eq)
+pub enum Cause { Permission, Network, Integrity, Ambiguous }
+
+@derive(Copy, Eq)
+pub enum Effect { Absent, Possible, Confirmed }
+
+@derive(Copy, Eq)
+pub enum Recovery { RequestAccess, Retry, Isolate, Reconcile, AskUser }
+
+@derive(Copy, Eq)
+pub struct Failure {
+    cause: Cause, effect: Effect, action: Recovery, next: Option<u64>
+}
+
+@derive(Copy, Eq)
+pub struct Receipt { start: u64, end: u64, proof: u64 }
+
+@derive(Copy, Eq)
+pub struct Outcome { intent: u64, version: u64, proof: u64 }
+
+@derive(Eq)
+pub struct Event {
+    request: u64, destination: u64, sequence: u64, attempt: u64,
+    stage: Stage, utc: u64, rate: Option<u64>, unique: u64,
+    total: Option<u64>, failure: Option<Failure>
+}
+
+pub struct Job {
+    priv key: Binding, priv owner: u64, priv retries: u64,
+    priv event: Event, priv ranges: Vec<Receipt>,
+    priv intent: Option<u64>, priv result: Option<Outcome>
+}
+
+pub fn Job.binding(job: Job) -> Binding { job.key }
+pub fn Job.generation(job: Job) -> u64 { job.owner }
+pub fn Job.snapshot(job: Job) -> Event { job.event.clone() }
+pub fn Job.receipts(job: Job) -> Vec<Receipt> { job.ranges.clone() }
+pub fn Job.publication(job: Job) -> Option<u64> { job.intent }
+pub fn Job.outcome(job: Job) -> Option<Outcome> { job.result }
+
+// A proposal only. The host commits all destinations and the source hold
+// together before returning the request ID to its caller.
+pub fn queued(plan: Plan, destination: u64, temporary: u64, session: u64,
+              utc: u64) -> Option<Job> {
+    let request = plan.snapshot()
+    if destination >= request.routes.len() || temporary == 0 || session == 0 { return .None }
+    let key = Binding {
+        request: request.id, destination, revision: request.source.revision, temporary, session
+    }
+    let event = Event {
+        request: request.id, destination, sequence: 1, attempt: 0, stage: .Queued,
+        utc, rate: .None, unique: 0, total: request.source.size, failure: .None
+    }
+    .Some(Job {
+        key, owner: 0, retries: 0, event, ranges: [], intent: .None, result: .None
+    })
+}
+
+@derive(Eq)
+pub struct Write {
+    key: Binding, expected: u64, owner: u64, utc: u64, rate: Option<u64>
+}
+
+@derive(Copy, Eq)
+pub enum Change {
+    Acquire, Durable(Receipt), Publish(u64), Verify(Outcome),
+    Failed { cause: Cause, effect: Effect, next: Option<u64> }
+}
+
+pub fn checkpoint_due(elapsed_ms: u64, changed: u64) -> bool {
+    changed > 0 && (elapsed_ms >= 2000 || changed >= 16777216)
+}
+
+@derive(Copy, Eq)
+pub enum Delivery { Ignore, Apply, Reload }
+
+pub fn delivery(last: u64, sequence: u64) -> Delivery {
+    if sequence <= last { return .Ignore }
+    if sequence - last == 1 { return .Apply }
+    .Reload
+}
+
+// Integer percentage without multiplying a possibly full-width byte count.
+pub fn Event.percent(event: Event) -> Option<u64> {
+    let .Some(total) = event.total else { return .None }
+    if total == 0 || event.unique > total { return .None }
+    let percent: u64 = 0
+    for i in 1..101 {
+        let threshold = (total / 100) * i + ((total % 100) * i + 99) / 100
+        if event.unique < threshold { break }
+        percent = i
+    }
+    .Some(percent)
+}
+
+// Keep original evidence sorted by start. Only the union contributes bytes.
+priv fn record(mut job: Job, row: Receipt) -> bool {
+    let .Some(total) = job.event.total else { return false }
+    if row.proof == 0 || row.start >= row.end || row.end > total { return false }
+    for prior in job.ranges {
+        if prior == row { return true }
+    }
+    job.ranges.push(row)
+    job.ranges.sort_by { a, b => Ord.cmp(a.start, b.start) }
+    let covered: u64 = 0
+    let unique: u64 = 0
+    for part in job.ranges {
+        if part.end > covered {
+            let start = if covered > part.start { covered } else { part.start }
+            unique = unique + (part.end - start)
+            covered = part.end
+        }
+    }
+    job.event.unique = unique
+    true
+}
+
+priv fn acquire(mut job: Job, write: Write) -> bool {
+    if write.owner <= job.owner || job.intent != .None { return false }
+    if job.event.failure is .Some(failure) {
+        let .Some(next) = failure.next else { return false }
+        if failure.action != .Retry || write.utc < next { return false }
+        job.retries = job.retries + 1
+    }
+    job.owner = write.owner
+    job.event.attempt = job.event.attempt + 1
+    job.event.stage = .Transfer
+    job.event.failure = .None
+    true
+}
+
+priv fn recovery(job: Job, cause: Cause, effect: Effect) -> Recovery {
+    if job.intent != .None || effect != .Absent || cause == .Ambiguous { return .Reconcile }
+    if cause == .Permission { return .RequestAccess }
+    if cause == .Integrity { return .Isolate }
+    if job.retries >= 5 { return .AskUser }
+    .Retry
+}
+
+// Replay with the recorded inputs. For a new write, compare against the
+// current durable head under the host's transaction before committing.
+pub fn advance(mut job: Job, write: Write, change: Change) -> bool {
+    if write.key != job.key || write.expected != job.event.sequence ||
+        write.expected == std.u64.MAX || job.result != .None { return false }
+    if change != .Acquire && (write.owner != job.owner || job.owner == 0 ||
+        job.event.failure != .None) { return false }
+    match change {
+        .Acquire => {
+            if !acquire(mut job, write) { return false }
+        },
+        .Durable(row) => {
+            if job.intent != .None || !record(mut job, row) { return false }
+        },
+        .Publish(id) => {
+            if job.intent != .None || id == 0 ||
+                job.event.total != .Some(job.event.unique) { return false }
+            job.intent = .Some(id)
+            job.event.stage = .Publishing
+        },
+        .Verify(result) => {
+            if job.intent != .Some(result.intent) || result.version == 0 ||
+                result.proof == 0 { return false }
+            job.result = .Some(result)
+            job.event.stage = .Verified
+        },
+        .Failed { cause, effect, next } => {
+            let action = recovery(job, cause, effect)
+            if action == .Retry {
+                let .Some(time) = next else { return false }
+                if time <= write.utc { return false }
+            } else if next != .None { return false }
+            job.event.failure = .Some(Failure { cause, effect, action, next })
+        },
+    }
+    job.event.sequence = write.expected + 1
+    job.event.utc = write.utc
+    job.event.rate = write.rate
+    true
+}

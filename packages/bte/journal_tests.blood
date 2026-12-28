@@ -1,0 +1,175 @@
+namespace bte
+
+priv fn pending(size: u64) -> Option<Job> {
+    let grant = sample()
+    grant.source.size = .Some(size)
+    grant.limit = .Some(size)
+    let request = Request {
+        id: 42, group: 2, source: grant.source.clone(), routes: [grant.route.clone()],
+        mode: 1, retention: 1, schedule: 1, rule: 1
+    }
+    let env = conditions()
+    env.spaces = [Capacity { volume: 3, available: .Some(size) }]
+    let .Ok(plan) = freeze(request, [grant], env, .None) else { return .None }
+    queued(plan, 0, 11, 12, 10)
+}
+
+priv fn stamp(job: Job, owner: u64) -> Write {
+    let seq = job.snapshot().sequence
+    Write { key: job.binding(), expected: seq, owner, utc: seq * 100, rate: .Some(7) }
+}
+
+priv fn apply_change(mut job: Job, owner: u64, change: Change) -> bool {
+    let write = stamp(job, owner)
+    advance(mut job, write, change)
+}
+
+test "AC-1 stale writers cannot advance a job even with the current sequence" {
+    let .Some(job) = pending(60) else {
+        assert false
+        return
+    }
+    assert !apply_change(mut job, 0, .Acquire)
+    assert apply_change(mut job, 1, .Acquire)
+    let stale = stamp(job, 2)
+    assert apply_change(mut job, 2, .Acquire)
+    let change = Change.Durable(Receipt { start: 0, end: 1, proof: 7 })
+    assert !advance(mut job, stale, change)
+    assert !apply_change(mut job, 1, change)
+    assert !apply_change(mut job, 1, .Acquire)
+    let wrong = stamp(job, 2)
+    wrong.key.revision = 7
+    assert !advance(mut job, wrong, change)
+    wrong = stamp(job, 2)
+    wrong.key.session = 13
+    assert !advance(mut job, wrong, change)
+    assert job.snapshot().attempt == 2 && job.snapshot().sequence == 3
+    assert job.snapshot().unique == 0
+}
+
+test "AC-2 durable ranges cover exactly the union and publication needs all bytes" {
+    let .Some(job) = pending(std.u64.MAX) else {
+        assert false
+        return
+    }
+    assert apply_change(mut job, 1, .Acquire)
+    let high = Change.Durable(Receipt { start: 4294967297, end: std.u64.MAX, proof: 4 })
+    assert apply_change(mut job, 1, high)
+    assert apply_change(mut job, 1, high)
+    assert job.snapshot().unique == std.u64.MAX - 4294967297
+    assert job.receipts().len() == 1
+    assert !apply_change(mut job, 1, .Publish(9))
+    assert apply_change(mut job, 1, .Durable(Receipt { start: 0, end: 4294967300, proof: 5 }))
+    assert job.snapshot().unique == std.u64.MAX
+    assert job.snapshot().percent() == .Some(100)
+    assert job.receipts().len() == 2
+    assert apply_change(mut job, 1, .Publish(9))
+    assert !apply_change(mut job, 2, .Acquire)
+    assert !apply_change(mut job, 1, .Verify(Outcome { intent: 8, version: 2, proof: 7 }))
+    assert apply_change(mut job, 1, .Verify(Outcome { intent: 9, version: 2, proof: 7 }))
+    assert !apply_change(mut job, 2, .Acquire)
+    assert job.snapshot().stage == .Verified
+}
+
+test "AC-2 only acknowledged bounded ranges advance and cadence never grants evidence" {
+    assert !checkpoint_due(1999, 16777215)
+    assert checkpoint_due(2000, 1)
+    assert checkpoint_due(1, 16777216)
+    assert !checkpoint_due(9000, 0)
+    let .Some(job) = pending(100) else {
+        assert false
+        return
+    }
+    assert apply_change(mut job, 1, .Acquire)
+    for row in [Receipt { start: 1, end: 1, proof: 2 },
+                Receipt { start: 2, end: 1, proof: 2 },
+                Receipt { start: 0, end: 101, proof: 2 },
+                Receipt { start: 0, end: 72, proof: 0 }] {
+        assert !apply_change(mut job, 1, .Durable(row))
+    }
+    assert job.snapshot().unique == 0 && job.receipts().is_empty()
+}
+
+test "AC-3 snapshot cursor, overlap, optional rate and total" {
+    let .Some(job) = pending(100) else {
+        assert false
+        return
+    }
+    assert job.snapshot().rate == .None
+    assert apply_change(mut job, 1, .Acquire)
+    assert apply_change(mut job, 1, .Durable(Receipt { start: 20, end: 72, proof: 2 }))
+    assert apply_change(mut job, 1, .Durable(Receipt { start: 0, end: 30, proof: 3 }))
+    let e = job.snapshot()
+    assert e.unique == 72 && e.percent() == .Some(72)
+    assert e.request == 42 && e.destination == 0 && e.sequence == 4
+    assert e.attempt == 1 && e.utc == 300 && e.rate == .Some(7) && e.stage == .Transfer
+    assert delivery(e.sequence, 3) == .Ignore
+    assert delivery(e.sequence, 4) == .Ignore
+    assert delivery(e.sequence, 5) == .Apply
+    assert delivery(e.sequence, 6) == .Reload
+    e.total = .None
+    assert e.percent() == .None
+    e.total = .Some(0)
+    assert e.percent() == .None
+}
+
+test "AC-4 unsafe failures do not authorize another attempt" {
+    for cause in [Cause.Permission, Cause.Integrity, Cause.Ambiguous, Cause.Network] {
+        let .Some(job) = pending(100) else {
+            assert false
+            return
+        }
+        assert apply_change(mut job, 1, .Acquire)
+        let effect: Effect = if cause == .Network { .Possible } else { .Absent }
+        assert apply_change(mut job, 1, .Failed { cause, effect, next: .None })
+        let .Some(f) = job.snapshot().failure else {
+            assert false
+            return
+        }
+        assert f.cause == cause && f.effect == effect && f.next == .None
+        if cause == .Permission { assert f.action == .RequestAccess }
+        if cause == .Integrity { assert f.action == .Isolate }
+        if cause == .Network || cause == .Ambiguous { assert f.action == .Reconcile }
+        assert !apply_change(mut job, 2, .Acquire)
+    }
+}
+
+test "AC-4 safe retry respects deadline and five retries independent of takeover" {
+    let .Some(job) = pending(100) else {
+        assert false
+        return
+    }
+    assert apply_change(mut job, 1, .Acquire)
+    assert apply_change(mut job, 2, .Acquire)
+    for owner in 3..8 {
+        let time = job.snapshot().sequence * 100 + 100
+        assert apply_change(mut job, owner - 1, .Failed {
+            cause: .Network, effect: .Absent, next: .Some(time)
+        })
+        let early = stamp(job, owner)
+        early.utc = time - 1
+        assert !advance(mut job, early, .Acquire)
+        assert apply_change(mut job, owner, .Acquire)
+    }
+    assert apply_change(mut job, 7, .Failed { cause: .Network, effect: .Absent, next: .None })
+    assert !apply_change(mut job, 8, .Acquire)
+    assert job.snapshot().attempt == 7
+}
+
+test "AC-4 pending publication outranks network retry after a lost response" {
+    let .Some(job) = pending(0) else {
+        assert false
+        return
+    }
+    assert apply_change(mut job, 1, .Acquire)
+    assert apply_change(mut job, 1, .Publish(8))
+    assert !apply_change(mut job, 1, .Failed {
+        cause: .Network, effect: .Absent, next: .Some(900)
+    })
+    assert apply_change(mut job, 1, .Failed { cause: .Network, effect: .Possible, next: .None })
+    assert job.snapshot().failure == .Some(Failure {
+        cause: .Network, effect: .Possible, action: .Reconcile, next: .None
+    })
+    assert job.publication() == .Some(8)
+    assert !apply_change(mut job, 2, .Acquire)
+}
