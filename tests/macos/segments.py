@@ -1,0 +1,291 @@
+"""013. Exercise the actual worker and its on-disk receipts over loopback."""
+import hashlib
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import json
+from pathlib import Path
+import subprocess
+import tempfile
+import threading
+import time
+
+from download import fetch
+from worker import ROOT, Profile, require, until, kill_stopped
+
+M = 1 << 20
+
+
+def block(index, size):
+    return bytes([index % 251]) * min(M, size - index * M)
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+
+    def do_GET(self):
+        server = self.server
+        total = server.total
+        start, last = self.headers['Range'][6:].split('-')
+        start = int(start)
+        end = min(total, int(last) + 1) if last else total
+        with server.lock:
+            server.calls.append((start, end, self.headers.get('If-Range')))
+            server.live += 1
+            server.peak = max(server.peak, server.live)
+        try:
+            mode = server.mode
+            if mode == 'blocked' or (mode == 'stall' and start == M):
+                server.release.wait(12)
+            elif start == M:
+                time.sleep(.15)
+            if mode == '416' or start == total:
+                self.send_response(416)
+                self.send_header('ETag', '"rev1"')
+                self.send_header('Content-Range', f'bytes */{total}')
+                self.end_headers()
+                return
+            self.send_response(200 if mode == 'full' else 206)
+            self.send_header('ETag', '"rev2"' if mode == 'changed' else '"rev1"')
+            if mode != 'full':
+                first = start + (mode == 'bounds')
+                self.send_header('Content-Range', f'bytes {first}-{end-1}/{total + (mode == "total")}')
+            if mode == 'encoding':
+                self.send_header('Content-Encoding', 'gzip')
+            if mode == 'login':
+                self.send_header('Content-Type', 'text/html')
+            self.send_header('Content-Length', str(end - start))
+            self.end_headers()
+            body = block(start // M, total)
+            self.wfile.write(body[:-1] if mode == 'short' else body)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        finally:
+            with server.lock:
+                server.live -= 1
+
+
+def transfer(root, server, size):
+    server.total = size
+    server.calls = []
+    server.peak = 0
+    name = f'data-{size}'
+    p = Profile(root, 'profile-' + name)
+    with p.worker():
+        fetch(p, server.url, name)
+        deadline = time.monotonic() + 240
+        while time.monotonic() < deadline:
+            state = p.query('SELECT state,reason,progress FROM downloads')
+            if state[0][0] != 'active':
+                break
+            time.sleep(.05)
+        require(state == [('done', None, size)], (state, server.calls[-4:]))
+        p.quit()
+    require(2 <= server.peak <= 8, server.peak)
+    require(sorted(server.calls) == [(i, min(i+M, size), '"rev1"' if i else None)
+                                     for i in range(0, size, M)], 'range coverage')
+    actual, expected = hashlib.sha256(), hashlib.sha256()
+    with (root / name).open('rb') as f:
+        for i in range(0, size, M):
+            actual.update(f.read(M))
+            expected.update(block(i // M, size))
+        require(not f.read(1) and actual.digest() == expected.digest(), 'hash')
+    print('AC-1', size, len(server.calls), server.peak, actual.hexdigest(), flush=True)
+
+
+def control(p, action, ok=True, job=1, **options):
+    version = p.query(f'SELECT version FROM downloads WHERE id={job}')[0][0]
+    payload = dict(action=action, version=version, http=True)
+    payload.update(options)
+    return p.client('--control', str(job), ok=ok, data=json.dumps(payload).encode())
+
+
+def interrupted(root, server):
+    p = Profile(root, 'interrupt')
+    server.total = 4*M+73
+    server.mode = 'stall'
+    server.release.clear()
+    with p.worker() as child:
+        fetch(p, server.url, 'recovered')
+        until(lambda: p.query('SELECT progress FROM downloads') == [(server.total-M,)], 'out of order')
+        child.kill()
+        child.wait()
+    server.release.set()
+    until(lambda: not server.live, 'pending callbacks')
+    work = next((p.root / 'work').iterdir())
+    frozen = work.read_bytes()
+    require(frozen[M:2*M] == bytes(M) and frozen[2*M:3*M] == block(2, server.total), 'hole')
+    server.calls = []
+    with p.worker():
+        require('fresh' in control(p, 'retry', False, url=server.url+'?new'), 'URL changed')
+        require('insecure' in control(p, 'retry', False, url=server.url, http=False), 'HTTP consent')
+        require(not server.calls, 'unproven URL requested')
+        for mode in ('full', 'changed', 'bounds', 'total', 'encoding', 'short', 'login', '416'):
+            server.mode = mode
+            control(p, 'retry', url=server.url)
+            until(lambda: p.query('SELECT state FROM downloads') == [('waiting',)], mode)
+            require(work.read_bytes() == frozen and not p.query('SELECT * FROM artifacts'), mode)
+        server.mode = ''
+        control(p, 'retry', url=server.url)
+        until(lambda: (root / 'recovered').exists(), 'not recovered')
+        require((root / 'recovered').read_bytes() == b''.join(block(i, server.total) for i in range(5)), 'bytes')
+        require(server.calls == [(M, 2*M, '"rev1"')]*9, server.calls)
+        p.quit()
+    print('AC-2/3 SIGKILL, eight invalid replies unchanged, only gap requested', flush=True)
+
+
+def controls(root, server):
+    p = Profile(root, 'controls')
+    server.mode = 'stall'
+    server.release.clear()
+    with p.worker():
+        for job in (1, 2):
+            fetch(p, server.url, f'cancel-{job}', duplicate=job-1)
+        until(lambda: p.query('SELECT count(*) FROM downloads WHERE progress=size-1048576') == [(2,)], 'stall')
+        require('stale' in control(p, 'pause', False, version=1), 'stale selection')
+        control(p, 'first')
+        control(p, 'last', job=2)
+        require(p.query('SELECT priority FROM public_files ORDER BY download') == [('Tinggi',), ('Rendah',)], 'order')
+        control(p, 'pause')
+        require('state' in control(p, 'pause', False), 'double pause')
+        start = time.monotonic()
+        control(p, 'discard', job=2)
+        require(time.monotonic()-start < 2 and len(list((p.root / 'work').iterdir())) == 1, 'cancel blocked')
+        p.quit()
+    server.release.set()
+    server.mode = ''
+    with p.worker():
+        require(p.query('SELECT state,reason FROM downloads ORDER BY id') ==
+                [('paused', 'manual'), ('waiting', 'cancelled')], 'pause lost')
+        control(p, 'resume', url=server.url)
+        until(lambda: (root / 'cancel-1').exists(), 'resume')
+        require(not (root / 'cancel-2').exists(), 'cancel published')
+        p.quit()
+    print('AC-4 stale, priority, pause across restart, cancel stalled request, discard', flush=True)
+
+
+def complete(root, server):
+    p = Profile(root, 'complete')
+    server.total = 777
+    with p.worker(stop='segment') as child:
+        fetch(p, server.url, 'complete.bin')
+        kill_stopped(child)
+    server.calls = []
+    with p.worker():
+        control(p, 'retry', url=server.url)
+        until(lambda: (root / 'complete.bin').exists(), '416 complete')
+        require(server.calls == [(777, 777, '"rev1"')] and (root / 'complete.bin').read_bytes() == bytes(777), '416')
+        p.quit()
+    print('AC-2 416 exact coverage and ETag rechecked', flush=True)
+
+
+def capacity(root, server):
+    p = Profile(root, 'capacity')
+    server.mode = 'blocked'
+    server.release.clear()
+    server.calls = []
+    with p.worker():
+        for i in range(18):
+            host = ['127.0.0.1', 'localhost'][i // 9]
+            fetch(p, server.url.replace('127.0.0.1', host) + f'?n={i}', f'queued-{i}')
+        until(lambda: server.live == 16, '16 slots')
+        require(len(server.calls) == 16 and not p.query('SELECT * FROM segments'), 'excess handles')
+        control(p, 'keep')
+        control(p, 'keep', job=10)
+        until(lambda: len(server.calls) == 18, 'pending jobs not admitted')
+        for i in range(2, 19):
+            if i != 10:
+                control(p, 'keep', job=i)
+        require(not p.query('SELECT * FROM reservations'), 'cancel reservations')
+        p.quit()
+    server.release.set()
+    until(lambda: not server.live, 'requests did not exit')
+    require(len(list((p.root / 'work').iterdir())) == 18, 'keep removed file')
+    print('AC-1/4 18 downloads, eight per host, 16 global, cancel and keep', flush=True)
+
+
+def interruption(root, server, mode):
+    p = Profile(root, mode)
+    server.mode = 'stall'
+    server.release.clear()
+    server.total = 3*M
+    folder = root / (mode + '-folder')
+    folder.mkdir()
+    with p.worker():
+        fetch(p, server.url, mode + '.bin', folder=str(folder))
+        until(lambda: p.query('SELECT progress FROM downloads') == [(2*M,)], 'missing receipts')
+        work = next((p.root / 'work').iterdir())
+        frozen = work.read_bytes()
+        if mode == 'volume':
+            folder.rename(root / 'old')
+            folder.mkdir()
+        elif mode == 'sleep':
+            (p.root / 'simulate-sleep').touch()
+        else:
+            work.chmod(0o400)
+        server.release.set()
+        until(lambda: p.query('SELECT state FROM downloads') == [('waiting',)], mode)
+        require(work.read_bytes() == frozen and not list(folder.iterdir()), 'write after ' + mode)
+        if mode == 'volume':
+            require('folder' in control(p, 'retry', False, url=server.url), 'wrong volume')
+            folder.rmdir()
+            (root / 'old').rename(folder)
+        elif mode == 'sleep':
+            (p.root / 'simulate-sleep').unlink()
+        else:
+            work.chmod(0o600)
+        server.mode = ''
+        control(p, 'retry', url=server.url)
+        until(lambda: (folder / (mode + '.bin')).exists(), mode + ' recovery')
+        p.quit()
+    print('AC-3', mode, 'stopped before write, restored and rechecked', flush=True)
+
+
+def desktop(root, server):
+    p = Profile(root, 'desktop')
+    server.mode = 'stall'
+    server.release.clear()
+    for name, source in (('ui', 'worker_ui'), ('panel', 'download_ui')):
+        subprocess.run(['clang', '-dynamiclib', '-framework', 'AppKit', '-fobjc-arc',
+                        f'tests/macos/{source}.m', '-o', root / (name + '.dylib')], cwd=ROOT, check=True)
+    with p.worker():
+        fetch(p, server.url, 'ui-1')
+        fetch(p, server.url, 'ui-2', duplicate=1)
+        until(lambda: p.query('SELECT count(*) FROM downloads WHERE progress=size-1048576') == [(2,)], 'UI')
+        control(p, 'pause', job=2)
+        env = dict(p.env, DYLD_INSERT_LIBRARIES=f'{root}/ui.dylib:{root}/panel.dylib',
+                   BDSM_AX='Kelola\n?Dijeda\nKeluar sepenuhnya')
+        result = subprocess.run([p.binary], env=env, cwd=p.root, capture_output=True, timeout=25, text=True)
+        require(not result.returncode and '1 diterapkan, 1 dilewati' in result.stdout, result)
+    server.release.set()
+    until(lambda: not server.live, 'UI requests')
+    print('AC-4 AX Kelola, mixed selection, 1 applied, 1 skipped with reason', flush=True)
+
+
+def main():
+    with tempfile.TemporaryDirectory(dir='/tmp') as tmp:
+        root = Path(tmp).resolve()
+        subprocess.run(['blood', 'build', 'bdsm.main', '-o', root / 'bdsm'], check=True, cwd=ROOT)
+        with ThreadingHTTPServer(('127.0.0.1', 0), Handler) as server:
+            server.url = f'http://127.0.0.1:{server.server_port}/source'
+            server.lock = threading.Lock()
+            server.live = 0
+            server.release = threading.Event()
+            server.mode = ''
+            threading.Thread(target=server.serve_forever, daemon=True).start()
+            try:
+                transfer(root, server, 6*M+17)
+                interrupted(root, server)
+                controls(root, server)
+                complete(root, server)
+                capacity(root, server)
+                for fault in ('volume', 'sleep', 'permission'):
+                    interruption(root, server, fault)
+                desktop(root, server)
+                server.mode = ''
+                transfer(root, server, 4096*M+17)
+            finally:
+                server.shutdown()
+
+
+if __name__ == '__main__':
+    main()

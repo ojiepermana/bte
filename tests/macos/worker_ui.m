@@ -20,6 +20,12 @@ static void collect(id node, NSMutableDictionary *buttons, NSMutableArray *lines
 }
 
 static void advance(void) {
+    // The alert driver owns modal buttons. Resume the window script after it closes.
+    if (NSApp.modalWindow) {
+        dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 150 * NSEC_PER_MSEC),
+                       dispatch_get_main_queue(), ^{ advance(); });
+        return;
+    }
     NSMutableDictionary *buttons = [NSMutableDictionary new];
     NSMutableArray *lines = [NSMutableArray new];
     NSView *view = nil;

@@ -23,6 +23,15 @@
             if ([view.accessibilityLabel isEqual:@"Folder"])
                 [(NSTextField *)view setStringValue:NSProcessInfo.processInfo.environment[@"TEST_FOLDER"]];
         }
+    } else if ([title isEqual:@"Kelola unduhan"]) {
+        for (NSView *view in self.accessoryView.subviews) {
+            if (![view isKindOfClass:NSScrollView.class]) continue;
+            NSView *rows = [(NSScrollView *)view documentView];
+            for (NSView *row in rows.subviews)
+                if ([row isKindOfClass:NSButton.class]) [(NSButton *)row setState:NSControlStateValueOn];
+        }
+    } else if ([title isEqual:@"1 diterapkan, 1 dilewati"]) {
+        if (![self.informativeText containsString:@"2 · Tindakan tidak sesuai status"]) exit(45);
     } else if ([title hasPrefix:@"HTTP tidak"]) button = 1;
     else exit(44);
     printf("Panel %s %lu\n", title.UTF8String, button);
