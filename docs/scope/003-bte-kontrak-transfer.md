@@ -1,6 +1,6 @@
 # 003 · Kontrak transfer
 
-**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena dua aplikasi harus menafsirkan identitas dan izin secara sama.
 
@@ -22,13 +22,13 @@ Konsumen dapat meminta simulasi dan membekukan satu rencana per revisi. BTE beba
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Batas host dan versi BTE | Fondasi | in-progress |
-| 2 | Identitas sumber dan tujuan | Fondasi | in-progress |
-| 3 | Pratinjau dan rencana tetap | Fondasi | in-progress |
+| 1 | Batas host dan versi BTE | Fondasi | done |
+| 2 | Identitas sumber dan tujuan | Fondasi | done |
+| 3 | Pratinjau dan rencana tetap | Fondasi | done |
 
 ## Fondasi
 
-### 1. Batas host dan versi BTE · in-progress
+### 1. Batas host dan versi BTE · done
 
 Pengembang dapat memakai library yang sama dari host berbeda tanpa memanggil aplikasi lain.
 
@@ -40,9 +40,9 @@ Pengembang dapat memakai library yang sama dari host berbeda tanpa memanggil apl
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Identitas sumber dan tujuan · in-progress
+### 2. Identitas sumber dan tujuan · done
 
 Bedakan identitas file dari namanya dan kaitkan tujuan dengan versi profil, akun, akar serta kemampuan bertanggal.
 
@@ -54,9 +54,9 @@ Bedakan identitas file dari namanya dan kaitkan tujuan dengan versi profil, akun
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 3. Pratinjau dan rencana tetap · in-progress
+### 3. Pratinjau dan rencana tetap · done
 
 Tampilkan biaya dan konflik sebelum mengikat grup, revisi, tujuan unik, mode, retensi, jadwal, izin dan metode.
 
@@ -68,4 +68,12 @@ Tampilkan biaya dan konflik sebelum mengikat grup, revisi, tujuan unik, mode, re
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti penyelesaian
+
+[Kontrak](../../packages/bte/contract.blood) · [Rencana](../../packages/bte/plan.blood) · [Probe](../../apps/probe/main.blood) · [Tes](../../packages/bte/contract_tests.blood)
+
+[Verifikasi](003-bte-kontrak-transfer/development-report.md) · [Review](003-bte-kontrak-transfer/review-report.md) · [Penerimaan](003-bte-kontrak-transfer/test-report.md) · [Laporan akhir](003-bte-kontrak-transfer/final-report.md)
+
+Bukti B05 dan TF01 untuk instalasi dan pelepasan aplikasi tetap menunggu kandidat paket.

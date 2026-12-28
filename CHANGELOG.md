@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Kontrak BTE](README.md#kontrak-transfer-bte) menghitung biaya per rute, menolak alias dan membekukan rencana per revisi tanpa menulis data pengguna.
+
 * [Pemeriksaan workspace](README.md#pemeriksaan-workspace) melaporkan target dan tahap yang gagal. BTE bisa diuji secara luring tanpa UI.
 
 * Pengembang dapat menjalankan [uji kelayakan macOS](tests/macos/README.md) untuk membuka dua desktop Blood UI dan memeriksa catatan SQLite masing masing setelah restart.

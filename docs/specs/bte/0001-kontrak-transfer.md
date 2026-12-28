@@ -1,6 +1,6 @@
 # 0001. Kontrak transfer per revisi
 
-**Status**: Proposed
+**Status**: Accepted
 **Date**: 2026-12-28
 **Scope**: [003](../../scope/003-bte-kontrak-transfer.md)
 
