@@ -16,3 +16,7 @@ Pada macOS arm64, `python3 tests/macos/desktop.py` membuka kedua biner di direkt
 `blood check desktop`, `blood lint desktop` dan `blood test desktop` keluar 0, tanpa temuan lint dan dengan empat tes lulus. Uji AX menggunakan API pembaca layar pada jendela nyata. Suara VoiceOver tidak diperiksa. Pengujian ini tidak mengesahkan B01 dengan worker.
 
 Developer Sol high memvalidasi e2310fb tanpa perubahan. `python3 tools/check.py` keluar 0 pada empat target dengan 19 tes BTE. Pengulangan tanpa cache meluluskan empat tes desktop dan kedua peluncuran AX.
+
+## Verifikasi ulang b5a72e6
+
+Setelah [BUG-001](bugs/BUG-001.md), Leader dan subagent Developer baru mengulangi uji desktop. Di kedua host teks 20 poin muat pada ukuran minimum 800 × 400. Page Down, Page Up, End dan Home menghasilkan baris 5 sampai 8, 1 sampai 4, 99997 sampai 100000 dan 1 sampai 4. Saat dijeda, nilai terakhir yang teramati pada pengulangan Leader ialah 15%, 126 KiB/dtk dan 17 detik. Kedua proses mencapai AX complete. Empat tes desktop tanpa cache, pemeriksaan dan lint desktop serta empat target tools/check.py lulus dengan kode 0.
