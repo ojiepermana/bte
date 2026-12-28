@@ -39,7 +39,7 @@ Gunakan satu worker Blood Lang per pengguna OS dengan IPC lokal berversi dan log
     - [x] Sambungan dan penolakan IPC (AC-1)
     - [x] Siklus jendela dan login (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -54,7 +54,7 @@ Jaga koneksi, navigasi, simulasi, izin, bukti serta riwayat dalam btfs.sqlite. S
     - [x] Sesi dan ketahanan SQLite (AC-3)
     - [x] Migrasi dan rekonsiliasi (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -68,6 +68,6 @@ Pisahkan akses Keychain pengguna, profil, bukti aktif dan objek akhir.
 - [x] /develop Rahasia dan riwayat BTFS
     - [x] Akses per akun dan riwayat privat (AC-5)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
