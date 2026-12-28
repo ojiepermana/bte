@@ -177,7 +177,7 @@ def native(p):
                     saved["panels"][1]["tabs"][0]["filter"] == "contoh" and
                     saved["panels"][1]["tabs"][0]["reverse"] and
                     saved["panels"][1]["tabs"][0]["at"] == 1 and
-                    saved["panels"][1]["tabs"][0]["scroll"] > 0, saved)
+                    saved["panels"][1]["tabs"][0]["scroll"] == 230, saved)
             require((right / source.name).read_bytes() == source.read_bytes() and len(list(right.iterdir())) == 1, "UI copy")
             p.quit()
 

@@ -81,6 +81,10 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     NSUInteger next = [tab[@"at"] unsignedIntegerValue] + 1;
     [history removeObjectsInRange:NSMakeRange(next, history.count-next)];
     [history addObject:path];
+    if (history.count > 64) {
+        [history removeObjectsInRange:NSMakeRange(0, history.count - 64)];
+        next = history.count - 1;
+    }
     tab[@"at"] = @(next);
     tab[@"dir"] = path;
     tab[@"scroll"] = @0;
@@ -106,6 +110,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
 }
 - (void)up { [self go:[self.tab[@"dir"] stringByDeletingLastPathComponent]]; }
 - (void)addTab {
+    [self position];
     NSMutableArray *tabs = self.panel[@"tabs"];
     [tabs addObject:tabAt(self.tab[@"dir"])];
     self.panel[@"index"] = @(tabs.count-1);
@@ -119,8 +124,9 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     self.panel[@"index"] = @(MIN(i, (NSInteger)tabs.count-1));
     [self change];
 }
-- (void)switchTab { self.panel[@"index"] = @(self.tabs.indexOfSelectedItem); [self change]; }
+- (void)switchTab { [self position]; self.panel[@"index"] = @(self.tabs.indexOfSelectedItem); [self change]; }
 - (void)bookmark {
+    for (Pane *pane in self.owner.sides) [pane position];
     NSMutableArray *marks = self.owner.state[@"marks"];
     if (![marks containsObject:self.tab[@"dir"]]) [marks addObject:self.tab[@"dir"]];
     [self activate];
@@ -130,7 +136,8 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     NSInteger i = self.marks.indexOfSelectedItem;
     if (i > 0) [self go:self.owner.state[@"marks"][i-1]];
 }
-- (void)sort { self.tab[@"reverse"] = @(![self.tab[@"reverse"] boolValue]); [self change]; }
+- (void)reload { [self position]; [self change]; }
+- (void)sort { [self position]; self.tab[@"reverse"] = @(![self.tab[@"reverse"] boolValue]); [self change]; }
 - (void)controlTextDidChange:(NSNotification *)event {
     self.tab[@"filter"] = self.filter.stringValue;
     self.tab[@"scroll"] = @0;
@@ -289,7 +296,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     _view = stack(@[stack(@[_header, _tabs, button(@"+ Tab", self, @selector(addTab)),
                         button(@"Tutup tab", self, @selector(closeTab))], NO),
                     stack(@[back, forward, button(@"Naik", self, @selector(up)),
-                        button(@"Folder…", self, @selector(choose)), button(@"Muat ulang", self, @selector(change))], NO),
+                        button(@"Folder…", self, @selector(choose)), button(@"Muat ulang", self, @selector(reload))], NO),
                     _location, stack(@[_filter, _order, _marks, button(@"Tandai", self, @selector(bookmark))], NO),
                     _scroll], YES);
     [_view.widthAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
@@ -305,6 +312,23 @@ static NSButton *button(NSString *title, id owner, SEL action) {
         pane.side == side ? @"Aktif" : @"Lokal", NSUserName()];
 }
 - (void)persist {
+    // Drop old navigation only, never the current location or favorites.
+    while ([NSJSONSerialization dataWithJSONObject:self.state options:0 error:nil].length > 60000) {
+        BOOL trimmed = NO;
+        for (NSDictionary *panel in self.state[@"panels"]) {
+            for (NSMutableDictionary *tab in panel[@"tabs"]) {
+                NSMutableArray *history = tab[@"history"];
+                NSUInteger at = [tab[@"at"] unsignedIntegerValue];
+                if (history.count <= 1) continue;
+                if (at) {
+                    [history removeObjectAtIndex:0];
+                    tab[@"at"] = @(at-1);
+                } else [history removeLastObject];
+                trimmed = YES;
+            }
+        }
+        if (!trimmed) break;
+    }
     NSDictionary *answer = call(@{@"op":@"save", @"v":self.version, @"state":self.state});
     if (!answer[@"v"]) {
         self.notice.stringValue = answer[@"error"] ?: @"Buka ulang panel.";
@@ -312,6 +336,8 @@ static NSButton *button(NSString *title, id owner, SEL action) {
         return;
     }
     self.version = answer[@"v"];
+    if (!self.transferButton.enabled) self.notice.stringValue = @"Pilihan tersimpan.";
+    self.transferButton.enabled = YES;
     [self direction];
 }
 - (void)refresh {
@@ -327,12 +353,14 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     [self direction];
 }
 - (void)swap {
+    for (Pane *pane in self.sides) [pane position];
     [self.state[@"panels"] exchangeObjectAtIndex:0 withObjectAtIndex:1];
     self.state[@"active"] = @(![self.state[@"active"] boolValue]);
     [self persist];
     [self refresh];
 }
 - (void)favorite {
+    for (Pane *pane in self.sides) [pane position];
     NSDictionary *pair = @{@"dirs":@[self.sides[0].tab[@"dir"], self.sides[1].tab[@"dir"]],
                            @"active":self.state[@"active"]};
     if (![self.state[@"pairs"] containsObject:pair]) [self.state[@"pairs"] addObject:pair];

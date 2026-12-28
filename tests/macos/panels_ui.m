@@ -54,7 +54,7 @@ static void advance(void) {
     if (phase == 1) {
         check(left.visibleRect.size.width > 200 && right.visibleRect.size.height > 40, "visible panels");
         if (getenv("PANEL_REOPEN")) {
-            check(right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
+            check(right.visibleRect.origin.y == 230 && right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
             puts("restored");
             exit(0);
         }
@@ -65,8 +65,10 @@ static void advance(void) {
         }
         [findButton(window.contentView, @"Tandai") performClick:nil];
         [findButton(window.contentView, @"Simpan pasangan") performClick:nil];
+        [left.enclosingScrollView.contentView scrollToPoint:NSMakePoint(0, 230)];
+        check(left.visibleRect.origin.y == 230, "scroll");
         [findButton(window.contentView, @"Tukar panel") performClick:nil];
-        check(right.selectedRow >= 0, "swap");
+        check(right.selectedRow >= 0 && right.visibleRect.origin.y == 230, "swap");
         phase++;
         NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
             modifierFlags:NSEventModifierFlagCommand timestamp:0 windowNumber:window.windowNumber
