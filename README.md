@@ -61,3 +61,13 @@ Perintah ini berhenti pada kegagalan pertama dengan status bukan nol. Contohnya,
 | `workspace` | Periksa tipe dan lint seluruh anggota dengan manifest asli, lalu build konsumen probe. |
 
 Semua build memakai salinan sementara. Perubahan lock di salinan menggagalkan pemeriksaan. Bila keanggotaan atau dependensi berubah, perbarui juga daftar masukan di [skrip](tools/check.py). Ikuti [standar kode](AGENTS.md). Untuk menguji jendela dan restart gunakan [uji grafis terpisah](tests/macos/README.md).
+
+## Kontrak transfer BTE
+
+[Probe tanpa UI](apps/probe/main.blood) merakit konfigurasi adapter sendiri dan mencoba alias file nyata. Jalankan dari root dengan `blood run probe.main`. Kode keluar 0 mencakup pemeriksaan kontrak setelah dua baris progres pembacaan.
+
+1. Cocokkan empat versi mayor melalui `bte.compatible`. Gunakan referensi stabil nonnol dalam namespace worker. Dua alias harus memiliki pasangan volume dan objek yang sama. Untuk nama baru gunakan volume, ID induk dan nama kanonik. Versi ini hanya menerima pembuatan bila nama terbukti kosong.
+2. Panggil [preview](packages/bte/contract.blood) per tujuan dengan bukti baca dan tulis yang terikat pada rute. Waktu uji, batas kedaluwarsa dan waktu sekarang memakai satuan yang sama dari host. `None` berarti belum diketahui. `connections` di atas nol berarti rute membutuhkan jaringan. `bytes` juga menunjukkan kebutuhan ruang tujuan. `temporary` menunjukkan tambahan ruang staging.
+3. Panggil [simulate](packages/bte/plan.blood) untuk anggaran bersama. Worker menyerialkan pencarian ID dan pemanggilan `freeze`. Berikan rencana sebelumnya jika ada. ID rencana sama dengan ID permintaan. Perubahan urutan tujuan juga mengubah muatan. Periksa ulang izin sebelum eksekusi.
+
+[Spesifikasi 0001](docs/specs/bte/0001-kontrak-transfer.md) menjelaskan migrasi versi. Kontrak ini belum menyimpan pekerjaan atau mengirim data.

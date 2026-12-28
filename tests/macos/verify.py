@@ -67,7 +67,7 @@ def verify(folder):
     deps = run("blood", "map", "--deps", "probe", "bte")
     libs = run("otool", "-L", folder / "probe")
     print(deps, libs, sep="\n")
-    require(deps.splitlines() == ["apps/probe -> packages/bte (2)", "skipped=0"]
+    require(deps.splitlines() == ["apps/probe -> packages/bte (19)", "skipped=0"]
             and len(libs.splitlines()) == 2 and "/libSystem." in libs, "unexpected dependency")
     failed = subprocess.run([folder / "probe"], cwd=folder, capture_output=True,
                             timeout=10, text=True, preexec_fn=limit_file_size)

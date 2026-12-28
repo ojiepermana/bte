@@ -1,3 +1,6 @@
+#include <fcntl.h>
+#include <stdlib.h>
+#include <sys/stat.h>
 #include <stdint.h>
 #include <stdio.h>
 #include <unistd.h>
@@ -28,4 +31,28 @@ cleanup:
     printf("offset=%llu reads=%u callbacks=%u status=%d\n",
            (unsigned long long)offset, reads, callbacks, status);
     return reads == (cancel ? 1u : 2u) && reads == callbacks ? status : -1;
+}
+
+extern int32_t probe_contract(uint64_t, uint64_t, uint64_t, uint64_t);
+
+int32_t probe_alias(void) {
+    char directory[] = "/tmp/bte-probe.XXXXXX";
+    if (!mkdtemp(directory)) return -1;
+    int dir = open(directory, O_RDONLY | O_DIRECTORY);
+    int32_t result = -1;
+    if (dir >= 0) {
+        int fd = openat(dir, "source", O_CREAT | O_EXCL | O_RDWR, 0600);
+        struct stat source, alias;
+        if (fd >= 0 && write(fd, "ABCD", 4) == 4 &&
+            linkat(dir, "source", dir, "alias", 0) == 0 &&
+            fstat(fd, &source) == 0 && fstatat(dir, "alias", &alias, 0) == 0) {
+            result = probe_contract(source.st_dev, source.st_ino, alias.st_ino, source.st_size);
+        }
+        if (fd >= 0) close(fd);
+        unlinkat(dir, "alias", 0);
+        unlinkat(dir, "source", 0);
+        close(dir);
+    }
+    if (rmdir(directory) != 0) return -1;
+    return result;
 }

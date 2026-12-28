@@ -1,6 +1,7 @@
 namespace probe
 
 priv extern service File {
+    fn alias() -> i32 = "probe_alias"
     fn read(offset: u64, cancel: u32) -> i32 = "probe_read"
 }
 
@@ -10,9 +11,55 @@ pub fn progress(index: u32, first: u8, second: u8, cancel: u32) -> i32 {
 }
 
 pub fn main() -> u8 {
+    let host = bte.Host { adapter: 7, versions: bte.supported() }
+    if !bte.compatible(host) { return 3 }
     provide { File } {
         if File.read(bte.offset(), 0) != 0 { return 1 }
         if File.read(bte.offset(), 1) != 1 { return 2 }
+        if File.alias() != 0 { return 4 }
         0
     }
+}
+
+// Real filesystem identities, with host-owned policy and permission fixtures.
+@export("probe_contract")
+pub fn contract(volume: u64, object: u64, alias: u64, size: u64) -> i32 {
+    let host = bte.Host { adapter: 7, versions: bte.supported() }
+    let location = bte.Location { host, account: 1, endpoint: 1, volume, remote: false }
+    let source = bte.Source {
+        location, path: 1, kind: 1, object, revision: 1, content: 1, size: .Some(size)
+    }
+    let target = bte.Target {
+        location, profile: 1, version: 1, root: 1, parent: 1, name: 2, existing: .Present(alias)
+    }
+    let route = bte.Route { target, permission: 1, method: .Direct }
+    let grant = bte.Grant {
+        source: source.clone(), route: route.clone(), checked: 1, expires: 3,
+        read: true, write: true, limit: .Some(100)
+    }
+    let env = bte.Conditions {
+        now: 2, connections: 0, staging: 0, margin: 0,
+        spaces: [bte.Capacity { volume, available: .Some(100) }]
+    }
+    if bte.preview(source, route, grant, env).reason != .Alias { return 1 }
+    source.revision = 2
+    if bte.resumable(grant.source, source) { return 2 }
+    route.target.name = 3
+    route.target.existing = .Absent
+    if bte.preview(source, route, grant, env).reason != .Renew { return 3 }
+    grant.source = source.clone()
+    grant.route = route.clone()
+    let cost = bte.preview(source, route, grant, env)
+    if cost.reason != .Ready || cost.bytes != .Some(4) { return 4 }
+    let request = bte.Request {
+        id: 42, group: 2, source, routes: [route], mode: 1, retention: 1, schedule: 1, rule: 1
+    }
+    let grants: Vec<bte.Grant> = [grant]
+    let .Ok(plan) = bte.freeze(request, grants, env, .None) else { return 5 }
+    let previous = Option.Some(plan)
+    let .Ok(replay) = bte.freeze(request, grants, env, previous) else { return 6 }
+    request.rule = 2
+    if replay.snapshot().id != 42 || replay.snapshot().rule != 1 { return 7 }
+    if bte.freeze(request, grants, env, previous) is .Err(.ReusedId) { return 0 }
+    8
 }

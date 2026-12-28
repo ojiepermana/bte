@@ -1,0 +1,167 @@
+namespace bte
+
+priv fn sample() -> Grant {
+    let host = Host { adapter: 2, versions: supported() }
+    let location = Location { host, account: 1, endpoint: 2, volume: 3, remote: false }
+    let source = Source {
+        location, path: 1, kind: 1, object: 5, revision: 6, content: 7, size: .Some(60)
+    }
+    let target = Target {
+        location, profile: 8, version: 9, root: 10, parent: 11, name: 12, existing: .Absent
+    }
+    let route = Route { target, permission: 13, method: .Direct }
+    Grant { source, route, checked: 10, expires: 20, read: true, write: true, limit: .Some(100) }
+}
+
+priv fn conditions() -> Conditions {
+    Conditions {
+        now: 15, connections: 2, staging: 4, margin: 5,
+        spaces: [Capacity { volume: 3, available: .Some(120) },
+                 Capacity { volume: 4, available: .Some(65) }]
+    }
+}
+
+priv fn assess(g: Grant, env: Conditions) -> Preview {
+    preview(g.source, g.route, g, env)
+}
+
+test "AC-1 adapter selection and each incompatible major" {
+    let host = Host { adapter: 1, versions: supported() }
+    assert compatible(host)
+    assert !compatible(Host { adapter: 0, ..host })
+    let v = supported()
+    for version in [Versions { core: 2, ..v }, Versions { adapter: 2, ..v },
+                    Versions { ipc: 2, ..v }, Versions { reservation: 2, ..v }] {
+        assert !compatible(Host { versions: version, ..host })
+    }
+}
+
+test "AC-2 source proof and canonical aliases" {
+    let g = sample()
+    let s = g.source.clone()
+    assert resumable(g.source, s)
+    s.revision = 7
+    assert !resumable(g.source, s)
+    s.revision = 6
+    s.content = 8
+    assert !resumable(g.source, s)
+    s.content = 0
+    assert !resumable(s, s)
+    g.route.target.existing = .Present(5)
+    assert assess(g, conditions()).reason == .Alias
+    g.route.target.existing = .Present(6)
+    assert assess(g, conditions()).reason == .Conflict
+    g.route.target.existing = .Unknown
+    assert assess(g, conditions()).reason == .Unknown
+}
+
+test "AC-2 changes require fresh grants" {
+    let g = sample()
+    let env = conditions()
+    let loc = g.route.target.location
+    for changed in [Location { account: 2, ..loc }, Location { endpoint: 3, ..loc },
+                    Location { volume: 4, ..loc }] {
+        let route = g.route.clone()
+        route.target.location = changed
+        assert preview(g.source, route, g, env).reason == .Renew
+    }
+    let route = g.route.clone()
+    route.target.version = 10
+    assert preview(g.source, route, g, env).reason == .Renew
+    env.now = 20
+    assert assess(g, env).reason == .Renew
+    env.now = 9
+    assert assess(g, env).reason == .Renew
+}
+
+test "AC-3 direction, network and staging margin" {
+    let g = sample()
+    let env = conditions()
+    let local = assess(g, env)
+    assert local.direction == .Local && local.connections == 0 && local.bytes == .Some(60)
+    g.route.target.location.remote = true
+    let upload = assess(g, env)
+    assert upload.direction == .Upload && upload.outgoing == .Some(60) && upload.incoming == .Some(0)
+    g.route.target.location.remote = false
+    g.source.location.remote = true
+    let download = assess(g, env)
+    assert download.direction == .Download && download.incoming == .Some(60) && download.connections == 1
+    g.route.target.location.remote = true
+    assert assess(g, env).reason == .WrongMethod
+    g.route.method = .Staging
+    let relay = assess(g, env)
+    assert relay.reason == .Ready && relay.direction == .Relay && relay.connections == 2
+    assert relay.incoming == .Some(60) && relay.outgoing == .Some(60) && relay.temporary == .Some(65)
+    env.connections = 1
+    assert assess(g, env).reason == .Limit
+    env.connections = 2
+    env.margin = 6
+    assert assess(g, env).reason == .Space
+    env.margin = std.u64.MAX
+    assert assess(g, env).reason == .Overflow
+}
+
+test "AC-3 no implicit permission or zero" {
+    let g = sample()
+    let env = conditions()
+    g.read = false
+    assert assess(g, env).reason == .Denied
+    g.read = true
+    g.write = false
+    assert assess(g, env).reason == .Denied
+    g.write = true
+    g.source.size = .None
+    assert assess(g, env).bytes == .None && assess(g, env).reason == .Unknown
+    g.source.size = .Some(0)
+    assert assess(g, env).reason == .Ready
+    g.limit = .None
+    assert assess(g, env).reason == .Unknown
+    env.spaces.clear()
+    assert assess(sample(), env).reason == .Unknown
+}
+
+test "AC-4 atomic budget, duplicate and immutable replay" {
+    let a = sample()
+    let b = sample()
+    b.route.target.name = 13
+    let request = Request {
+        id: 42, group: 5, source: a.source.clone(), routes: [a.route.clone(), b.route.clone()],
+        mode: 1, retention: 2, schedule: 3, rule: 4
+    }
+    let grants: Vec<Grant> = [a, b]
+    let env = conditions()
+    let .Ok(plan) = freeze(request, grants, env, .None) else {
+        assert false
+        return
+    }
+    let previous = Option.Some(plan)
+    env.spaces = [Capacity { volume: 3, available: .Some(100) }]
+    assert freeze(request, grants, env, .None) is .Err(.Space)
+    let .Ok(replay) = freeze(request, grants, env, previous) else {
+        assert false
+        return
+    }
+    assert replay.snapshot().id == 42 && replay.evidence() == grants
+    request.rule = 5
+    assert freeze(request, grants, env, previous) is .Err(.ReusedId)
+    assert replay.snapshot().rule == 4
+    request.rule = 4
+    request.routes[1].target.name = 12
+    assert simulate(request, grants, env) == .Duplicate
+    assert freeze(request, grants, env, previous) is .Err(.ReusedId)
+    assert replay.snapshot().routes[1].target.name == 13
+}
+
+test "AC-3 shared staging pool and repeated quota are not double counted" {
+    let g = sample()
+    g.route.method = .Staging
+    g.source.location.remote = true
+    g.route.target.location.remote = true
+    let env = conditions()
+    env.staging = 3
+    assert assess(g, env).reason == .Space
+    env.margin = 0
+    assert assess(g, env).reason == .Ready
+    env.spaces.push(Capacity { volume: 3, available: .Some(120) })
+    assert assess(g, env).reason == .Unknown
+}
