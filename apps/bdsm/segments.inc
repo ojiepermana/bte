@@ -52,7 +52,7 @@ static const Number blockSize = 1024 * 1024;
     CURL *easy;
     struct curl_slist *headers;
     Number start, end, paid, pausedUntil;
-    BOOL limited;
+    BOOL limited, chargedRetry;
     NSMutableDictionary *fields;
     NSMutableData *body;
     NSString *digest;
@@ -260,6 +260,7 @@ static size_t receive_bytes(char *data, size_t unit, size_t count, void *context
 static bool launch(PublicStream *s, Number start, Number end) {
     Request *r = [Request new];
     r->job = s;
+    r->chargedRetry = s->due != 0;
     r->start = start;
     r->end = end;
     r->body = [NSMutableData new];

@@ -409,7 +409,13 @@ int pump_public(void) {
                 ((code == 0 || code == 200 || code == 206) &&
                  (status == CURLE_OPERATION_TIMEDOUT || status == CURLE_RECV_ERROR ||
                   status == CURLE_GOT_NOTHING || status == CURLE_COULDNT_CONNECT));
-            if (transient && !s->single) deferStream(s, r);
+            if (r->chargedRetry && (code == 401 || code == 403)) {
+                bool saved = execute("BEGIN IMMEDIATE") &&
+                    run("UPDATE http_queue SET attempts=attempts-1 WHERE download=%lld", s->identifier) &&
+                    hold(s->identifier, code == 401 ? "login" : "denied") && execute("COMMIT");
+                if (!saved) execute("ROLLBACK");
+                removeStream(s, saved ? NULL : "disk");
+            } else if (transient && !s->single) deferStream(s, r);
             else if (status != CURLE_OK || !completed(s, r, code))
                 removeStream(s, code == 401 ? "login" : code == 403 ? "denied" :
                              code == 404 ? "missing" : code / 100 == 3 ? "redirect" : "response");

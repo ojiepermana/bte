@@ -44,6 +44,9 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == '/timeout' and len(calls) == 1:
             time.sleep(2)
             return
+        if self.path in ('/login1', '/login2'):
+            self.send_error(503 if len(calls) <= int(self.path[-1]) else 401)
+            return
         if self.path == '/login':
             self.send_error(401)
             return
@@ -81,6 +84,19 @@ def retry(root, server):
         until(lambda: p.query("SELECT reason FROM downloads WHERE id=4") == [('login',)], 'login')
         require(p.query('SELECT attempts FROM http_queue ORDER BY download') == [(1,), (1,), (1,), (0,)], 'attempts')
         p.quit()
+
+
+def login_wait(root, server):
+    p = Profile(root, 'reauth')
+    with p.worker():
+        for i in (1, 2):
+            fetch(p, server.url + f'/login{i}', f'login{i}.bin')
+            until(lambda: p.query(f'SELECT reason FROM downloads WHERE id={i}') == [('login',)], 'login')
+            require(p.query(f'SELECT attempts,due FROM http_queue WHERE download={i}') == [(i-1, 0)],
+                    'login consumed retry')
+            require(len(server.calls[f'/login{i}']) == i+1, 'unexpected request')
+        p.quit()
+    print('PASS login waits after 503, attempts 0 and 1')
 
 
 def ranges(root, server):
@@ -213,6 +229,7 @@ def run():
             server.url = f'http://127.0.0.1:{server.server_port}'
             threading.Thread(target=server.serve_forever, daemon=True).start()
             try:
+                login_wait(root, server)
                 native(root)
                 migration(root)
                 capacity(root, server)
