@@ -1,6 +1,6 @@
 # 007 · Salin lokal
 
-**Pemilik** bte · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena satu salinan harus tetap benar ketika proses dihentikan.
 
@@ -24,23 +24,37 @@ Pengembang dapat menyalin file lokal tanpa UI dan memeriksa hasilnya. Cakupan aw
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Salinan lokal yang dapat dipulihkan | Alur lokal | planned |
-| 2 | Bukti integritas per versi akhir | Alur lokal | planned |
+| 1 | Salinan lokal yang dapat dipulihkan | Alur lokal | in-progress |
+| 2 | Bukti integritas per versi akhir | Alur lokal | in-progress |
 
 ## Alur lokal
 
-### 1. Salinan lokal yang dapat dipulihkan · planned · needs a decision
+### 1. Salinan lokal yang dapat dipulihkan · in-progress
 
 Selesaikan satu rencana nyata dari file lokal sampai hasil akhir menggunakan buffer terbatas dan host tanpa UI.
 
 **Done when:** Daftar, baca dan tulis lokal bekerja tanpa internet. Setelah interupsi, hanya rentang sah yang dipakai kembali. Niat publikasi diperiksa sebelum mengulang. Hasil cocok dengan pembanding independen dan sumber tetap ada.
 
-- [ ] Rancang (spec): `/architect Salinan lokal yang dapat dipulihkan`
+- [x] Rancang (spec): `/architect Salinan lokal yang dapat dipulihkan` · [0004](../specs/bte/0004-salin-lokal.md)
+- [ ] /develop Salinan lokal yang dapat dipulihkan
+    - [ ] Salinan langsung (AC-1)
+    - [ ] Pemulihan dan niat (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Bukti integritas per versi akhir · planned · needs a decision
+### 2. Bukti integritas per versi akhir · in-progress
 
 Pisahkan kelengkapan transport dari bukti isi, termasuk kemungkinan baca balik yang disetujui.
 
 **Done when:** Bukti mencatat metode, algoritme, cakupan, pembanding, versi, waktu dan hasil. Satu byte berbeda mengisolasi hasil. Ukuran atau ETag multipart saja memberi status Terkirim · Belum terverifikasi dan menahan penghapusan.
 
-- [ ] Rancang (spec): `/architect Bukti integritas per versi akhir`
+- [x] Rancang (spec): `/architect Bukti integritas per versi akhir` · [0004](../specs/bte/0004-salin-lokal.md)
+- [ ] /develop Bukti integritas per versi akhir
+    - [ ] Bukti dan isolasi (AC-3)
+    - [ ] Izin dan bukti lemah (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
