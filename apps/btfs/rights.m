@@ -197,3 +197,19 @@ bool claims_available(NSDictionary *required, sqlite3 *db, NSString *owner) {
     if (own) sqlite3_close(db);
     return ok;
 }
+
+// The writer transaction excludes new claims throughout one synchronous effect.
+// Existing objects need exclusive access to both their identity and old slot.
+NSDictionary *mutation_claims(NSString *parent, NSString *old, struct stat *file, NSString *name) {
+    NSString *path = old ? [parent stringByAppendingPathComponent:old] : parent;
+    NSMutableDictionary *keys = [required_rights(path.fileSystemRepresentation, file, old != nil) mutableCopy];
+    if (!keys || !name) return keys;
+    struct stat st;
+    NSString *volume = nil;
+    if (lstat(parent.fileSystemRepresentation, &st) || !S_ISDIR(st.st_mode) ||
+        ![[NSURL fileURLWithPath:parent] getResourceValue:&volume forKey:NSURLVolumeUUIDStringKey error:nil] ||
+        !volume.length) return nil;
+    NSString *object = opaque([NSString stringWithFormat:@"object:%@:%llu", volume, st.st_ino]);
+    keys[opaque([NSString stringWithFormat:@"slot:%@:%@", object, fold_name(name)])] = @1;
+    return keys;
+}

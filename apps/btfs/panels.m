@@ -86,6 +86,7 @@ static NSString *report(NSDictionary *p) {
 - (void)persist;
 - (void)direction;
 - (void)review;
+- (void)reviewSelection:(NSDictionary *)row;
 @end
 
 @interface Pane : NSObject <NSTableViewDataSource, NSTableViewDelegate, NSSearchFieldDelegate>
@@ -103,7 +104,23 @@ static NSString *report(NSDictionary *p) {
 - (void)render;
 @end
 
+#include <fnmatch.h>
+#include "inventory_ui.inc"
+
 @implementation Pane
+- (void)inventory {
+    [self activate];
+    NSString *root = self.tab[@"dir"];
+    NSDictionary *row = [[InventoryPanel new] run:root];
+    if (row) {
+        NSString *file = [root stringByAppendingPathComponent:row[@"path"]];
+        [self go:file.stringByDeletingLastPathComponent];
+        self.tab[@"filter"] = @"";
+        self.tab[@"choice"] = file.lastPathComponent;
+        [self change];
+        [self.owner reviewSelection:row];
+    } else [self render];
+}
 - (NSMutableDictionary *)panel { return self.owner.state[@"panels"][self.side]; }
 - (NSMutableDictionary *)tab { return (NSMutableDictionary *)current_tab(self.owner.state, self.side); }
 - (void)activate {
@@ -408,7 +425,7 @@ static NSString *report(NSDictionary *p) {
                         button(@"Tutup tab", self, @selector(closeTab))], NO),
                     stack(@[back, forward, button(@"Naik", self, @selector(up)),
                         button(@"Folder…", self, @selector(choose)), button(@"Muat ulang", self, @selector(reload))], NO),
-                    stack(@[button(@"Koneksi…", self, @selector(connection)), _location], NO), stack(@[_filter, _order, _marks, button(@"Tandai", self, @selector(bookmark))], NO),
+                    stack(@[button(@"Koneksi…", self, @selector(connection)), button(@"Inventaris…",self,@selector(inventory)), _location], NO), stack(@[_filter, _order, _marks, button(@"Tandai", self, @selector(bookmark))], NO),
                     _scroll], YES);
     [_view.widthAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
     return self;
@@ -504,7 +521,8 @@ static NSString *report(NSDictionary *p) {
     if (![text length]) text = @"Belum ada salinan lokal.";
     if (![self.drawer.string isEqual:text]) self.drawer.string = text;
 }
-- (void)review {
+- (void)review { [self reviewSelection:nil]; }
+- (void)reviewSelection:(NSDictionary *)row {
     // Flush deferred navigation before requesting the versioned snapshot.
     for (Pane *pane in self.sides) [pane position];
     Pane *source = self.sides[[self.state[@"active"] intValue]];
@@ -520,10 +538,20 @@ static NSString *report(NSDictionary *p) {
         return;
     }
     NSAlert *alert = [NSAlert new];
+    if (row) {
+        NSArray *revision = @[@[row[@"device"],row[@"inode"],row[@"mode"],row[@"uid"],row[@"gid"]],
+            row[@"size"],row[@"time"],row[@"mt"],row[@"ct"],row[@"ns"]];
+        if (![revision isEqual:p[@"source"]]) {
+            self.notice.stringValue = @"Pilihan berubah. Cari dan tinjau ulang.";
+            source.tab[@"choice"] = @"";
+            [source render];
+            return;
+        }
+    }
     alert.messageText = [p[@"side"] boolValue] ? @"Salin ke kiri" : @"Salin ke kanan";
     alert.informativeText = [NSString stringWithFormat:
         @"Lokal · UID %@ · %@ → %@\n%@/%@\n→ %@/%@\n\n"
-        "Pilihan lengkap · 1 file · %@ byte · 0 folder · 0 dikecualikan\n"
+        "%@ · 1 file · %@ byte · 0 folder\n"
         "1 tujuan wajib · 1 baru · 0 dilewati · %lu konflik\n"
         "Simpan dengan nama baru · tanpa timpa atau hapus · sumber tetap\n"
         "Baca sumber dan tulis tujuan diizinkan · worker BTFS\n"
@@ -531,7 +559,8 @@ static NSString *report(NSDictionary *p) {
         "1 tulis, 2 baca termasuk baca balik SHA256 · tanpa staging tambahan\n"
         "Jaringan 0 byte · API 0 · biaya lokal belum diketahui\n"
         "Laptop tetap aktif · tanpa jadwal, batas laju atau lanjut otomatis\n%@",
-        p[@"uid"],badge(p[@"sourcePolicy"]),badge(p[@"targetPolicy"]),p[@"from"],p[@"name"],p[@"to"],p[@"result"],p[@"size"],
+        p[@"uid"],badge(p[@"sourcePolicy"]),badge(p[@"targetPolicy"]),p[@"from"],p[@"name"],p[@"to"],p[@"result"],
+        row ? @"Subset inventaris yang ditinjau" : @"Pilihan lengkap",p[@"size"],
         (unsigned long)[p[@"conflicts"] count],p[@"size"],reply[@"free"],reply[@"error"] ?: @""];
     [alert addButtonWithTitle:@"Batal"];
     if (reply[@"token"]) [alert addButtonWithTitle:@"Setujui salinan"];

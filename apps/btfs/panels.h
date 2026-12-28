@@ -13,3 +13,5 @@ NSDictionary *entries(int fd);
 NSDictionary *connection_request(NSDictionary *request);
 NSDictionary *policy(int fd);
 BOOL consent(NSDictionary *profile, NSDictionary *request);
+NSDictionary *inventory_request(NSDictionary *request);
+NSDictionary *mutation_claims(NSString *parent, NSString *old, struct stat *file, NSString *name);

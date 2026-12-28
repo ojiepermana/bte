@@ -369,6 +369,7 @@ static NSDictionary *handle(NSDictionary *request) {
     NSDictionary *invalid = @{@"error":@"Tinjau ulang. Pilihan, hak atau file berubah."};
     if (![request isKindOfClass:NSDictionary.class]) return invalid;
     id op = request[@"op"];
+    if ([@[@"scan", @"page", @"cancel", @"digest", @"prepareFile", @"applyFile"] containsObject:op ?: @""]) return inventory_request(request);
     if ([@[@"connection", @"configure", @"probe", @"trial", @"writeTest"] containsObject:op ?: @""])
         return connection_request(request);
     Number v = scalar("SELECT coalesce(max(version),0) FROM workspace");
