@@ -95,3 +95,26 @@ Kelima reproduksi awal sudah tertangani untuk niat eksternal, parsial, sambungan
 ## Test coverage
 
 Saya membaca 27 berkas perubahan dan menjalankan `git diff --check b9749a8 27d7a94`. Di profil sementara macOS arm64 saya membangun ulang worker dan menjalankan penguji UID, pengganti Keychain, `concurrent_launch`, `wrong_claim`, `external_effect`, `failed_upgrade`, `login`, `access` dan `slow_windows`. Semuanya lulus. Pengujian mencakup AC-1 hingga AC-5, termasuk dua jendela AX sesudah penghentian sementara. Uji `external_effect` menambahkan pekerjaan aktif bersamaan dengan niat publikasi sehingga pemeriksaan niat menghentikan pemulihan lebih awal. Kasus pekerjaan aktif tanpa niat dan tanpa hak sumber di atas memeriksa jalur yang terlewat itu. Bukti beban WAL, transaksi jeda dan suite regresi lengkap mengikuti laporan pengembang.
+
+# Review, main, 2026-12-28 · Siklus ketiga
+
+**Reviewed by**: gpt-6.2-sol (author on gpt-6.3-astra)
+
+**Scope**: 28 files, main vs origin/main (`b9749a8..09dc0bd`)
+
+**Verdict**: Approve
+
+## Summary
+
+BUG-006 tertangani di `apps/bdsm/recovery.c:81` dan `apps/bdsm/rights.m:101`. Worker menelusuri setiap rencana ke artefak akhir dan memeriksa hak pemilik setiap pekerjaan yang belum selesai, termasuk pekerjaan yang dijeda. Pengambilalihan pekerjaan aktif dan penghapusan penanda migrasi baru terjadi setelah pencocokan hak dengan registri 006 berhasil. Seluruh reproduksi BUG-001 sampai BUG-006 lulus pada revisi ini.
+
+## Strengths
+
+- Kueri di `apps/bdsm/rights.m:63` membatasi tanda terima ke unduhan dan pemilik pekerjaan. Pemeriksaan mencakup objek, slot dan leluhur fisik dengan format yang sama seperti adapter Swift 006.
+- Uji `tests/macos/worker.py:340` memeriksa keadaan, versi, generasi dan penanda sesudah penolakan maupun pemulihan. Adapter 006 memverifikasi ulang generasi reservasi sesudah pengambilalihan.
+
+## Test coverage
+
+Saya menjalankan `git diff --check b9749a8 09dc0bd` dan seluruh `python3 tests/macos/worker.py` pada salinan commit dalam direktori privat macOS arm64. Keduanya keluar 0. AC-1 dan AC-2 mencakup enam peluncuran, pesan rusak, dua jendela AX, pemulihan lambat, mode latar, login terisolasi dan jeda setelah restart. AC-3 mencakup 400 perubahan dengan WAL 1.048.576 byte dan SIGKILL di kedua sisi commit. AC-4 mencakup tiga titik penghentian migrasi, kedua variasi hak sumber, berkas berubah serta efek eksternal yang belum dapat dibuktikan. AC-5 mencakup sesi sementara, pengganti API Keychain, pratinjau dan penghapusan riwayat.
+
+Saya juga menguji dua pekerjaan pada satu artefak setelah SIGKILL saat migrasi selesai commit. Pekerjaan aktif memiliki hak lengkap dan pekerjaan yang dijeda kehilangan tanda terima privatnya. Worker bertahan dalam mode `recovery`, menolak perubahan latar dan mempertahankan penanda serta kedua pekerjaan pada generasi dan versi 1. Setelah tanda terima pemilik kedua dipulihkan, worker beralih ke `ready`, pekerjaan aktif masuk antrean dengan generasi dan versi 2, pekerjaan kedua tetap dijeda pada generasi dan versi 1. Uji tambahan ini memakai profil sementara. Bukti login mencakup plist terisolasi dan eksekusi `--login` secara langsung. Login OS melalui paket terpasang termasuk scope 033.

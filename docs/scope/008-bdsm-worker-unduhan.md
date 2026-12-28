@@ -40,7 +40,7 @@ Hubungkan desktop ke satu worker Blood Lang per pengguna OS melalui IPC lokal be
     - [x] Jendela, login dan jeda (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Data dan privasi unduhan · in-progress
@@ -55,7 +55,7 @@ Jaga Site, akun, segmen, generasi hasil, aturan, rencana dan bukti dalam bdsm.sq
     - [x] Migrasi dan rekonsiliasi (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 3. Rahasia dan riwayat BDSM · in-progress
@@ -70,5 +70,5 @@ Pisahkan penghapusan akses, riwayat, bagian kerja dan hasil pengguna.
     - [x] Diagnostik dan riwayat (AC-5)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
