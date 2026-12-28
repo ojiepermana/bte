@@ -38,7 +38,7 @@ Tetapkan dasar visual bersama untuk daftar virtual, navigasi, label, fokus dan s
     - [x] Aksi dan fokus (AC-1)
     - [x] Tampilan (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -52,6 +52,6 @@ Sediakan daftar yang tetap dapat dipakai saat pekerjaan berubah. B01 penuh menun
     - [x] Rentang tampilan (AC-3)
     - [x] Pembatas waktu (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
