@@ -22,3 +22,7 @@ Tangkapan lokal sementara visual/panel.png, dialog.png dan answer.png memperliha
 ## Pemeriksaan terpadu
 
 Setelah perbaikan, Developer kedua Astra high dan Leader menjalankan `python3 tests/macos/connections.py` dengan hasil 0. Leader juga menjalankan `python3 tools/check.py btfs` (check, lint 0, build), `python3 tests/macos/panels.py` dan `python3 tests/macos/file_worker.py`. Semua keluar 0. Pemeriksaan migrasi mencakup cadangan v1, pemulihan setelah SIGKILL dan identitas profil v2 sampai v4. Fixture positif antrean memakai dua lokasi lokal karena endpoint jaringan belum dapat disahkan.
+
+## Setelah review 733854f
+
+Developer Astra high dan Leader memeriksa 8d1d884. Keempat perintah di atas keluar 0. [BUG-003](bugs/BUG-003.md) membuktikan dua sisa melalui IPC, dengan tombol riwayat diperiksa lewat kode. [BUG-004](bugs/BUG-004.md) menguji alias ganda, luring dan pemakaian ulang. [BUG-005](bugs/BUG-005.md) membuktikan folder dan sampel pilihan lewat AppKit. Ketiga investigasi Sol high bersifat baca saja. Leader menulis ketiga perbaikan.
