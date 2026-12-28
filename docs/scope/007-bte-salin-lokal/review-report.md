@@ -1,0 +1,36 @@
+# Review, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol (author on gpt-6.3-astra)
+**Scope**: 10 files, main vs origin/main, 95db1d9..056e9c6
+**Verdict**: Changes requested
+
+## Summary
+
+Adapter memeriksa prefiks sebelum melanjutkan salinan dan mencatat niat sebelum memindahkan berkas. Bukti akhir mengikat hasil baca balik ke versi yang diperiksa. Uji interupsi masih dapat lulus bila adapter mengabaikan batas dua detik.
+
+## Major
+
+### 🟠 Batas waktu penyimpanan progres belum diuji secara terpisah, `tests/macos/local_copy.py:89`
+**Problem**: Kasus checkpoint menerima sembarang batas positif di bawah panjang muatan 17 MiB lebih 13 byte. Pada mesin cepat, batas 16 MiB sudah memicu sinkronisasi. Menghapus syarat waktu di `shared/macos/LocalCopy.swift:156` tetap meloloskan seluruh kasus itu. Uji Blood memeriksa fungsi lain yang tidak dipanggil Swift.
+
+**Why it matters**: Pada salinan lambat, proses yang terhenti dapat kehilangan progres lebih dari dua detik tanpa terdeteksi oleh uji AC-2. Spesifikasi 0004 baris 38 mewajibkan batas yang tercapai lebih dahulu.
+
+**Suggested fix**: Gunakan jam monoton yang bisa dikendalikan probe. Uji satu penulisan dengan waktu di bawah dua detik hingga tepat 16 MiB. Uji terpisah dapat melewati dua detik saat ukuran masih di bawah 16 MiB dan masih ada data tersisa. Matikan proses setelah checkpoint pertama, cocokkan batas dan hash persisten lalu lanjutkan dengan kuota hanya sebesar sisa berkas.
+
+## Minor
+
+### 🟡 Bukti tanpa waktu atau referensi sumber belum diuji, `packages/bte/integrity.blood:18`
+**Problem**: Semua contoh bukti memberikan waktu dan referensi sumber positif. Kasus versi salah hanya mengubah versi yang dibandingkan.
+
+**Why it matters**: Jika pemeriksaan metadata wajib terhapus, hasil baca balik yang cocok bisa lolos meskipun catatan bukti tidak lengkap.
+
+**Suggested fix**: Uji bukti yang cocok dengan waktu nol, referensi sumber nol serta dua versi bernilai nol secara terpisah. Pastikan ketiganya tertahan.
+
+## Strengths
+
+* Uji setelah rename membandingkan inode dan bukti pada dua pemulihan berurutan. Publikasi ganda akan terdeteksi.
+* Uji berkas besar membandingkan sumber dan tujuan memakai cmp serta mengukur memori proses pekerja secara terpisah.
+
+## Test coverage
+
+Saya meninjau diff, isi sepuluh berkas, spesifikasi 0002 sampai 0004 dan laporan pengembangan. Pemeriksaan `git diff --check` lulus. Laporan mencatat 23 tes Blood dan uji macOS hingga 4294967299 byte. Tinjauan statis mencakup AC-1 sampai AC-4. Bukti eksekusi berasal dari laporan pengembangan.
