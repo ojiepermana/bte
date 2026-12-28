@@ -1,6 +1,6 @@
 # 012 · Kendali dan jadwal
 
-**Pemilik** bte · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** L karena jeda, jadwal, retry dan publikasi dapat terjadi bersamaan.
 
@@ -24,32 +24,54 @@ Host dapat menjalankan antrean sesuai kebijakan sendiri dan mengulangi hanya pek
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Perintah berversi dan pembatalan | Pemulihan | planned |
-| 2 | Giliran antrean dan batas arah | Pemulihan | planned |
-| 3 | Pemulihan gangguan sementara | Pemulihan | planned |
+| 1 | Perintah berversi dan pembatalan | Pemulihan | in-progress |
+| 2 | Giliran antrean dan batas arah | Pemulihan | in-progress |
+| 3 | Pemulihan gangguan sementara | Pemulihan | in-progress |
 
 ## Pemulihan
 
-### 1. Perintah berversi dan pembatalan · planned · needs a decision
+### 1. Perintah berversi dan pembatalan · in-progress
 
 Batasi mulai, jeda, lanjut, batal, retry, prioritas, verifikasi dan batal retensi menurut izin, lingkup dan keadaan.
 
 **Done when:** Perintah ganda berdampak sekali, perintah basi mendapat status terkini dan lanjut setelah batal ditolak. Saat publikasi, permintaan batal tersimpan bersama larangan hapus sumber. Setelah restart hasil nyata diperiksa dan hanya bagian sendiri yang boleh dibersihkan.
 
-- [ ] Rancang (spec): `/architect Perintah berversi dan pembatalan`
+- [x] Rancang (spec): `/architect Perintah berversi dan pembatalan` · [0005](../specs/bte/0005-kendali-dan-jadwal.md)
+- [ ] /develop Perintah berversi dan pembatalan
+    - [ ] Perintah dan versi (AC-1)
+    - [ ] Batal dan rekonsiliasi (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Giliran antrean dan batas arah · planned · needs a decision
+### 2. Giliran antrean dan batas arah · in-progress
 
 Terapkan batas terkecil dari aplikasi, host, tujuan dan pekerjaan. Hitung masuk dan keluar termasuk staging dan baca balik.
 
 **Done when:** Prioritas tinggi didahulukan, urutan masuk berlaku pada prioritas sama dan pekerjaan lama tetap mendapat giliran. Setelah 72 jam offline, hanya pekerjaan sah dalam jendela berikut berjalan sekali sesuai zona serta UTC. Jeda manual bertahan.
 
-- [ ] Rancang (spec): `/architect Giliran antrean dan batas arah`
+- [x] Rancang (spec): `/architect Giliran antrean dan batas arah` · [0005](../specs/bte/0005-kendali-dan-jadwal.md)
+- [ ] /develop Giliran antrean dan batas arah
+    - [ ] Giliran dan jendela (AC-3)
+    - [ ] Kuota arah (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 3. Pemulihan gangguan sementara · planned
+### 3. Pemulihan gangguan sementara · in-progress
 
 Bedakan menunggu syarat dengan mencoba lagi setelah kegagalan aman.
 
 **Done when:** Maksimal lima retry otomatis dengan jeda meningkat dan variasi acak menghormati penundaan server. Pembatasan mengurangi paralelisme. Login, izin, volume, jaringan dan jadwal tidak menghabiskan kuota. Revisi berubah memerlukan rencana baru.
 
-- [ ] Kembangkan: `/develop Pemulihan gangguan sementara`
+- [ ] /develop Pemulihan gangguan sementara
+    - [ ] Tunggu syarat (AC-5)
+    - [ ] Retry aman (AC-5)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
+
+[Kode](../../packages/bte/) · [Laporan](012-bte-kendali-dan-jadwal/final-report.md)
