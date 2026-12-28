@@ -153,7 +153,9 @@ static bool respond(const char *body) {
 
 int32_t btfs_receive(void) {
     if (copy_busy()) {
-        copy_step();
+        // Allow the native fixture to exercise tab closure between blocks.
+        if (!testing || access("hold-copy", F_OK)) copy_step();
+        else usleep(5000);
         struct pollfd event = { .fd = listener, .events = POLLIN };
         if (poll(&event, 1, 0) == 0) return 0;
     }

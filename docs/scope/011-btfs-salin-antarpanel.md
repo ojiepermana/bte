@@ -34,10 +34,10 @@ Simpan tab, posisi, filter, urutan, pilihan, riwayat navigasi, bookmark dan pasa
 **Done when:** Arah mengikuti panel aktif. Setelah tukar dan buka ulang, keadaan pulih tanpa transfer. Menutup tab tidak membatalkan pekerjaan. Seret dan keyboard membuka pratinjau Salin yang sama.
 
 - [x] Rancang (spec): `/architect Dua panel dan arah pilihan` · [0002](../specs/btfs/0002-salin-antarpanel.md)
-- [ ] /develop Dua panel dan arah pilihan
-    - [ ] Navigasi dan arah (AC-1)
-    - [ ] Masukan dan siklus tab (AC-2)
-- [ ] /check verify
+- [x] /develop Dua panel dan arah pilihan
+    - [x] Navigasi dan arah (AC-1)
+    - [x] Masukan dan siklus tab (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -49,10 +49,10 @@ Pengguna dapat memeriksa akun, arah, jumlah, byte, metode, kebutuhan ruang, nama
 **Done when:** Simulasi tidak menulis. Nilai tak diketahui terlihat. Perubahan material meminta tinjauan baru. Setelah disetujui, satu salinan lokal cocok, sumber tetap utuh dan laci menampilkan hasil per file serta tujuan.
 
 - [x] Rancang (spec): `/architect Simulasi dan salinan lokal BTFS` · [0002](../specs/btfs/0002-salin-antarpanel.md)
-- [ ] /develop Simulasi dan salinan lokal BTFS
-    - [ ] Simulasi dan konfirmasi (AC-3)
-    - [ ] Publikasi dan laci (AC-4)
-- [ ] /check verify
+- [x] /develop Simulasi dan salinan lokal BTFS
+    - [x] Simulasi dan konfirmasi (AC-3)
+    - [x] Publikasi dan laci (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document

@@ -1,3 +1,4 @@
+#include <unistd.h>
 // Operate native controls in the disposable BTFS process, with a local drag
 // fixture. No global event injection or access to another application's UI.
 #import <AppKit/AppKit.h>
@@ -39,7 +40,7 @@ static void advance(void) {
         return;
     }
     if (!window) return;
-    if (phase == 2 || phase == 4) {
+    if (phase == 2 || phase == 4 || phase == 6) {
         id button = findButton(window.contentView, phase == 2 ? @"Batal" : @"Setujui salinan");
         if (!button) return;
         phase++;
@@ -56,6 +57,11 @@ static void advance(void) {
             check(right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
             puts("restored");
             exit(0);
+        }
+        if (getenv("PANEL_CLOSE")) {
+            phase = 6;
+            [[workspace valueForKey:@"transferButton"] performClick:nil];
+            return;
         }
         [findButton(window.contentView, @"Tandai") performClick:nil];
         [findButton(window.contentView, @"Simpan pasangan") performClick:nil];
@@ -76,6 +82,18 @@ static void advance(void) {
         phase++;
         check([left.dataSource tableView:left acceptDrop:(id)drop row:0 dropOperation:0], "drop");
         [drop.draggingPasteboard releaseGlobally];
+    } else if (phase == 7) {
+        if (![[[workspace valueForKey:@"drawer"] string] containsString:@"Menyalin"]) return;
+        check([left selectedRow] >= 0, "active source");
+        NSButton *close = findButton([panes[0] valueForKey:@"view"], @"Tutup tab");
+        check(close != nil, "close button");
+        [close performClick:nil];
+        check(left.selectedRow == -1 && !unlink("hold-copy"), "closed while active");
+        phase++;
+    } else if (phase == 8) {
+        if (![[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"]) return;
+        puts("source tab closed while copying, result verified");
+        exit(0);
     } else if (phase == 5) {
         if (![[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"]) return;
         puts("keyboard cancel, drag confirm, drawer verified");

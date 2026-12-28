@@ -139,7 +139,8 @@ static NSButton *button(NSString *title, id owner, SEL action) {
 }
 - (void)position {
     if (self.updating) return;
-    NSNumber *y = @(self.scroll.contentView.bounds.origin.y);
+    if (NSApp.modalWindow && NSApp.modalWindow != self.owner.window) return;
+    NSNumber *y = @(MAX(0.0, self.scroll.contentView.bounds.origin.y));
     if (![y isEqual:self.tab[@"scroll"]]) {
         self.tab[@"scroll"] = y;
         [self.owner persist];
@@ -358,6 +359,8 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     if (![self.drawer.string isEqual:text]) self.drawer.string = text;
 }
 - (void)review {
+    // Flush deferred navigation before requesting the versioned snapshot.
+    for (Pane *pane in self.sides) [pane position];
     Pane *source = self.sides[[self.state[@"active"] intValue]];
     if (!self.transferButton.enabled || !self.sides[0].complete || !self.sides[1].complete ||
         source.table.selectedRow < 0) {

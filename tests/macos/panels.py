@@ -180,9 +180,25 @@ def native(p):
             p.quit()
 
 
+def close_active(p):
+    source, right, state = fixture(p)
+    (p.root / "hold-copy").touch()
+    with p.worker():
+        request(p, "save", v=0, state=state)
+        env = dict(p.env, DYLD_INSERT_LIBRARIES=str(p.folder / "panels.dylib"), PANEL_CLOSE="1")
+        result = subprocess.run([p.binary], env=env, cwd=p.root, capture_output=True, text=True, timeout=25)
+        require(result.returncode == 0 and "closed while copying" in result.stdout,
+                (result.returncode, result.stderr[:900]))
+        require(len(request(p, "load")["state"]["panels"][0]["tabs"]) == 1, "tab still open")
+        require((right / source.name).read_bytes() == source.read_bytes(), "cancelled")
+        print("AC-2", result.stdout.strip())
+        p.quit()
+
+
 def main(folder):
     subprocess.run(["blood", "build", "btfs.main", "-o", folder / "btfs"], cwd=ROOT, check=True)
     native(Profile(folder, "native"))
+    close_active(Profile(folder, "active"))
     copy_case(Profile(folder, "copy"))
     blocked(Profile(folder, "blocked"))
     contention(Profile(folder, "contention"))
