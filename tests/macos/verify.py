@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 import platform
+import re
 import resource
 import signal
 import sqlite3
@@ -54,6 +55,16 @@ def limit_file_size():
     resource.setrlimit(resource.RLIMIT_FSIZE, (1024, 1024))
 
 
+def verify_dependencies(deps, libs):
+    # The count is the weight of the edge. New probe calls change it.
+    edges = deps.splitlines()
+    linked = libs.splitlines()
+    require(len(edges) == 2 and edges[1] == "skipped=0"
+            and re.fullmatch(r"apps/probe -> packages/bte \([1-9][0-9]*\)", edges[0])
+            and len(linked) == 2 and linked[0].endswith("/probe:")
+            and linked[1].split()[:1] == ["/usr/lib/libSystem.B.dylib"], "unexpected dependency")
+
+
 def verify(folder):
     print(platform.mac_ver()[0], platform.machine(), sqlite3.sqlite_version)
     require(platform.system() == "Darwin" and platform.machine() == "arm64"
@@ -66,11 +77,11 @@ def verify(folder):
     for target in ["probe", "bdsm", "btfs"]:
         print(run("blood", "build", target + ".main", "-o", folder / target))
 
-    deps = run("blood", "map", "--deps", "probe", "bte")
+    deps = run("blood", "map", "--deps", "probe")
     libs = run("otool", "-L", folder / "probe")
     print(deps, libs, sep="\n")
-    require(deps.splitlines() == ["apps/probe -> packages/bte (45)", "skipped=0"]
-            and len(libs.splitlines()) == 2 and "/libSystem." in libs, "unexpected dependency")
+    verify_dependencies(deps, libs)
+    require(run("blood", "map", "--deps", "bte") == "skipped=0", "core dependency")
     failed = subprocess.run([folder / "probe"], cwd=folder, capture_output=True,
                             timeout=10, text=True, preexec_fn=limit_file_size)
     print("limited probe", failed.returncode, failed.stdout.strip())
