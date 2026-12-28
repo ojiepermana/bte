@@ -14,3 +14,9 @@ Pada 10e9ebd, `python3 tools/check.py` dan `BLOOD_NO_VERDICT_CACHE=1 python3 tes
 Developer mereproduksi [BUG-001](bugs/BUG-001.md). Setelah perbaikan, jalur utama membaca input jurnal dan probe standar tetap berjalan. Tidak ada perubahan skema produk atau dependensi.
 
 Developer Sol medium mengulang `python3 tools/check.py bte`, `python3 tests/macos/journal.py` dan input BUG-001 pada 10e9ebd. Ketiganya keluar 0 dengan 18 tes lulus dan urutan byte yang sama.
+
+## Perbaikan setelah review
+
+[BUG-002](bugs/BUG-002.md) dan [BUG-003](bugs/BUG-003.md) ditutup pada 879a85c. Developer Sol medium mengulang `python3 tools/check.py bte` (19/19) dan `python3 tests/macos/journal.py` (0, 0, 72). Keduanya keluar 0. Mutasi AskUser ke Isolate kini menggagalkan tes.
+
+Pada salinan sementara, Leader menjalankan `blood run probe.main -- journal` dengan ukuran nol dan pemeriksaan tambahan. Setelah niat 8 dan kegagalan integritas terkonfirmasi, snapshot urutan 4 meminta isolasi dan rekonsiliasi. Total kosong tidak menghasilkan persentase dan urutan 6 meminta snapshot baru. Keluar 0 dengan `4 0 1 1 9 11 12 8 0 0`.
