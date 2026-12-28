@@ -14,3 +14,7 @@ Pada 7537da7, `python3 tools/check.py bte` keluar 0 dengan 21 tes dan tanpa temu
 Adapter Swift menjalankan protokol referensi secara mandiri. Tes Blood menguji kontrak murni. Keduanya belum terhubung ke worker produk.
 
 Developer Sol high mengulang kedua perintah pada 7537da7. Hasil sama, tanpa perubahan.
+
+## Perbaikan setelah review
+
+Pada 6651d9a, Leader dan Developer Sol medium mengulang kedua perintah di atas. Keduanya keluar 0. Seluruh 21 tes Blood dan keempat kelompok penerimaan macOS lulus. Lihat [pemisah Unicode](bugs/BUG-001.md), [pengisian parsial](bugs/BUG-002.md) dan [hak perbandingan](bugs/BUG-003.md). Setiap regresi gagal sebelum perubahan terkait dan lulus sesudahnya.
