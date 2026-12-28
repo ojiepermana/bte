@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Salinan lokal BTE](docs/scope/007-bte-salin-lokal/final-report.md) melanjutkan bagian yang terbukti utuh setelah proses berhenti. Baca balik berizin memeriksa versi akhir dan mengisolasi isi yang berbeda tanpa menghapus sumber.
+
 * [Reservasi lokal BTE](docs/scope/006-bte-reservasi-dan-konflik/final-report.md) melindungi pembaca, parsial dan nama akhir setelah restart. Adapter macOS menghentikan publikasi jika slot direbut.
 
 * [Daftar contoh BDSM dan BTFS](tests/macos/README.md#daftar-contoh-dan-aksesibilitas) mendukung navigasi keyboard, aksi pembaca layar, dua tema, pembesaran teks dan mode minim gerak. Kedua host hanya merender baris terlihat dan membatasi pembaruan angka.

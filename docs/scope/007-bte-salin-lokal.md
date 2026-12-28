@@ -1,6 +1,6 @@
 # 007 · Salin lokal
 
-**Pemilik** bte · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bte · **Fase** Alur lokal · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena satu salinan harus tetap benar ketika proses dihentikan.
 
@@ -24,12 +24,12 @@ Pengembang dapat menyalin file lokal tanpa UI dan memeriksa hasilnya. Cakupan aw
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Salinan lokal yang dapat dipulihkan | Alur lokal | in-progress |
-| 2 | Bukti integritas per versi akhir | Alur lokal | in-progress |
+| 1 | Salinan lokal yang dapat dipulihkan | Alur lokal | done |
+| 2 | Bukti integritas per versi akhir | Alur lokal | done |
 
 ## Alur lokal
 
-### 1. Salinan lokal yang dapat dipulihkan · in-progress
+### 1. Salinan lokal yang dapat dipulihkan · done
 
 Selesaikan satu rencana nyata dari file lokal sampai hasil akhir menggunakan buffer terbatas dan host tanpa UI.
 
@@ -42,9 +42,9 @@ Selesaikan satu rencana nyata dari file lokal sampai hasil akhir menggunakan buf
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Bukti integritas per versi akhir · in-progress
+### 2. Bukti integritas per versi akhir · done
 
 Pisahkan kelengkapan transport dari bukti isi, termasuk kemungkinan baca balik yang disetujui.
 
@@ -57,4 +57,12 @@ Pisahkan kelengkapan transport dari bukti isi, termasuk kemungkinan baca balik y
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti penyelesaian
+
+[Kebijakan Blood](../../packages/bte/integrity.blood) · [Adapter lokal](../../shared/macos/LocalCopy.swift) · [Host contoh](../../tests/macos/CopyProbe.swift) · [Uji proses](../../tests/macos/local_copy.py)
+
+[Verifikasi](007-bte-salin-lokal/development-report.md) · [Review](007-bte-salin-lokal/review-report.md) · [Penerimaan](007-bte-salin-lokal/test-report.md) · [Laporan akhir](007-bte-salin-lokal/final-report.md)
+
+Bukti mencakup jalur lokal. AT08, AT12 dan TF06 menunggu pengujian produk.
