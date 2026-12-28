@@ -20,3 +20,7 @@ Developer Sol medium memeriksa 758df4e secara independen. Uji standar 128 MiB me
 ## Tindak lanjut review 947f6f0
 
 `python3 tools/check.py bte` dan `python3 tests/macos/local_copy.py` keluar 0. Tiga bukti tanpa waktu, referensi sumber atau versi sah tertahan. Uji SIGKILL pada jam tetap melanjutkan di 16777216 byte. Dengan kenaikan 0,5 detik tiap blok, proses melanjutkan di 4194304 byte. Keduanya memeriksa isi prefiks sebelum menulis sisanya. Pada salinan sementara dengan ambang sengaja diubah menjadi 200 detik, uji timer gagal tepat pada 16777216 alih alih 4194304. [BUG-002](bugs/BUG-002.md) tertutup.
+
+## Regresi probe
+
+Tester pertama meluluskan empat perintah pada a582ffb dan workspace.py lulus pada dua salinan. Pemeriksaan tambahan verify.py gagal karena hitungan lama. [BUG-003](bugs/BUG-003.md) menjelaskan perbedaan. Sesudah koreksi, `python3 tests/macos/verify.py` keluar 0 dengan 27 lulus termasuk 26 dari cache, 45 referensi, skipped=0, restart 101 dan 202 serta dua AX complete.
