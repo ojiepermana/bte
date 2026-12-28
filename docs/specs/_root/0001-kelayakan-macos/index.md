@@ -1,7 +1,7 @@
 # 0001. Kelayakan Blood pada Mac
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

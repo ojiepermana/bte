@@ -1,6 +1,6 @@
 # 001 · Kelayakan macOS
 
-**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena tiga teknologi perlu bekerja pada mesin yang sama.
 
@@ -20,12 +20,12 @@ Pengembang dapat menilai apakah satu workspace Blood bisa menghasilkan dua deskt
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Kelayakan Blood pada Apple Silicon | Fondasi | in-progress |
-| 2 | Batas integrasi native pada Mac | Fondasi | in-progress |
+| 1 | Kelayakan Blood pada Apple Silicon | Fondasi | done |
+| 2 | Batas integrasi native pada Mac | Fondasi | done |
 
 ## Fondasi
 
-### 1. Kelayakan Blood pada Apple Silicon · in-progress
+### 1. Kelayakan Blood pada Apple Silicon · done
 
 Nilai Blood Lang, Blood UI untuk desktop dan SQLite 3 dengan satu versi toolchain. macOS 15+ adalah usulan mesin pengembangan, batas OS pengguna masih terbuka.
 
@@ -38,9 +38,9 @@ Nilai Blood Lang, Blood UI untuk desktop dan SQLite 3 dengan satu versi toolchai
 - [x] Verify it: /check verify Kelayakan Blood pada Apple Silicon
 - [x] Review it (fresh model): /check review Kelayakan Blood pada Apple Silicon
 - [x] Test it: /test Kelayakan Blood pada Apple Silicon
-- [ ] Document it: /document Kelayakan Blood pada Apple Silicon
+- [x] Document it: /document Kelayakan Blood pada Apple Silicon
 
-### 2. Batas integrasi native pada Mac · in-progress
+### 2. Batas integrasi native pada Mac · done
 
 Kenali batas pemanggilan fungsi native melalui FFI sebelum transfer nyata. Pilihan backend masih terbuka.
 
@@ -53,4 +53,8 @@ Kenali batas pemanggilan fungsi native melalui FFI sebelum transfer nyata. Pilih
 - [x] Verify it: /check verify Batas integrasi native pada Mac
 - [x] Review it (fresh model): /check review Batas integrasi native pada Mac
 - [x] Test it: /test Batas integrasi native pada Mac
-- [ ] Document it: /document Batas integrasi native pada Mac
+- [x] Document it: /document Batas integrasi native pada Mac
+
+## Bukti
+
+[Desktop BDSM](../../apps/bdsm/main.blood) · [Desktop BTFS](../../apps/btfs/main.blood) · [Konsumen](../../apps/probe/main.blood) · [Uji](../../tests/macos/README.md) · [Laporan](001-root-kelayakan-macos/final-report.md)
