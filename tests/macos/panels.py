@@ -129,13 +129,14 @@ def migration(p):
     with p.worker():
         p.quit()
     with closing(sqlite3.connect(p.db)) as db, db:
-        db.executescript("DROP TABLE local_copies; DROP TABLE workspace; PRAGMA user_version=2;")
+        db.executescript("DROP TABLE probes; DROP TABLE roots; DROP VIEW blocked_access; DROP TRIGGER version_alias;"
+                         "DROP TABLE local_copies; DROP TABLE workspace; PRAGMA user_version=2;")
         key = db.execute("SELECT profile_key FROM settings").fetchone()
     with p.worker():
-        require(p.query("PRAGMA user_version") == [(3,)] and p.query("SELECT profile_key FROM settings") == [key],
+        require(p.query("PRAGMA user_version") == [(4,)] and p.query("SELECT profile_key FROM settings") == [key],
                 "profile not preserved")
         p.quit()
-    print("v2 to v3 preserved existing profile")
+    print("v2 to v4 preserved existing profile")
 
 
 def interrupted(p):

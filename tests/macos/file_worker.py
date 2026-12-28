@@ -147,9 +147,9 @@ def concurrent_launch(p):
     p.integrity()
     tables = {row[0] for row in p.query("SELECT name FROM sqlite_schema WHERE type='table'")}
     required = set("settings connections accounts destinations transfers segments artifacts profiles simulations approvals batches navigation "
-                   "plans jobs parts intents proofs reservations cleanup history events".split())
+                   "plans jobs parts intents proofs reservations cleanup history events roots probes".split())
     require(required <= tables, ("missing tables", required - tables))
-    print("AC-3 schema v3 tables", len(tables))
+    print("AC-3 schema v4 tables", len(tables))
 
 
 def wait_stopped(child):
@@ -184,7 +184,7 @@ def seed(p, legacy=False):
     with closing(sqlite3.connect(p.db)) as db, db:
         db.execute("PRAGMA foreign_keys=ON")
         db.executescript("""
-            INSERT INTO connections VALUES(1,'invalid.example','a','read',1,'test',1,100);
+            INSERT INTO connections VALUES(1,'local','a','read',1,'local',1,100);
             INSERT INTO connections VALUES(2,'local','b','write',1,'local',3,101);
             INSERT INTO navigation VALUES(1,1,1,'tab','/private/sensitive',100,1);
             INSERT INTO navigation VALUES(2,2,2,'tab','/destination',101,1);
@@ -204,6 +204,7 @@ def seed(p, legacy=False):
                         for key, access in claim["rights"].items()])
         db.execute("INSERT INTO history VALUES(1,1,'masked',7,100,1,1,NULL)")
         if legacy:
+            db.executescript("DROP TABLE probes; DROP TABLE roots; DROP VIEW blocked_access; DROP TRIGGER version_alias;")
             db.execute("DROP TRIGGER record_transfer")
             db.execute("DROP TABLE events")
             db.execute("DROP TABLE workspace")
@@ -381,10 +382,10 @@ def migration(p, stage):
         status = fields(p.client("--status", "7"))
         require(status["mode"] == "ready" and not marker.exists(), status)
         p.quit()
-    require(p.query("PRAGMA user_version") == [(3,)], "wrong schema")
+    require(p.query("PRAGMA user_version") == [(4,)], "wrong schema")
     require(p.query("SELECT count(*) FROM history") == [(1,)], "lost history")
     p.integrity()
-    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v3")
+    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v4")
 
 
 def failed_upgrade(p):

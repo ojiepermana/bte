@@ -111,3 +111,26 @@ static const char schema3[] =
     "CREATE TABLE local_copies(token TEXT PRIMARY KEY,plan TEXT NOT NULL,"
     " result TEXT NOT NULL,digest TEXT,claims TEXT) STRICT;"
     "PRAGMA user_version=3;";
+
+static const char schema4[] =
+    "CREATE TABLE roots(path TEXT,version INTEGER CHECK(version>0),device INTEGER NOT NULL,"
+    "inode INTEGER NOT NULL,uid INTEGER NOT NULL,alias TEXT NOT NULL,production INTEGER NOT NULL CHECK(production IN (0,1)),"
+    "writable INTEGER NOT NULL CHECK(writable IN (0,1)),online INTEGER NOT NULL CHECK(online IN (0,1)),changed INTEGER NOT NULL DEFAULT(unixepoch()),"
+    "PRIMARY KEY(path,version)) STRICT;"
+    "CREATE TABLE probes(id INTEGER PRIMARY KEY,path TEXT NOT NULL,version INTEGER NOT NULL,"
+    "observed INTEGER NOT NULL DEFAULT(unixepoch()),report TEXT NOT NULL,residue TEXT,"
+    "FOREIGN KEY(path,version) REFERENCES roots(path,version)) STRICT;"
+    "CREATE INDEX probe_history ON probes(path,version,id);"
+    // Legacy plans lack physical root proofs and interactive production consent.
+    "CREATE VIEW blocked_access AS SELECT t.id FROM transfers t JOIN batches b ON t.batch=b.id"
+    " JOIN approvals a ON b.approval=a.id JOIN simulations s ON a.simulation=s.id"
+    " JOIN profiles p ON s.profile=p.id AND s.version=p.version"
+    " JOIN connections src ON src.id=p.source JOIN connections dst ON dst.id=p.target"
+    " WHERE t.operation!='copy' OR src.mode NOT IN('read','write') OR dst.mode!='write'"
+    " OR src.capabilities<0 OR dst.capabilities<0 OR (src.capabilities & 1)!=1 OR (dst.capabilities & 2)!=2"
+    " OR src.environment!='local' OR dst.environment!='local'"
+    " OR dst.endpoint!='local' OR src.endpoint!='local'"
+    " OR EXISTS(SELECT 1 FROM roots);"
+    "CREATE TRIGGER version_alias BEFORE UPDATE OF alias ON connections WHEN NEW.version<=OLD.version"
+    " BEGIN SELECT RAISE(ABORT,'new alias version required'); END;"
+    "PRAGMA user_version=4;";

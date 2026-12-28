@@ -32,6 +32,44 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     return [NSButton buttonWithTitle:title target:owner action:action];
 }
 
+static NSString *badge(NSDictionary *p) {
+    if (p[@"error"]) return @"Tidak tersedia";
+    if (!p[@"root"]) return @"Manual tanpa profil";
+    return [NSString stringWithFormat:@"%@%@ · %@ · v%@%@",
+        [p[@"production"] boolValue] ? @"⚠ Produksi · " : @"", p[@"alias"],
+        [p[@"writable"] boolValue] ? @"Baca dan tulis" : @"Baca saja", p[@"version"],
+        [p[@"online"] boolValue] ? @"" : @" · Offline"];
+}
+
+static NSTextField *field(NSString *label) {
+    NSTextField *text = [NSTextField textFieldWithString:@""];
+    text.placeholderString = label;
+    text.accessibilityLabel = label;
+    return text;
+}
+
+static BOOL approve(NSAlert *alert, NSDictionary *profile, NSMutableDictionary *request) {
+    NSTextField *alias = field(@"Ketik alias"), *count = field(@"Ketik jumlah item");
+    if ([profile[@"production"] boolValue]) {
+        NSStackView *form = stack(@[alias,count],YES);
+        form.frame = NSMakeRect(0,0,300,56);
+        alert.accessoryView = form;
+    }
+    if ([alert runModal] != NSAlertSecondButtonReturn) return NO;
+    request[@"alias"] = alias.stringValue;
+    request[@"count"] = count.stringValue;
+    return YES;
+}
+
+static NSString *report(NSDictionary *p) {
+    NSString *time = p[@"time"] ? [NSDateFormatter localizedStringFromDate:
+        [NSDate dateWithTimeIntervalSince1970:[p[@"time"] doubleValue]]
+        dateStyle:NSDateFormatterMediumStyle timeStyle:NSDateFormatterMediumStyle] : @"Belum diuji";
+    return [NSString stringWithFormat:@"%@ · UID %@\n%@\n%@\n%@%@",
+        badge(p),p[@"uid"],p[@"root"] ?: @"Lokasi lokal",time,p[@"report"] ?: @"",
+        p[@"residue"] ? [NSString stringWithFormat:@"\nPeriksa sisa %@ di akar sebelum membersihkan secara manual.",p[@"residue"]] : @""];
+}
+
 @class Pane;
 @interface Workspace : NSObject <NSWindowDelegate>
 @property NSMutableDictionary *state;
@@ -159,6 +197,60 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(position) object:nil];
     [self performSelector:@selector(position) withObject:nil afterDelay:0.15 inModes:@[NSRunLoopCommonModes]];
 }
+- (void)connection {
+    NSString *path = self.tab[@"dir"];
+    NSDictionary *p = call(@{@"op":@"connection",@"path":path});
+    if (p[@"error"]) { self.owner.notice.stringValue = p[@"error"]; return; }
+    NSAlert *alert = [NSAlert new];
+    alert.messageText = @"Koneksi lokal";
+    alert.informativeText = report(p);
+    NSTextField *alias = field(@"Alias lokasi");
+    alias.stringValue = p[@"alias"] ?: path.lastPathComponent;
+    NSButton *prod = [NSButton checkboxWithTitle:@"Produksi" target:nil action:nil];
+    NSButton *write = [NSButton checkboxWithTitle:@"Izinkan tulis" target:nil action:nil];
+    NSButton *online = [NSButton checkboxWithTitle:@"Tersambung" target:nil action:nil];
+    prod.state = [p[@"production"] boolValue];
+    write.enabled = p[@"root"] != nil;
+    write.state = write.enabled && [p[@"writable"] boolValue];
+    online.state = [p[@"online"] boolValue];
+    NSStackView *form = stack(@[alias,prod,write,online],YES);
+    form.frame = NSMakeRect(0,0,320,120);
+    alert.accessoryView = form;
+    [alert addButtonWithTitle:@"Batal"];
+    [alert addButtonWithTitle:@"Simpan"];
+    if (p[@"root"] && online.state) {
+        [alert addButtonWithTitle:@"Uji koneksi"];
+        if (write.state) [alert addButtonWithTitle:@"Uji tulis…"];
+    }
+    NSInteger choice = [alert runModal] - NSAlertFirstButtonReturn;
+    if (choice < 1 || choice > 3) return;
+    NSMutableDictionary *request = [@{@"path":p[@"root"] ?: path, @"uid":p[@"uid"], @"version":p[@"version"],
+        @"name":[path isEqual:p[@"root"]] ? self.tab[@"choice"] : @""} mutableCopy];
+    if (choice == 1) {
+        [request addEntriesFromDictionary:@{@"op":@"configure",@"kind":@"local",@"alias":alias.stringValue,
+            @"production":@(prod.state == NSControlStateValueOn),@"online":@(online.state == NSControlStateValueOn),
+            @"writable":@(write.state == NSControlStateValueOn && (!prod.state || [p[@"production"] boolValue]))}];
+    } else if (choice == 2) request[@"op"] = @"probe";
+    else {
+        request[@"op"] = @"trial";
+        NSDictionary *plan = call(request);
+        if (!plan[@"token"]) { self.owner.notice.stringValue = plan[@"error"]; return; }
+        NSAlert *confirm = [NSAlert new];
+        confirm.messageText = @"Uji tulis · 1 item";
+        confirm.informativeText = [NSString stringWithFormat:@"%@\n%@\nBuat file unik, lanjutkan, baca balik dan hapus file tes.",
+                                   badge(plan[@"profile"]),p[@"root"]];
+        [confirm addButtonWithTitle:@"Batal"];
+        [confirm addButtonWithTitle:@"Setujui uji tulis"];
+        if (!approve(confirm,plan[@"profile"],request)) return;
+        [request addEntriesFromDictionary:@{@"op":@"writeTest",@"approved":@YES,@"token":plan[@"token"]}];
+    }
+    NSDictionary *answer = call(request);
+    [self.owner refresh];
+    NSAlert *result = [NSAlert new];
+    result.messageText = answer[@"error"] ?: (choice == 1 ? @"Koneksi tersimpan" : @"Hasil uji akses");
+    result.informativeText = answer[@"error"] ? @"Tinjau ulang sebelum mencoba lagi." : report(answer);
+    [result runModal];
+}
 - (void)render {
     [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(position) object:nil];
     self.updating = YES;
@@ -171,13 +263,14 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     [self.marks removeAllItems];
     [self.marks addItemWithTitle:@"Bookmark"];
     [self.marks addItemsWithTitles:self.owner.state[@"marks"]];
-    self.location.stringValue = tab[@"dir"];
+    NSDictionary *profile = call(@{@"op":@"connection",@"path":tab[@"dir"]});
+    self.location.stringValue = [NSString stringWithFormat:@"%@ · %@",badge(profile),tab[@"dir"]];
     self.location.toolTip = tab[@"dir"];
     self.order.title = [tab[@"reverse"] boolValue] ? @"Z → A" : @"A → Z";
     if (![self.filter.stringValue isEqual:tab[@"filter"]]) self.filter.stringValue = tab[@"filter"];
-    NSArray *items = [NSFileManager.defaultManager contentsOfDirectoryAtPath:tab[@"dir"] error:nil];
+    NSArray *items = [profile[@"online"] boolValue] ? [NSFileManager.defaultManager contentsOfDirectoryAtPath:tab[@"dir"] error:nil] : nil;
     self.complete = items != nil;
-    if (!items) self.location.stringValue = [@"Daftar belum lengkap · " stringByAppendingString:tab[@"dir"]];
+    if (!items) self.location.stringValue = [@"Daftar belum lengkap · " stringByAppendingString:self.location.stringValue];
     if ([tab[@"filter"] length]) items = [items filteredArrayUsingPredicate:
         [NSPredicate predicateWithBlock:^BOOL(NSString *name, __unused NSDictionary *bindings) {
             return [name localizedCaseInsensitiveContainsString:tab[@"filter"]];
@@ -299,7 +392,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
                         button(@"Tutup tab", self, @selector(closeTab))], NO),
                     stack(@[back, forward, button(@"Naik", self, @selector(up)),
                         button(@"Folder…", self, @selector(choose)), button(@"Muat ulang", self, @selector(reload))], NO),
-                    _location, stack(@[_filter, _order, _marks, button(@"Tandai", self, @selector(bookmark))], NO),
+                    stack(@[button(@"Koneksi…", self, @selector(connection)), _location], NO), stack(@[_filter, _order, _marks, button(@"Tandai", self, @selector(bookmark))], NO),
                     _scroll], YES);
     [_view.widthAnchor constraintGreaterThanOrEqualToConstant:420].active = YES;
     return self;
@@ -413,7 +506,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     NSAlert *alert = [NSAlert new];
     alert.messageText = [p[@"side"] boolValue] ? @"Salin ke kiri" : @"Salin ke kanan";
     alert.informativeText = [NSString stringWithFormat:
-        @"Lokal · UID %@ · Manual tanpa profil\n%@/%@\n→ %@/%@\n\n"
+        @"Lokal · UID %@ · %@ → %@\n%@/%@\n→ %@/%@\n\n"
         "Pilihan lengkap · 1 file · %@ byte · 0 folder · 0 dikecualikan\n"
         "1 tujuan wajib · 1 baru · 0 dilewati · %lu konflik\n"
         "Simpan dengan nama baru · tanpa timpa atau hapus · sumber tetap\n"
@@ -422,12 +515,14 @@ static NSButton *button(NSString *title, id owner, SEL action) {
         "1 tulis, 2 baca termasuk baca balik SHA256 · tanpa staging tambahan\n"
         "Jaringan 0 byte · API 0 · biaya lokal belum diketahui\n"
         "Laptop tetap aktif · tanpa jadwal, batas laju atau lanjut otomatis\n%@",
-        p[@"uid"],p[@"from"],p[@"name"],p[@"to"],p[@"result"],p[@"size"],
+        p[@"uid"],badge(p[@"sourcePolicy"]),badge(p[@"targetPolicy"]),p[@"from"],p[@"name"],p[@"to"],p[@"result"],p[@"size"],
         (unsigned long)[p[@"conflicts"] count],p[@"size"],reply[@"free"],reply[@"error"] ?: @""];
     [alert addButtonWithTitle:@"Batal"];
     if (reply[@"token"]) [alert addButtonWithTitle:@"Setujui salinan"];
-    if ([alert runModal] != NSAlertSecondButtonReturn || !reply[@"token"]) return;
-    NSDictionary *answer = call(@{@"op":@"confirm", @"token":reply[@"token"], @"v":self.version});
+    if (!reply[@"token"]) { [alert runModal]; return; }
+    NSMutableDictionary *request = [@{@"op":@"confirm", @"token":reply[@"token"], @"v":self.version} mutableCopy];
+    if (!approve(alert,p[@"targetPolicy"],request)) return;
+    NSDictionary *answer = call(request);
     self.notice.stringValue = answer[@"error"] ?: @"Lihat hasil di laci.";
     [self tick];
 }

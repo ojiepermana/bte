@@ -50,7 +50,7 @@ int main(void) {
         if (keychain(SAVE, @"7-fixture", [NSData dataWithBytes:"a" length:1]) ||
             keychain(ACCESS, @"7-fixture", nil) || keychain(DISCONNECT, @"7-fixture", nil) ||
             calls != 15) return 4;
-        if (sqlite3_open(":memory:", &store) || !execute(schema1) || !execute(schema2) ||
+        if (sqlite3_open(":memory:", &store) || !execute(schema1) || !execute(schema2) || !execute(schema3) || !execute(schema4) ||
             !execute("INSERT INTO connections VALUES(1,'example.invalid','a','read',1,'test',0,1);"
                      "INSERT INTO accounts(id,connection,alias) VALUES(7,1,'test');"
                      "CREATE TEMP TRIGGER reject_save BEFORE UPDATE ON accounts "

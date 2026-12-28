@@ -40,7 +40,8 @@ static bool compatible(sqlite3 *db, int version) {
     bool ok = false;
     if (sqlite3_open(":memory:", &model) || sqlite3_exec(model, schema1, NULL, NULL, NULL) ||
         (version >= 2 && sqlite3_exec(model, schema2, NULL, NULL, NULL)) ||
-        (version == 3 && sqlite3_exec(model, schema3, NULL, NULL, NULL)) ||
+        (version >= 3 && sqlite3_exec(model, schema3, NULL, NULL, NULL)) ||
+        (version >= 4 && sqlite3_exec(model, schema4, NULL, NULL, NULL)) ||
         sqlite3_prepare_v2(model, catalog, -1, &expected, NULL) ||
         sqlite3_prepare_v2(db, catalog, -1, &source, NULL)) goto out;
     int rc;
@@ -140,7 +141,7 @@ int start_store(bool login) {
     if (sqlite3_open_v2("btfs.sqlite", &store, flags, NULL) ||
         !execute("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA foreign_keys=ON;")) return 0;
     Number version = scalar("PRAGMA user_version");
-    if (!fresh && ((version != 1 && version != 2 && version != 3) || !compatible(store, (int)version))) return 0;
+    if (!fresh && ((version != 1 && version != 2 && version != 3 && version != 4) || !compatible(store, (int)version))) return 0;
     if (login && scalar("SELECT login FROM settings") != 1) return -1;
     struct stat st;
     if ((mkdir("staging", 0700) && errno != EEXIST) || lstat("staging", &st) ||
@@ -165,9 +166,11 @@ int start_store(bool login) {
             test_stop("commit");
         }
     }
-    if (version != 3 && !compatible(store, 2)) return 0;
-    if (version != 3 && (!execute("BEGIN IMMEDIATE") || !execute(schema3) || !execute("COMMIT"))) return 0;
-    if (!compatible(store, 3) || !reconcile()) return 0;
+    if (version < 3 && !compatible(store, 2)) return 0;
+    if (version < 3 && (!execute("BEGIN IMMEDIATE") || !execute(schema3) || !execute("COMMIT"))) return 0;
+    if (version < 4 && (!compatible(store, 3) || !execute("BEGIN IMMEDIATE") ||
+        !execute(schema4) || !execute("COMMIT"))) return 0;
+    if (!compatible(store, 4) || !reconcile()) return 0;
     if (guarded && (unlink(pending) || !sync_item("."))) return 0;
     return 1;
 }
@@ -179,8 +182,8 @@ static const char *update_state(Number id, bool pause) {
         id, pause ? "'queued','active'" : "'paused'");
     if (!execute("BEGIN IMMEDIATE")) return "save-failed";
     if (!pause) {
-        char check[128];
-        snprintf(check, sizeof check, "SELECT count(*) FROM unauthorized WHERE id=%lld", id);
+        char check[200];
+        snprintf(check, sizeof check, "SELECT count(*) FROM (SELECT id FROM unauthorized UNION SELECT id FROM blocked_access) WHERE id=%lld", id);
         Number denied = scalar(check);
         if (denied != 0) {
             if (!execute("ROLLBACK") || denied < 0) return "save-failed";

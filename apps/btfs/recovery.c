@@ -179,6 +179,8 @@ bool reconcile(void) {
         "UPDATE accounts SET connected=0 WHERE id IN (SELECT id FROM unavailable_keys);"
         "DROP TABLE temp.unavailable_keys;"
         "UPDATE local_copies SET result='Periksa hasil setelah interupsi' WHERE result='Menyalin';"
+        "UPDATE transfers SET state='waiting',reason='approval',version=version+1"
+        " WHERE state IN ('queued','active') AND id IN (SELECT id FROM blocked_access);"
         "UPDATE transfers SET generation=generation+1 WHERE state IN ('queued','active');"
         "UPDATE transfers SET state='waiting', reason='login', version=version+1 "
         "WHERE state IN ('queued','active') AND account IN (SELECT id FROM accounts WHERE connected=0);"

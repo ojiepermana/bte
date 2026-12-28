@@ -15,7 +15,7 @@ static CC_SHA256_CTX hash;
 static NSString *expected;
 static Number offset;
 
-static BOOL sql(sqlite3 *db, const char *format, ...) {
+BOOL sql(sqlite3 *db, const char *format, ...) {
     va_list args;
     va_start(args, format);
     char *statement = sqlite3_vmprintf(format, args);
@@ -84,13 +84,13 @@ static BOOL valid(id state) {
     return YES;
 }
 
-static int directory_fd(NSString *path) {
+int directory_fd(NSString *path) {
     if (![path hasPrefix:@"/"] || [path containsString:@"//"]) return -1;
     int fd = open("/", O_RDONLY | O_DIRECTORY | O_CLOEXEC);
     for (NSString *component in path.pathComponents) {
         if ([component isEqual:@"/"]) continue;
         if ([component isEqual:@"."] || [component isEqual:@".."]) { close(fd); return -1; }
-        int child = openat(fd, component.fileSystemRepresentation, O_RDONLY | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
+        int child = openat(fd, component.fileSystemRepresentation, O_SEARCH | O_DIRECTORY | O_NOFOLLOW | O_CLOEXEC);
         close(fd);
         if (child < 0) return -1;
         fd = child;
@@ -111,7 +111,7 @@ static NSArray *revision(struct stat st) {
 
 // Enumerate the pinned directory, including on case sensitive volumes.
 // Two equivalent entries are ambiguous. Never choose between them.
-static NSDictionary *entries(int fd) {
+NSDictionary *entries(int fd) {
     int scan = openat(fd, ".", O_RDONLY | O_DIRECTORY);
     if (scan < 0) return nil;
     DIR *stream = fdopendir(scan);
@@ -149,6 +149,9 @@ static NSDictionary *inspect(NSDictionary *layout, Number version, int src, int 
     if (fstat(src, &from) || fstat(dst, &to) ||
         fstatat(src, name.fileSystemRepresentation, &item, AT_SYMLINK_NOFOLLOW) || !S_ISREG(item.st_mode)) return nil;
     *problem = @"Izin baca sumber atau tulis tujuan tidak tersedia.";
+    NSDictionary *sourcePolicy = policy(src), *targetPolicy = policy(dst);
+    if (![sourcePolicy[@"online"] boolValue] || ![targetPolicy[@"online"] boolValue] ||
+        ![targetPolicy[@"writable"] boolValue]) return nil;
     *file = openat(src, name.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
     if (*file < 0 || fstat(*file, &item) || !S_ISREG(item.st_mode) || faccessat(dst, ".", W_OK | X_OK, 0)) return nil;
     *problem = @"Daftar tujuan belum lengkap.";
@@ -186,6 +189,9 @@ static NSDictionary *inspect(NSDictionary *layout, Number version, int src, int 
     *problem = *freeBytes < item.st_size ? @"Ruang tujuan kurang." : nil;
     return @{@"from":tab[@"dir"], @"to":dest, @"name":name, @"result":result, @"size":@(item.st_size),
              @"side":@(side), @"version":@(version), @"source":revision(item), @"conflicts":conflicts,
+             @"sourceChange":@[@(from.st_ctimespec.tv_sec),@(from.st_ctimespec.tv_nsec)],
+             @"targetChange":@[@(to.st_ctimespec.tv_sec),@(to.st_ctimespec.tv_nsec)],
+             @"sourcePolicy":sourcePolicy, @"targetPolicy":targetPolicy,
              @"leftID":identity(from), @"rightID":identity(to), @"uid":@(geteuid())};
 }
 
@@ -267,6 +273,19 @@ static void finish(NSString *message, BOOL verified) {
     reserved = NO;
 }
 
+static BOOL authorized(void) {
+    int src = directory_fd(running[@"from"]), dst = directory_fd(running[@"to"]);
+    struct stat a,b;
+    BOOL ok = src >= 0 && dst >= 0 && !fstat(src,&a) && !fstat(dst,&b) &&
+        [identity(a) isEqual:running[@"leftID"]] && [identity(b) isEqual:running[@"rightID"]] &&
+        !faccessat(src,[running[@"name"] fileSystemRepresentation],R_OK,0) &&
+        !faccessat(dst,".",W_OK | X_OK,0) &&
+        [running[@"sourcePolicy"] isEqual:policy(src)] && [running[@"targetPolicy"] isEqual:policy(dst)];
+    if (src >= 0) close(src);
+    if (dst >= 0) close(dst);
+    return ok;
+}
+
 static BOOL stable(void) {
     int src = directory_fd(running[@"from"]), dst = directory_fd(running[@"to"]);
     struct stat a, b, file, part, opened;
@@ -295,6 +314,10 @@ bool copy_busy(void) { return running != nil; }
 
 void copy_step(void) {
     @autoreleasepool {
+        if (!authorized()) {
+            finish(@"Menunggu akun dan izin yang sama. Periksa bagian sebelum meninjau ulang.", NO);
+            return;
+        }
         static unsigned char block[1 << 20];
         static NSArray *written;
         Number left = [running[@"size"] longLongValue] - offset;
@@ -346,6 +369,8 @@ static NSDictionary *handle(NSDictionary *request) {
     NSDictionary *invalid = @{@"error":@"Tinjau ulang. Pilihan, hak atau file berubah."};
     if (![request isKindOfClass:NSDictionary.class]) return invalid;
     id op = request[@"op"];
+    if ([@[@"connection", @"configure", @"probe", @"trial", @"writeTest"] containsObject:op ?: @""])
+        return connection_request(request);
     Number v = scalar("SELECT coalesce(max(version),0) FROM workspace");
     if (v < 0) return invalid;
     if ([op isEqual:@"load"]) {
@@ -369,7 +394,10 @@ static NSDictionary *handle(NSDictionary *request) {
         sqlite3_finalize(row);
         return @{@"lines":lines};
     }
-    if (![@(v) isEqual:request[@"v"]]) return invalid;
+    if (![@(v) isEqual:request[@"v"]]) {
+        if ([op isEqual:@"confirm"]) preview = nil;
+        return invalid;
+    }
     if ([op isEqual:@"save"]) {
         NSDictionary *layout = request[@"state"];
         if (!valid(layout)) return invalid;
@@ -382,7 +410,10 @@ static NSDictionary *handle(NSDictionary *request) {
     BOOL confirm = [op isEqual:@"confirm"];
     if (running) return @{@"error":@"Tunggu salinan aktif selesai."};
     if (confirm && (!preview || ![ticket isEqual:request[@"token"]] ||
-        NSProcessInfo.processInfo.systemUptime >= expiry)) return invalid;
+        NSProcessInfo.processInfo.systemUptime >= expiry || !consent(preview[@"targetPolicy"],request))) {
+        preview = nil;
+        return invalid;
+    }
     if (!confirm && ![op isEqual:@"preview"]) return invalid;
     NSDictionary *previous = preview;
     preview = nil;
@@ -418,7 +449,7 @@ static NSDictionary *handle(NSDictionary *request) {
     folder = dst;
     partName = [NSString stringWithFormat:@".btfs-%@.part", ticket];
     sqlite3 *db = copy_registry(true);
-    reserved = reserve(db);
+    reserved = authorized() && reserve(db);
     sqlite3_close(db);
     if (!reserved) {
         finish(@"Ditahan. Periksa reservasi dan bagian.", NO);
