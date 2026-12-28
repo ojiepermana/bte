@@ -111,6 +111,7 @@ def verify(folder):
 
 if __name__ == "__main__":
     os.environ["BDSM_DEMO"] = "1"
+    os.environ["BTFS_DEMO"] = "1"
     with tempfile.TemporaryDirectory() as directory:
         verify(Path(directory))
     print(run(sys.executable, ROOT / "tests/macos/journal.py"))

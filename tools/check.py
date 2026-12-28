@@ -26,9 +26,7 @@ def check(target, folder):
             if target == "workspace":
                 shutil.copyfile(ROOT / "workspace.blood", cwd / "workspace.blood")
             else:
-                members = [f"apps/{target}", "shared/desktop"]
-                if target == "bdsm":
-                    members.append("packages/bte")
+                members = [f"apps/{target}", "shared/desktop", "packages/bte"]
                 (cwd / "workspace.blood").write_text(
                     'Workspace { toolchain: "0.0.23"\n'
                     f'    members: {json.dumps(members)}\n}}\n')

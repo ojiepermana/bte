@@ -2,7 +2,19 @@ Package {
     name: "btfs"
     entry: "btfs.main"
     deps: [
+        Dep { name: "bte" }
         Dep { name: "desktop", allow_ffi: true }
         Dep { name: "ui", source: .Blood, allow_ffi: true, allow_callbacks: ["blood_ui_live_relayout_cb"] }
+        Dep { name: "ui.app", source: .Blood, allow_ffi: true }
     ]
+    ffi: Ffi {
+        symbols: ["btfs_role", "btfs_listen", "btfs_restore", "btfs_receive",
+                  "btfs_reply", "btfs_stop", "btfs_client", "btfs_field"]
+        macos: Link {
+            c_sources: ["worker.c", "store.c", "recovery.c", "rights.m", "access.m"]
+            libs: ["sqlite3"]
+            c_flags: ["-fobjc-arc"]
+            frameworks: ["Foundation", "Security", "LocalAuthentication"]
+        }
+    }
 }
