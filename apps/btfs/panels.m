@@ -5,6 +5,7 @@ static NSDictionary *call(NSDictionary *request) {
     NSData *json = [NSJSONSerialization dataWithJSONObject:request options:0 error:nil];
     char reply[65536];
     int n = panel_exchange(json.bytes, json.length, reply);
+    if (n == -12 || n == -2) return @{@"session":@(n == -12 ? 12 : 1), @"error":@"Sesi berakhir."};
     if (n > 0) {
         NSData *data = [NSData dataWithBytes:reply length:n];
         id result = [NSJSONSerialization JSONObjectWithData:data options:NSJSONReadingMutableContainers error:nil];
@@ -42,6 +43,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
 @property NSButton *transferButton;
 @property NSPopUpButton *favorites;
 @property NSTimer *timer;
+@property int sessionEnd;
 - (void)refresh;
 - (void)persist;
 - (void)direction;
@@ -381,6 +383,13 @@ static NSButton *button(NSString *title, id owner, SEL action) {
 }
 - (void)tick {
     NSDictionary *reply = call(@{@"op":@"drawer"});
+    if (reply[@"session"]) self.sessionEnd = [reply[@"session"] intValue];
+    if (self.sessionEnd) {
+        // Cancel nested pickers and approval cards first. The next tick
+        // then ends the outer panel without sending another mutation.
+        if (NSApp.modalWindow) [NSApp abortModal];
+        return;
+    }
     NSString *text = [reply[@"lines"] componentsJoinedByString:@"\n"];
     if (reply[@"error"]) text = reply[@"error"];
     if (![text length]) text = @"Belum ada salinan lokal.";
@@ -429,7 +438,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
 - (int)run {
     NSDictionary *reply = call(@{@"op":@"load"});
     self.version = reply[@"v"];
-    if (!self.version) return 1;
+    if (!self.version) return reply[@"session"] ? [reply[@"session"] intValue] : 1;
     self.state = reply[@"state"];
     if (!self.state) {
         NSMutableArray *panels = [NSMutableArray new];
@@ -478,6 +487,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
         [content.bottomAnchor constraintEqualToAnchor:root.bottomAnchor constant:-16]]];
     [self refresh];
     [self tick];
+    if (self.sessionEnd) return self.sessionEnd;
     [self.window center];
     [self.window layoutIfNeeded];
     [split setPosition:split.bounds.size.width/2 ofDividerAtIndex:0];
@@ -486,7 +496,7 @@ static NSButton *button(NSString *title, id owner, SEL action) {
     [NSApp runModalForWindow:self.window];
     [self.timer invalidate];
     [self.window orderOut:nil];
-    return 0;
+    return self.sessionEnd;
 }
 @end
 

@@ -197,9 +197,40 @@ def close_active(p):
         p.quit()
 
 
+def session(p, replace):
+    _, _, state = fixture(p)
+    env = dict(p.env, DYLD_INSERT_LIBRARIES=str(p.folder / "panels.dylib"), PANEL_SESSION="1")
+    if replace:
+        env["PANEL_REPLACED"] = "1"
+    with p.worker() as original:
+        v = request(p, "save", v=0, state=state)["v"]
+        window = subprocess.Popen([p.binary], env=env, cwd=p.root, stdout=subprocess.PIPE)
+        try:
+            wait_stopped(window)
+            if replace:
+                original.kill()
+                original.wait(timeout=5)
+                with p.worker():
+                    window.send_signal(signal.SIGCONT)
+                    require(window.communicate(timeout=6)[0].strip() == b"detached", "old panel connected")
+                    require(request(p, "load") == dict(v=v, state=state), "stale window changed successor")
+                    p.quit()
+            else:
+                p.quit()
+                window.send_signal(signal.SIGCONT)
+                require(window.wait(timeout=6) == 0, "modal blocked quit")
+        finally:
+            if window.poll() is None:
+                window.kill()
+            window.wait(timeout=5)
+    print("AC-1 modal session", "replacement fenced" if replace else "global quit")
+
+
 def main(folder):
     subprocess.run(["blood", "build", "btfs.main", "-o", folder / "btfs"], cwd=ROOT, check=True)
     native(Profile(folder, "native"))
+    session(Profile(folder, "replaced"), True)
+    session(Profile(folder, "quit"), False)
     close_active(Profile(folder, "active"))
     copy_case(Profile(folder, "copy"))
     blocked(Profile(folder, "blocked"))

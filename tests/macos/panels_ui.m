@@ -39,6 +39,10 @@ static void advance(void) {
         }
         return;
     }
+    if (phase == 9 && !window) {
+        if (getenv("PANEL_REPLACED")) { puts("detached"); exit(0); }
+        return;
+    }
     if (!window) return;
     if (phase == 2 || phase == 4 || phase == 6) {
         id button = findButton(window.contentView, phase == 2 ? @"Batal" : @"Setujui salinan");
@@ -53,6 +57,12 @@ static void advance(void) {
     NSTableView *left = [panes[0] valueForKey:@"table"], *right = [panes[1] valueForKey:@"table"];
     if (phase == 1) {
         check(left.visibleRect.size.width > 200 && right.visibleRect.size.height > 40, "visible panels");
+        if (getenv("PANEL_SESSION")) {
+            phase = 9;
+            raise(SIGSTOP);
+            [findButton(window.contentView, @"Tukar panel") performClick:nil];
+            return;
+        }
         if (getenv("PANEL_REOPEN")) {
             check(right.visibleRect.origin.y == 230 && right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
             puts("restored");

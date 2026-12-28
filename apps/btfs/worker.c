@@ -254,6 +254,13 @@ static const char *const access_replies[] = {
     "1 ok access=temporary\n", "1 ok access=keychain\n", "1 ok access=revoked\n"
 };
 
+static bool current_writer(int fd) {
+    pid_t pid = 0;
+    socklen_t length = sizeof pid;
+    return !getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) &&
+           length == sizeof pid && pid > 0 && pid == fields[0];
+}
+
 static int exchange(int n, bool cli, int command) {
     char reply[512];
     if (!cli && fields[0] && quit_requested()) return 12;
@@ -261,14 +268,9 @@ static int exchange(int n, bool cli, int command) {
                             !cli && command == OPEN_WINDOW);
     // A new writer may now own the same socket path. Check this connection
     // before sending even a quit request from the previous window session.
-    if (fd >= 0 && !cli && command != OPEN_WINDOW) {
-        pid_t pid = 0;
-        socklen_t length = sizeof pid;
-        if (getsockopt(fd, SOL_LOCAL, LOCAL_PEERPID, &pid, &length) ||
-            length != sizeof pid || pid <= 0 || pid != fields[0]) {
-            close(fd);
-            fd = -1;
-        }
+    if (fd >= 0 && !cli && command != OPEN_WINDOW && !current_writer(fd)) {
+        close(fd);
+        fd = -1;
     }
     int size = -1;
     if (fd >= 0) {
@@ -493,14 +495,19 @@ int32_t btfs_stop(void) {
 }
 
 int panel_exchange(const void *bytes, size_t size, char *output) {
+    if (quit_requested()) return -12;
     if (size > 65525) return -1;
     int fd = connect_worker(false, false);
     if (fd < 0) return -1;
+    if (!current_writer(fd)) {
+        close(fd);
+        return quit_requested() ? -12 : -2;
+    }
     struct timeval timeout = { .tv_sec = 2 };
     setsockopt(fd, SOL_SOCKET, SO_SNDTIMEO, &timeout, sizeof timeout);
     int n = -1;
     if (send(fd, "1 panels\n", 9, 0) == 9 && send(fd, bytes, size, 0) == (ssize_t)size &&
         !shutdown(fd, SHUT_WR)) n = read_frame(fd, output, 65536, millis() + 3000);
     close(fd);
-    return n;
+    return quit_requested() ? -12 : n;
 }

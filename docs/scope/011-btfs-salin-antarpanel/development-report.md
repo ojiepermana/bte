@@ -14,3 +14,9 @@ macOS 27.3.1 arm64, Blood 0.0.23, Clang 21, Python 3.9.6. Profil sementara priva
 python3 tools/check.py keluar 0 di empat target termasuk 23 tes inti. python3 -B tests/macos/panels.py keluar 0 pada jendela dan worker nyata. Driver memakai peristiwa keyboard AppKit dan objek drag lokal pada metode penerima NSTableView. Kapasitas rendah memakai batas uji. Migrasi v2 ke v3 menjaga kunci profil. Clang dengan Wall, Wextra dan Werror bersih setelah perbaikan tipe indeks dan ukuran serta penandaan parameter tak terpakai. [BUG-001](bugs/BUG-001.md) dan [BUG-002](bugs/BUG-002.md) ditutup setelah uji ulang.
 
 Developer Astra menjalankan panels.py dan file_worker.py pada 441e78f, keduanya keluar 0. Untuk menutup celah bukti AC-2, uji tambahan menahan worker pada status Menyalin, menekan tombol Tutup tab di jendela dan memeriksa satu tab tersisa serta hasil Terverifikasi. Setelah [BUG-003](bugs/BUG-003.md), python3 -B tests/macos/panels.py dan python3 tools/check.py btfs keluar 0.
+
+## Sesudah tinjauan pertama
+
+* [BUG-004](bugs/BUG-004.md) menahan nama terpesan sejak simulasi. Uji tambahan pada citra APFS peka kapitalisasi 256 MiB menjalankan copy_case di volume privat. Contoh.bin tetap utuh, contoh.bin mendapat nama bernomor. hdiutil melepas citra sesudah pengujian.
+* [BUG-005](bugs/BUG-005.md) menjaga posisi 230 saat tukar langsung. Riwayat dibatasi 64 per tab dan dipangkas jika ukuran melampaui 60000 byte.
+* [BUG-006](bugs/BUG-006.md) menolak sesi lama sebelum pengiriman. Driver membekukan jendela, mengganti worker, lalu menekan Tukar panel. Keadaan penerus tetap sama. Keluar global saat panel terbuka mengakhiri proses UI dengan kode 0.

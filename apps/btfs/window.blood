@@ -204,6 +204,8 @@ pub fn window() -> u8 needs { Mac, ui.WindowHost } {
         s.pending = 0
         if command == PANELS {
             s.error = Mac.panels()
+            if s.error == STOPPED { break }
+            if s.error == UNAVAILABLE { s.offline = true }
             continue
         }
         let result = Mac.client(command, s.argument)
