@@ -38,3 +38,32 @@ Worker memegang revisi, urutan halaman dan persetujuan perubahan lokal. Saya men
 Uji terkonfigurasi melalui test-preferences.json dan skrip macOS. Saya meninjau cakupan AC-1 sampai AC-4 di inventory.py serta panels_ui.m dan bukti pengembang di development-report.md. Uji tersebut mencakup filter, symlink, pembatalan, halaman lompat, jumlah unik, checksum, persetujuan produksi sintetis, perubahan izin, revisi dan reservasi sumber setelah worker dihentikan.
 
 Saya menjalankan build serta pemeriksaan IPC tambahan pada direktori sementara privat di macOS arm64. Pemindaian nonrekursif selesai dan worker menahan penghapusan folder berisi file. Pohon 45 tingkat dengan 9.800 file kosong menyelesaikan halaman akhir dalam 0,856 detik. Dua kasus di atas perlu masuk regresi. Seluruh bukti tinjauan berasal dari berkas lokal sintetis.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol high (penulis gpt-6.3-astra)
+**Scope**: 19 berkas, main 8c5bb5a..3679b00, tugas files
+**Verdict**: Changes requested
+
+## Summary
+
+BUG-005 dan BUG-006 lulus uji ulang. Pemeriksaan revisi per halaman menyisakan satu kasus AC-2. Ketika pengguna mengubah file yang sudah diperiksa sebelum verifikasi berakhir, panel masih menerima inventaris lengkap.
+
+## Major
+
+### 🟠 Perubahan pada halaman yang sudah diperiksa luput dari verifikasi, `apps/btfs/inventory.m:128`
+
+**Problem**: `checked` hanya bergerak maju. Saya menjalankan worker lokal pada profil sintetis yang bisa ditulis dengan 531 file dalam satu folder. Sesudah halaman 34 melaporkan `checking=1`, saya mengubah file pertama yang dikirim dari nol menjadi tujuh byte. Saya melanjutkan sampai halaman terakhir. Worker mengembalikan `complete=1` dengan alasan kosong dan memberi token tinjauan pembuatan folder. Perubahan isi file mempertahankan revisi direktori induk yang diperiksa pada halaman berikutnya.
+
+**Why it matters**: AC-2 memerlukan status parsial bila isi berubah selama pemindaian. Panel menampilkan jumlah byte lama dan membuka pilihan seluruh hasil serta mutasi. Pemeriksaan perubahan pada objek sasaran sendiri tetap menahan penghapusan file yang berubah dalam percobaan ini.
+
+**Suggested fix**: Lacak perubahan pohon sepanjang jeda antarhalaman verifikasi dengan bukti revisi atau pemantauan lokal yang mencakup penulisan isi file. Bila bukti terputus, tahan penyelesaian dan tampilkan alasan parsial. Pertahankan batas kerja per permintaan. Di `tests/macos/inventory.py:195`, simpan juga path pertama. Ubah file pertama dan terakhir dalam sesi terpisah setelah `checking` aktif, lalu periksa status parsial dan penolakan rencana baru.
+
+## Strengths
+
+- Perbaikan `54050c9` membatasi verifikasi per permintaan dan memakai kembali direktori induk untuk file yang berdekatan.
+- Perbaikan `9070a4e` mengirim jenis folder dan hasil pembukaan dalam satu baris. Uji memeriksa keunikan path sebelum membuat kamus.
+
+## Test coverage
+
+`python3 tests/macos/inventory.py` keluar 0 pada macOS arm64. Pohon 300 tingkat dengan 9.301 entri selesai, waktu IPC terlama 0,060 detik. Folder dengan mode 0100 muncul sekali dengan jenis dan alasan. Uji juga meliputi filter, pilihan, penghentian, revisi file terakhir saat verifikasi, checksum, persetujuan, izin dan reservasi sesudah worker berhenti. Percobaan tambahan di atas menggunakan IPC lokal, profil sintetis dan direktori sementara privat.
