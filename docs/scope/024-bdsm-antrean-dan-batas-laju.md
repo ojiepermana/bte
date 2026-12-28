@@ -1,6 +1,6 @@
 # 024 · Antrean dan batas laju
 
-**Pemilik** bdsm · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bdsm · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena unduhan dan pengiriman menggunakan kuota yang sama per arah.
 
@@ -22,23 +22,31 @@ Pengguna dapat memprioritaskan unduhan dan menjadwalkan pengiriman. Batas BDSM h
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Jadwal dan kuota BDSM | Pengiriman | planned |
-| 2 | Retry HTTP yang terukur | Pengiriman | planned |
+| 1 | Jadwal dan kuota BDSM | Pengiriman | in-progress |
+| 2 | Retry HTTP yang terukur | Pengiriman | in-progress |
 
 ## Pengiriman
 
-### 1. Jadwal dan kuota BDSM · planned · needs a decision
+### 1. Jadwal dan kuota BDSM · in-progress
 
 Terapkan jendela lintas tengah malam dengan zona pilihan dan UTC. Hitung unduhan, unggahan serta baca balik menurut arah, global dan per file.
 
 **Done when:** Batas awal tiga unduhan, dua pengiriman dan maksimal dua per tujuan dipatuhi. Koneksi berbayar dapat menahan pengiriman. Setelah lebih dari 72 jam offline, hanya jendela sah berikut dipakai. Jeda manual bertahan tanpa duplikasi.
 
-- [ ] Rancang (spec): `/architect Jadwal dan kuota BDSM`
+- [x] Rancang (spec): `/architect Jadwal dan kuota BDSM` · [0004](../specs/bdsm/0004-antrean.md)
+- [ ] /develop Jadwal dan kuota BDSM
 
-### 2. Retry HTTP yang terukur · planned
+### 2. Retry HTTP yang terukur · in-progress
 
 Jelaskan kapan pemulihan otomatis layak dan kapan pengguna harus memulihkan akses.
 
 **Done when:** 429, 503 dan timeout aman menghormati Retry-After, menurunkan konkurensi dan memakai maksimal lima retry berjeda meningkat dengan variasi acak. Menunggu login, jaringan dan waktu tidak mengurangi jatah.
 
 - [ ] Kembangkan: `/develop Retry HTTP yang terukur`
+
+## Bukti bersama 024
+
+- [ ] /check verify
+- [ ] /check review
+- [ ] /test
+- [ ] /document
