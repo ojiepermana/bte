@@ -20,22 +20,22 @@ struct LocalPath: Codable, Equatable {
     }
 
     static func validate(_ name: String) throws {
-        guard !name.isEmpty, name != ".", name != "..", !name.contains("/"),
+        guard !name.isEmpty, name != ".", name != "..", !name.utf8.contains(47),
               !name.utf8.contains(0), name.utf8.count <= 255 else { throw ReservationError.unsafe }
     }
 
     // The host supplies an absolute physical root. Include its ancestors so
     // different configured roots still contend on a common directory rename.
     init(root: String, relative: String) throws {
-        guard root.hasPrefix("/"), !relative.hasPrefix("/") else { throw ReservationError.unsafe }
+        guard root.utf8.first == 47, relative.utf8.first != 47 else { throw ReservationError.unsafe }
         let suffix = relative.isEmpty ? "" : "/" + relative
         let full = root + suffix
         var current = ""
         var ids = [String]()
         var names = [String]()
         var info = stat()
-        for part in full.dropFirst().split(separator: "/", omittingEmptySubsequences: false) {
-            let name = String(part)
+        for part in full.utf8.dropFirst().split(separator: 47, omittingEmptySubsequences: false) {
+            let name = String(decoding: part, as: UTF8.self)
             try Self.validate(name)
             if let parent = ids.last {
                 guard info.st_mode & S_IFMT == S_IFDIR else { throw ReservationError.unsafe }

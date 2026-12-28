@@ -4,7 +4,7 @@ enum ConflictChoice: String { case keepBoth, ask, skip, compare, replace }
 
 enum Selection {
     case ready(Publication)
-    case ask, skip, compare, hold
+    case ask, skip, same, different, hold
 }
 
 struct Publication: Codable {
@@ -60,7 +60,19 @@ struct Publication: Codable {
                 case .keepBoth: continue
                 case .ask: return .ask
                 case .skip: return .skip
-                case .compare: return exists && !reserved ? .compare : .hold
+                case .compare:
+                    guard exists else { return .hold }
+                    let target = try LocalPath(root: parent.path, relative: name)
+                    guard !target.directory else { return .hold }
+                    var reads = Claim(owner: claim.owner, generation: claim.generation)
+                    source.protect(.read, in: &reads)
+                    target.protect(.read, in: &reads)
+                    for key in reads.rights.keys {
+                        if try db.busy(key, for: .read) { return .hold }
+                    }
+                    // Stay inside the writer transaction until both reads finish.
+                    let equal = FileManager.default.contentsEqual(atPath: source.path, andPath: target.path)
+                    return equal ? .same : .different
                 case .replace: return .hold // No conditional replacement primitive.
                 }
             }
@@ -75,15 +87,18 @@ struct Publication: Codable {
     // Trusted worker fences previous executions, verifies bytes and controls
     // the tree throughout this transaction. A durable open intent is never
     // replayed automatically, even if the destination later disappears.
-    func publish(in db: Reservations, controlled: Bool, verified: Bool,
+    func publish(in db: Reservations, controlled: Bool,
+                 verifyContent: (String, String) throws -> Bool,
                  recordIntent: () throws -> Void) throws {
-        guard controlled, verified else { throw ReservationError.unsafe }
+        guard controlled else { throw ReservationError.unsafe }
         try db.verify(claim)
         try LocalPath.validate(name)
         let current = try LocalPath(root: parent.path, relative: "")
+        let filled = try LocalPath(root: partial.path, relative: "")
         guard current.objects == parent.objects, current.directory,
               try LocalPath(root: source.path, relative: "") == source,
-              try LocalPath(root: partial.path, relative: "") == partial,
+              filled.objects == partial.objects, filled.slots == partial.slots,
+              !filled.directory, filled.links == 1,
               try !Self.occupied(current).contains(LocalPath.fold(name)) else {
             throw ReservationError.reconcile
         }
@@ -93,6 +108,13 @@ struct Publication: Codable {
         parent.protect(.read, in: &expected)
         expected.add(parent.slot(name), .exclusive)
         guard expected.rights == claim.rights else { throw ReservationError.reconcile }
+        // Filling changes size and timestamps. Verify the final revision
+        // only after validating the original exclusive object's identity.
+        guard try verifyContent(source.path, filled.path),
+              try LocalPath(root: source.path, relative: "") == source,
+              try LocalPath(root: filled.path, relative: "") == filled else {
+            throw ReservationError.reconcile
+        }
         try recordIntent()
         let target = parent.path + "/" + name
         guard renamex_np(partial.path, target, UInt32(RENAME_EXCL)) == 0 else {

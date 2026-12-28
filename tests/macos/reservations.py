@@ -97,6 +97,31 @@ def exercise(folder):
     (folder / "part").write_bytes(b"safe")
     (folder / "second").write_bytes(b"safe")
     name = "cafe\u0301.pdf"
+    # BUG-001: path components follow filesystem bytes, not graphemes.
+    run("select", "bad-separator", "tree/source", "part", "out", "child/\u0301x", "keepBoth", expected=2)
+    (out / "\u0301child").mkdir()
+    run("read", "combining", "out/\u0301child")
+    run("write", "blocked", "out", expected=2)
+    run("release", "combining")
+    # BUG-002: freeze before writing. Only the same partial may be filled.
+    (folder / "empty").touch()
+    run("select", "fill", "other", "empty", "out", "filled", "keepBoth", expected=-signal.SIGKILL)
+    (folder / "empty").write_bytes(other.read_bytes())
+    run("publish", "fill", "safe")
+    require((out / "filled").read_bytes() == other.read_bytes(), "filled after restart")
+    (folder / "swap").touch()
+    run("select", "swap.job", "other", "swap", "out", "swapped", "keepBoth")
+    (folder / "swap").rename(folder / "previous")
+    (folder / "swap").write_bytes(other.read_bytes())
+    run("publish", "swap.job", "safe", expected=2)
+    require(not (out / "swapped").exists(), "partial identity changed")
+    # BUG-003: both objects must permit a read, even through another name.
+    os.link(out / "CAFÉ.pdf", folder / "target-link")
+    for i, locked in enumerate(("alias", "target-link")):
+        run("write", f"exclusive{i}", locked)
+        require(run("select", "unused", "tree/source", "part", "out", "CAFÉ.pdf", "compare")
+                == "hold", locked)
+        run("release", f"exclusive{i}")
     for policy, answer in (("ask", "ask"), ("skip", "skip"), ("compare", "different"),
                            ("replace", "hold")):
         require(run("select", "unused", "tree/source", "part", "out", "CAFÉ.pdf", policy)

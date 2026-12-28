@@ -37,17 +37,15 @@ struct ReservationProbe {
                     print(plan.name)
                 case .ask: print("ask")
                 case .skip: print("skip")
-                case .compare:
-                    let old = root + "/" + args[4] + "/" + args[5]
-                    print(FileManager.default.contentsEqual(atPath: root + "/" + args[2],
-                                                            andPath: old) ? "same" : "different")
+                case .same: print("same")
+                case .different: print("different")
                 case .hold: print("hold")
                 }
             case "publish":
                 let plan = try JSONDecoder().decode(Publication.self, from: Data(contentsOf: receipt))
-                let verified = FileManager.default.contentsEqual(atPath: plan.source.path,
-                                                                 andPath: plan.partial.path)
-                try plan.publish(in: db, controlled: args[2] != "unsafe", verified: verified) {
+                try plan.publish(in: db, controlled: args[2] != "unsafe", verifyContent: {
+                    FileManager.default.contentsEqual(atPath: $0, andPath: $1)
+                }) {
                     try Data([1]).write(to: receipt.appendingPathExtension("intent"),
                                         options: .withoutOverwriting)
                     if args[2] == "race" {
