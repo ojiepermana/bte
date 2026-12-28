@@ -15,7 +15,7 @@ pub enum Cause { Permission, Network, Integrity, Ambiguous }
 pub enum Effect { Absent, Possible, Confirmed }
 
 @derive(Copy, Eq)
-pub enum Recovery { RequestAccess, Retry, Isolate, Reconcile, AskUser }
+pub enum Recovery { RequestAccess, Retry, Isolate, IsolateAndReconcile, Reconcile, AskUser }
 
 @derive(Copy, Eq)
 pub struct Failure {
@@ -140,7 +140,10 @@ priv fn acquire(mut job: Job, write: Write) -> bool {
 }
 
 priv fn recovery(job: Job, cause: Cause, effect: Effect) -> Recovery {
-    if job.intent != .None || effect != .Absent || cause == .Ambiguous { return .Reconcile }
+    if job.intent != .None || effect != .Absent || cause == .Ambiguous {
+        if cause == .Integrity { return .IsolateAndReconcile }
+        return .Reconcile
+    }
     if cause == .Permission { return .RequestAccess }
     if cause == .Integrity { return .Isolate }
     if job.retries >= 5 { return .AskUser }

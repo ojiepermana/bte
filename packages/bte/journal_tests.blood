@@ -173,3 +173,24 @@ test "AC-4 pending publication outranks network retry after a lost response" {
     assert job.publication() == .Some(8)
     assert !apply_change(mut job, 2, .Acquire)
 }
+
+test "AC-4 confirmed corruption requires isolation even with a pending publication" {
+    for published in [false, true] {
+        let .Some(job) = pending(0) else {
+            assert false
+            return
+        }
+        assert apply_change(mut job, 1, .Acquire)
+        if published { assert apply_change(mut job, 1, .Publish(8)) }
+        assert apply_change(mut job, 1, .Failed {
+            cause: .Integrity, effect: .Confirmed, next: .None
+        })
+        let .Some(failure) = job.snapshot().failure else {
+            assert false
+            return
+        }
+        assert failure.action == .IsolateAndReconcile
+        if published { assert job.publication() == .Some(8) }
+        assert !apply_change(mut job, 2, .Acquire)
+    }
+}
