@@ -58,7 +58,7 @@ static bool check_files(bool work) {
     sqlite3_stmt *s = NULL;
     const char *query = work
         ? "SELECT name,device,inode,length,id,progress FROM downloads WHERE name IS NOT NULL"
-        : "SELECT path,device,inode,length,sha256 FROM artifacts";
+        : "SELECT path,device,inode,length,sha256,id,download FROM artifacts";
     if (sqlite3_prepare_v2(store, query, -1, &s, NULL)) return false;
     int result;
     while ((result = sqlite3_step(s)) == SQLITE_ROW) {
@@ -77,7 +77,8 @@ static bool check_files(bool work) {
             st.st_ino == (ino_t)value(s, 2) && st.st_size == value(s, 3) &&
             (!work || (st.st_uid == geteuid() && st.st_nlink == 1 && !(st.st_mode & 0077))) &&
             (work ? ranges(fd, value(s, 4), st.st_size, value(s, 5)) : matches(fd, 0, st.st_size, text(s, 4))) &&
-            (!work || protects_work(value(s, 4), path, &st)) &&
+            (work ? protects_work(value(s, 4), path, &st)
+                  : protects_sources(value(s, 5), value(s, 6), path, &st)) &&
             !lstat(path, &after) && after.st_ino == st.st_ino && after.st_dev == st.st_dev &&
             after.st_ctimespec.tv_sec == st.st_ctimespec.tv_sec &&
             after.st_ctimespec.tv_nsec == st.st_ctimespec.tv_nsec;

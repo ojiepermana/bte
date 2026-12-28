@@ -31,3 +31,7 @@ Pada b985c58, uji tambahan mereproduksi kelima temuan. Setelah perbaikan, `pytho
 * BUG-005. Trigger penolakan transaksi membuktikan sesi dan referensi baru tidak aktif sebelum commit. Simulasi penolakan pencabutan tidak menghasilkan sukses. Uji tambahan dengan kunci penulis SQLite saat --save menghasilkan save-failed, mode recovery dan login-required sesudah restart dengan referensi sama. Pergantian referensi yang terhenti dapat menyisakan item Keychain tidak aktif.
 
 Lihat [review](review-report.md) dan catatan [001](bugs/BUG-001.md), [002](bugs/BUG-002.md), [003](bugs/BUG-003.md), [004](bugs/BUG-004.md), [005](bugs/BUG-005.md).
+
+## Perbaikan setelah review c7a7d1d
+
+[BUG-006](bugs/BUG-006.md) menambah pemeriksaan hak setiap pekerjaan belum selesai terhadap identitas sumber akhir dan pemiliknya. Setelah SIGKILL pada commit migrasi, tanpa reservasi, dengan hak parsial saja atau dengan hak pemilik lain, marker tetap ada dan pekerjaan tetap aktif pada versi dan generasi 1. Mutasi ditolak. Hak sesuai mengizinkan pengambilan alih satu kali ke antre, versi dan generasi 2. Adapter 006 masih membuktikan hak generasi 1. Kedua variasi source_rights, regresi worker lainnya dan keempat target tools/check.py keluar 0 pada sumber yang sama.

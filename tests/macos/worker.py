@@ -309,11 +309,12 @@ def failed_upgrade(p):
     print("AC-4 migration conflict rolled back, compatible restart, future schema held")
 
 
-def external_effect(p):
-    part = seed(p)
+def plan(p):
     final = p.root / "result"
     final.write_bytes(b"completed")
     final.chmod(0o600)
+    p.reserve("read", "source", "result")
+    source = json.loads((p.root / "source").read_text())
     info = final.stat()
     with closing(sqlite3.connect(p.db)) as db, db:
         db.execute("INSERT INTO artifacts VALUES(1,7,?,?,?,1,?,?)",
@@ -322,7 +323,10 @@ def external_effect(p):
         db.execute("INSERT INTO plans VALUES(1,1,'request',X'01')")
         db.execute("INSERT INTO destinations(id,domain,alias,mode) VALUES(1,'local','out','copy')")
         db.execute("""INSERT INTO jobs(id,plan,destination,profile_version,path,owner,generation,
-                    version,state) VALUES(1,1,1,1,'out','owner',1,1,'paused')""")
+                    version,state) VALUES(1,1,1,1,'out',?,1,1,'paused')""", (source["owner"],))
+        db.executemany("INSERT INTO reservations VALUES(7,?,?,?,?)",
+                       [(source["owner"], source["generation"], key, right)
+                        for key, right in source["rights"].items()])
         db.execute("INSERT INTO parts VALUES(1,1,9,X'42')")
         try:
             db.execute("UPDATE plans SET snapshot=X'02' WHERE id=1")
@@ -330,6 +334,56 @@ def external_effect(p):
             pass
         else:
             raise AssertionError("changed a frozen plan")
+    return final
+
+
+def source_rights(p, partial):
+    seed(p, legacy=True)
+    plan(p)
+    source = json.loads((p.root / "source").read_text())
+    p.reserve("release", "source")
+    if not partial:
+        p.reserve("release", "claim")
+    with closing(sqlite3.connect(p.db)) as db, db:
+        db.execute("UPDATE jobs SET state='active'")
+        db.execute("DELETE FROM reservations WHERE owner=?", (source["owner"],))
+        if not partial:
+            db.execute("DELETE FROM reservations")
+            db.execute("DELETE FROM segments")
+            db.execute("""UPDATE downloads SET name=NULL,device=NULL,inode=NULL,length=NULL,
+                        progress=0,state='done'""")
+    with p.worker(stop="commit", wait=False) as child:
+        kill_stopped(child)
+    marker = p.root / "recovery.pending"
+    job = "SELECT state,generation,version FROM jobs"
+    with p.worker():
+        require(fields(p.client("--status"))["mode"] == "recovery", "missing source right")
+        p.client("--background", "1", ok=False)
+        p.quit()
+    require(marker.exists() and p.query(job) == [("active", 1, 1)], "premature takeover")
+    p.reserve("read", "restored", "result")
+    restored = json.loads((p.root / "restored").read_text())
+    with closing(sqlite3.connect(p.db)) as db, db:
+        db.executemany("INSERT INTO reservations VALUES(7,?,?,?,?)",
+                       [(restored["owner"], restored["generation"], key, right)
+                        for key, right in restored["rights"].items()])
+    with p.worker():
+        require(fields(p.client("--status"))["mode"] == "recovery", "wrong owner")
+        p.quit()
+    require(marker.exists() and p.query(job) == [("active", 1, 1)], "adopted another owner")
+    with closing(sqlite3.connect(p.db)) as db, db:
+        db.execute("UPDATE jobs SET owner=?", (restored["owner"],))
+    with p.worker():
+        require(fields(p.client("--status"))["mode"] == "ready", "valid source claim")
+        p.quit()
+    require(not marker.exists() and p.query(job) == [("queued", 2, 2)], "takeover not atomic")
+    p.reserve("resume", "restored")
+    print("AC-4 source claim and owner required after migration, partial =", partial)
+
+
+def external_effect(p):
+    part = seed(p)
+    final = plan(p)
     with p.worker():
         require(fields(p.client("--status"))["mode"] == "ready", "local artifact")
         p.client("--clear")
@@ -534,6 +588,8 @@ def main():
         build(folder)
         for case in (concurrent_launch, wal, transaction, failed_upgrade, external_effect, wrong_claim, login, access, windows, slow_windows):
             case(Profile(folder, case.__name__))
+        for partial in (False, True):
+            source_rights(Profile(folder, f"source-{partial}"), partial)
         for stage in ("marker", "migration", "commit"):
             migration(Profile(folder, "stop-" + stage), stage)
 

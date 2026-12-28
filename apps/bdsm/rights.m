@@ -15,11 +15,13 @@ static NSString *opaque(NSString *value) {
     return [NSString stringWithUTF8String:hex];
 }
 
-static NSDictionary *required_rights(const char *path, const struct stat *opened) {
-    NSString *relative = [NSString stringWithUTF8String:path];
-    if (!relative) return nil;
-    NSString *root = NSFileManager.defaultManager.currentDirectoryPath;
-    NSString *full = [root stringByAppendingFormat:@"/%@", relative];
+static NSDictionary *required_rights(const char *path, const struct stat *opened, bool exclusive) {
+    NSString *full = [NSString stringWithUTF8String:path];
+    if (!full) return nil;
+    if (*path != '/') {
+        NSString *root = NSFileManager.defaultManager.currentDirectoryPath;
+        full = [root stringByAppendingFormat:@"/%@", full];
+    }
     NSArray *parts = [[full substringFromIndex:1] componentsSeparatedByString:@"/"];
     NSLocale *locale = [NSLocale localeWithLocaleIdentifier:@"en_US_POSIX"];
     NSMutableDictionary *rights = [NSMutableDictionary new];
@@ -43,25 +45,29 @@ static NSDictionary *required_rights(const char *path, const struct stat *opened
             NSString *folded = [name stringByFoldingWithOptions:NSCaseInsensitiveSearch locale:locale];
             NSString *slot = [NSString stringWithFormat:@"slot:%@:%@", parent,
                                folded.decomposedStringWithCanonicalMapping];
-            rights[opaque(slot)] = @(leaf);
+            rights[opaque(slot)] = @(leaf && exclusive);
         }
         parent = opaque([NSString stringWithFormat:@"object:%@:%llu", volume, info.st_ino]);
-        rights[parent] = @(leaf);
+        rights[parent] = @(leaf && exclusive);
     }
     return rights;
 }
 
-// Require one owner to cover all ancestors (read or stronger), and both
-// the file and its final slot exclusively. The full receipt, including any
-// extra rights, must independently agree with the shared marker registry.
-bool protects_work(Number download, const char *path, const struct stat *opened) {
+// Never pool rights across owners. check_rights separately verifies each
+// complete receipt and its reservation generation against the 006 registry.
+static bool covers(Number download, sqlite3_value *job_owner, NSDictionary *required) {
     @autoreleasepool {
-        NSDictionary *required = required_rights(path, opened);
         if (!required.count) return false;
         sqlite3_stmt *s = NULL;
-        if (sqlite3_prepare_v2(store, "SELECT owner,resource,access FROM reservations "
-                "WHERE download=? ORDER BY owner", -1, &s, NULL)) return false;
-        sqlite3_bind_int64(s, 1, download);
+        const char *query = job_owner
+            ? "SELECT owner,resource,access FROM reservations WHERE download=? AND owner=?"
+            : "SELECT owner,resource,access FROM reservations WHERE download=? ORDER BY owner";
+        if (sqlite3_prepare_v2(store, query, -1, &s, NULL)) return false;
+        if (sqlite3_bind_int64(s, 1, download) ||
+            (job_owner && sqlite3_bind_value(s, 2, job_owner))) {
+            sqlite3_finalize(s);
+            return false;
+        }
         NSString *owner = nil;
         NSMutableDictionary *missing = nil;
         bool covered = false;
@@ -81,5 +87,32 @@ bool protects_work(Number download, const char *path, const struct stat *opened)
         }
         sqlite3_finalize(s);
         return covered;
+    }
+}
+
+bool protects_work(Number download, const char *path, const struct stat *opened) {
+    @autoreleasepool {
+        return covers(download, NULL, required_rights(path, opened, true));
+    }
+}
+
+// Each unfinished job, including a paused one, must retain its own read
+// rights over the final source. Resolve the physical path once per artifact.
+bool protects_sources(Number artifact, Number download, const char *path, const struct stat *opened) {
+    @autoreleasepool {
+        sqlite3_stmt *jobs = NULL;
+        if (sqlite3_prepare_v2(store, "SELECT j.owner FROM jobs j JOIN plans p ON p.id=j.plan "
+                "WHERE p.artifact=? AND j.state!='done'", -1, &jobs, NULL)) return false;
+        NSDictionary *required = nil;
+        int rc = sqlite3_bind_int64(jobs, 1, artifact);
+        if (rc == SQLITE_OK) {
+            while ((rc = sqlite3_step(jobs)) == SQLITE_ROW) {
+                if (!required) required = required_rights(path, opened, false);
+                sqlite3_value *owner = sqlite3_column_value(jobs, 0);
+                if (!owner || !covers(download, owner, required)) break;
+            }
+        }
+        sqlite3_finalize(jobs);
+        return rc == SQLITE_DONE;
     }
 }
