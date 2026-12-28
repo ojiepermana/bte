@@ -46,3 +46,34 @@ Worker menyimpan kebijakan, mengatur slot dan membatasi byte per arah. Koreksi d
 Saya memeriksa diff dan konteks 26 berkas. `python3 -B tests/macos/verify_dependencies.py` lulus tiga kelompok. `blood map --deps probe` menunjukkan satu sisi berbobot 75 dan `skipped=0`. Untuk BTE hasilnya hanya `skipped=0`. `git diff --check` bersih.
 
 Saya membangun worker dari HEAD di direktori privat sementara, menjalankan `login_wait` serta harness native `queue024.m`, lalu memeriksa dua reproduksi di atas dengan HTTP loopback dan SQLite sementara. Urutan 503 lalu 401 menyisakan nol percobaan dan dua 503 lalu 401 menyisakan satu untuk GET tunggal. Harness meliputi jendela Jakarta, transisi waktu New York, slot, persetujuan dan debit dua arah. Pekerjaan tujuan sintetis hanya membuktikan kebijakan lokal. Bukti pengiriman nyata gabungan dijadwalkan pada 026.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: Sol 6.2 high (author on gpt-6.3-astra)
+**Scope**: 29 files, main vs origin/main, `e53a832..595169c`, fokus perbaikan `9bb344c..595169c`
+**Verdict**: Changes requested
+
+## Summary
+
+Dua temuan Major sebelumnya dan satu Minor sudah diperbaiki. Worker menunggu koneksi sebelum mengambil slot, mengembalikan satu debit akses untuk rentang paralel dan melewati jendela yang sudah tutup setelah 73 jam. Uji tambahan menemukan satu pelanggaran AC-3 saat pengguna menjeda dan melanjutkan file dalam detik yang sama.
+
+## Major
+
+### 🟠 Jeda dan lanjut mengosongkan penghitung laju per file, `apps/bdsm/controls.inc:98`
+
+**Problem**: Lanjut membuat objek baru. Penghitung per file melekat pada objek tersebut di `apps/bdsm/segments.inc:12` dan dipakai pada baris 231. Saya menjalankan worker dengan `file_in=1048576`, dua rentang HTTP 206 masing-masing 1 MiB dan ETag kuat yang sama. Setelah SQLite mencatat 1 MiB, saya menjeda lalu langsung melanjutkan ID yang sama. File 2.097.152 byte selesai pada CLOCK_MONOTONIC 161656,099 setelah mulai pada 161656,001. Seluruh byte diterima dalam satu detik dengan jatah 1.048.576 byte.
+
+**Why it matters**: Jeda manual dapat menggandakan jatah per file. Kontrol tanpa jeda menyeberang batas detik berikutnya dalam 1,045 detik. Kontrol jeda dan lanjut dengan batas global saja juga menyeberang ke detik berikutnya dalam 1,035 detik.
+
+**Suggested fix**: Pertahankan debit per ID unduhan sampai detik monoton berganti, termasuk saat membangun ulang aliran sesudah jeda atau retry manual. Uji dua rentang dengan jam terkendali, jeda dan lanjut setelah bukti pertama tersimpan. Pastikan rentang kedua menunggu detik berikutnya dan hasil tetap utuh.
+
+## Strengths
+
+- Pemeriksaan slot mendahului pemilihan file dan worker mengecek lagi jaringan serta tenggat sebelum meluncurkan retry.
+- Satu debit mencakup kedua rentang pada gelombang awal retry. Pengembalian debit dan penahanan akses terjadi dalam transaksi yang sama.
+
+## Test coverage
+
+`python3 -Bu tests/macos/queue024.py` keluar 0, termasuk 401 dan 403 pada rentang paralel, empat koneksi penuh, putus jaringan, pemulihan, kapasitas, migrasi dan jadwal lokal. Lima jeda tercatat 1,422, 2,344, 4,984, 8,856 dan 16,251 detik. Uji laju bawaan hanya menjalankan transfer tanpa jeda. Reproduksi tambahan memakai HTTP loopback, data sintetis dan profil privat sementara. Pekerjaan pengiriman tetap sintetis sesuai batas 026.
+
+`python3 -B tests/macos/verify_dependencies.py` lulus tiga kelompok. Pemetaan probe menunjukkan satu sisi berbobot 75 ke BTE dan nol modul dilewati. Pemetaan BTE mandiri juga menunjukkan nol modul dilewati. `git diff --check` bersih untuk rentang tinjauan.
