@@ -1,7 +1,7 @@
 # 0002. Standar pemeriksaan workspace
 
 **Date**: 2026-12-28
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 

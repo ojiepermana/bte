@@ -1,6 +1,6 @@
 # 002 · Standar workspace
 
-**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** S karena berlaku pada fondasi kecil yang sudah bisa dijalankan.
 
@@ -20,11 +20,11 @@ Pengembang memiliki pemeriksaan yang konsisten untuk perubahan library dan kedua
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Standar kerja monorepo Blood | Fondasi | in-progress |
+| 1 | Standar kerja monorepo Blood | Fondasi | done |
 
 ## Fondasi
 
-### 1. Standar kerja monorepo Blood · in-progress
+### 1. Standar kerja monorepo Blood · done
 
 Selaraskan standar kode dan pemeriksaan perubahan bersama berdasarkan target awal. Pilihan alat tetap terbuka.
 
@@ -33,3 +33,12 @@ Selaraskan standar kode dan pemeriksaan perubahan bersama berdasarkan target awa
 - [x] Tinjau standar: `/audit`
 
 [Standar dan kriteria](../specs/_root/0002-standar-workspace.md)
+
+## Bukti penyelesaian
+
+- [x] Rancang standar bersama di [0002](../specs/_root/0002-standar-workspace.md)
+- [x] Build it · [Pemeriksaan per target](../../tools/check.py)
+- [x] Verify it · [Verifikasi AC-1 sampai AC-3](002-root-standar-workspace/development-report.md)
+- [x] Review it · [Tinjauan independen](002-root-standar-workspace/review-report.md)
+- [x] Test it · [Dua checkout dan isolasi](002-root-standar-workspace/test-report.md)
+- [x] Document it · [Laporan akhir](002-root-standar-workspace/final-report.md)

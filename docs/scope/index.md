@@ -2,13 +2,13 @@
 
 ## P0 macOS Apple Silicon
 
-**2/81 fitur selesai (2,47%) · 35 scope · 52 kebutuhan.** BDSM dan BTFS belum siap rilis. Belum ada pengujian produk yang dinyatakan lulus.
+**3/81 fitur selesai (3,70%) · 35 scope · 52 kebutuhan.** BDSM dan BTFS belum siap rilis. Belum ada pengujian produk yang dinyatakan lulus.
 
-**Pekerjaan aktif** Tidak ada fitur `in-progress`. [001](001-root-kelayakan-macos.md) selesai dengan [bukti kelayakan](001-root-kelayakan-macos/final-report.md). [002](002-root-standar-workspace.md) siap dimulai.
+**Pekerjaan aktif** Tidak ada fitur `in-progress`. [001](001-root-kelayakan-macos.md) selesai dengan [bukti kelayakan](001-root-kelayakan-macos/final-report.md). [002](002-root-standar-workspace.md) selesai dengan [bukti pemeriksaan](002-root-standar-workspace/final-report.md).
 
-**Langkah pertama yang belum dicentang** `/audit` untuk standar workspace di [002](002-root-standar-workspace.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
+**Langkah pertama yang belum dicentang** `/architect Batas host dan versi BTE` di [003](003-bte-kontrak-transfer.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 116 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 115 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -25,12 +25,12 @@
 
 ## At a glance
 
-Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan wajib. Untuk adapter cukup bukti layanan yang disebut di detail. Untuk 035, tanda † berarti cukup ada kandidat yang bisa dipasang dari fitur pertama pada kedua scope. Semua nomor setelah 002 masih menunggu prasyarat. Tahap lanjutan tidak menghambat rilis P0 macOS.
+Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan wajib. Untuk adapter cukup bukti layanan yang disebut di detail. Untuk 035, tanda † berarti cukup ada kandidat yang bisa dipasang dari fitur pertama pada kedua scope. 003 dan 005 siap dimulai. Tahap lanjutan tidak menghambat rilis P0 macOS.
 
 | No. | Nama scope dan tautan | Pemilik | Fase | Prioritas | Platform | Prasyarat | Bobot | Status | Fitur selesai/total | Langkah berikut |
 |---|---|---|---|---|---|---|---|---|---|---|
 | 001 | [Kelayakan macOS](001-root-kelayakan-macos.md) | root | Fondasi | P0 | macOS Apple Silicon | Tidak ada | M | done | 2/2 | [Bukti](001-root-kelayakan-macos/final-report.md) |
-| 002 | [Standar workspace](002-root-standar-workspace.md) | root | Fondasi | P0 | macOS Apple Silicon | [001](001-root-kelayakan-macos.md) | S | planned | 0/1 | Siap · `/audit` |
+| 002 | [Standar workspace](002-root-standar-workspace.md) | root | Fondasi | P0 | macOS Apple Silicon | [001](001-root-kelayakan-macos.md) | S | done | 1/1 | [Bukti](002-root-standar-workspace/final-report.md) |
 | 003 | [Kontrak transfer](003-bte-kontrak-transfer.md) | bte | Fondasi | P0 | macOS Apple Silicon | [002](002-root-standar-workspace.md) | M | planned | 0/3 | `/architect Batas host dan versi BTE` |
 | 004 | [Pencatatan pekerjaan](004-bte-pencatatan-pekerjaan.md) | bte | Fondasi | P0 | macOS Apple Silicon | [003](003-bte-kontrak-transfer.md) | L | planned | 0/3 | `/architect Model data pekerjaan dan bukti` |
 | 005 | [Fondasi desktop](005-root-fondasi-desktop.md) | root | Fondasi | P0 | macOS Apple Silicon | [002](002-root-standar-workspace.md) | M | planned | 0/2 | `/architect Komponen Blood UI yang dapat diakses` |
@@ -98,11 +98,11 @@ Setiap sel prioritas memuat jumlah file scope, lalu fitur selesai dibanding tota
 
 | Pemilik | P0 macOS | P1 | P2 | Total scope | Total fitur selesai/aktif |
 |---|---|---|---|---|---|
-| root | 4 · 2/8 | 0 · tidak ada fitur | 0 · tidak ada fitur | 4 | 2/8 |
+| root | 4 · 3/8 | 0 · tidak ada fitur | 0 · tidak ada fitur | 4 | 3/8 |
 | bte | 10 · 0/23 | 3 · 0/4 | 2 · 0/2 | 15 | 0/29 |
 | bdsm | 11 · 0/27 | 5 · 0/7 | 5 · 0/6 | 21 | 0/40 |
 | btfs | 10 · 0/23 | 8 · 0/13 | 4 · 0/5 | 22 | 0/41 |
-| Total | 35 · 2/81 | 16 · 0/24 | 11 · 0/13 | 62 | 2/118 |
+| Total | 35 · 3/81 | 16 · 0/24 | 11 · 0/13 | 62 | 3/118 |
 
 ## Kesiapan rilis macOS
 
