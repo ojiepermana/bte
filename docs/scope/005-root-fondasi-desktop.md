@@ -1,6 +1,6 @@
 # 005 · Fondasi desktop
 
-**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena aksesibilitas dan pembaruan daftar dipakai di dua bentuk jendela.
 
@@ -22,12 +22,12 @@ Kedua desktop dapat menampilkan daftar dan tindakan dalam Bahasa Indonesia denga
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Komponen Blood UI yang dapat diakses | Fondasi | in-progress |
-| 2 | Daftar aktif hemat pembaruan | Fondasi | in-progress |
+| 1 | Komponen Blood UI yang dapat diakses | Fondasi | done |
+| 2 | Daftar aktif hemat pembaruan | Fondasi | done |
 
 ## Fondasi
 
-### 1. Komponen Blood UI yang dapat diakses · in-progress
+### 1. Komponen Blood UI yang dapat diakses · done
 
 Tetapkan dasar visual bersama untuk daftar virtual, navigasi, label, fokus dan status.
 
@@ -40,9 +40,9 @@ Tetapkan dasar visual bersama untuk daftar virtual, navigasi, label, fokus dan s
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Daftar aktif hemat pembaruan · in-progress
+### 2. Daftar aktif hemat pembaruan · done
 
 Sediakan daftar yang tetap dapat dipakai saat pekerjaan berubah. B01 penuh menunggu progres dari worker produk.
 
@@ -54,4 +54,10 @@ Sediakan daftar yang tetap dapat dipakai saat pekerjaan berubah. B01 penuh menun
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti
+
+[Spesifikasi](../specs/_root/0003-fondasi-desktop.md) · [Jendela](../../shared/desktop/window.blood) · [Daftar dan tenggat](../../shared/desktop/list.blood) · [Uji penerimaan](005-root-fondasi-desktop/test-report.md) · [Laporan akhir](005-root-fondasi-desktop/final-report.md)
+
+Simulasi menggunakan data contoh pada kedua host. B01 lengkap masih menunggu integrasi worker.
