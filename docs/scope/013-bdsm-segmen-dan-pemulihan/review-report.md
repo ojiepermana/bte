@@ -83,3 +83,31 @@ Kedua perintah lanjut memakai pemeriksaan yang sama. Penjadwal memperoleh kembal
 * BUG-007 ditutup. `cancel_missing` meloloskan kedua pilihan batal ketika folder tujuan berpindah. Dua restart mempertahankan satu file kerja dan nol reservasi.
 * BUG-008 ditutup. `binary` mencocokkan isi tiga segmen. `login` menahan dokumen HTML tanpa tipe pada rentang kedua.
 * `transfer` untuk 6.291.473 byte, `interrupted`, `controls` dan `complete` lulus. Tujuh rentang mengambil data tanpa tumpang tindih, delapan respons salah menjaga parsial, hanya celah yang diminta kembali dan 416 dengan cakupan lengkap berhasil.
+
+## Tinjauan independen ketiga, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol high (author on gpt-6.3-astra)
+**Scope**: 27 berkas, main ec7e088 terhadap 1eb477d
+**Verdict**: Changes requested
+
+### Summary
+
+BUG-009 ditutup. Worker menolak halaman login dengan BOM, komentar dan tag yang terpecah pada respons 200 maupun 206. Satu masalah AC-4 masih menghalangi publikasi ulang ketika nama tujuan kembali tersedia.
+
+### Major
+
+#### 🟠 Coba lagi menolak berkas terverifikasi yang menunggu nama tujuan, `apps/bdsm/controls.inc:90`
+
+**Problem**: Saya menahan rentang kedua dari tiga, mengisi nama tujuan dengan berkas lain, lalu melepas respons. Worker menjaga isi lama dan mencatat `waiting/slot` dengan progres 3.145.728 byte. Setelah memindahkan berkas lain, saya mengirim `retry` dengan versi terkini, URL asli serta izin HTTP. Worker membalas `1 error fresh` dan tetap menunggu. Cabang dengan digest hanya menerima `paused`. Pemulihan juga menahan publikasi untuk alasan `slot` pada `apps/bdsm/public.m:177`.
+
+**Why it matters**: Pengguna harus mengunduh ulang seluruh isi meskipun worker memiliki bukti lengkap dan nama semula sudah tersedia. Panel menyarankan nama baru untuk kegagalan lokal yang sudah dipulihkan.
+
+**Suggested fix**: Izinkan retry eksplisit pada waiting/slot dengan digest. Periksa ulang bukti isi, identitas direktori dan reservasi melalui jalur publikasi eksklusif. Jika nama tetap terpakai, laporkan alasan dilewati dan pertahankan bagian. Uji saat nama terpakai, sesudah dibebaskan dan setelah restart. Pastikan jumlah GET tetap tiga dan artefak hanya satu.
+
+### Strengths
+
+Pemulihan mengukur celah dari bukti rentang yang sudah diperiksa. Jeda melepaskan slot dan pembatalan tetap tersedia saat tujuan berpindah.
+
+### Test coverage
+
+Saya membangun `bdsm.main` dan menjalankan HTTP lokal dengan profil SQLite sementara privat. Transfer 6.291.473 byte memakai tujuh rentang dengan puncak dua koneksi. Uji pemulihan SIGKILL, delapan respons salah, 416 lengkap, kontrol versi, login tanpa tipe, prolog terpecah, biner, jeda saat tidur, kapasitas 18 unduhan dan batal saat tujuan hilang lulus. Probe konflik nama di atas mengonfirmasi temuan AC-4. Bukti transfer di atas 4 GiB dan panel AX berasal dari laporan pengembangan.
