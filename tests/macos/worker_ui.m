@@ -54,7 +54,7 @@ static void advance(void) {
         indexOfStep++;
         if (buttons[action] && ![buttons[action] accessibilityPerformPress]) exit(21);
         if (indexOfStep == steps.count) return;
-    } else if (++retries > 40) {
+    } else if (++retries > 100) {
         NSLog(@"Missing %@ in %@, %@", action, text, buttons.allKeys);
         exit(22);
     }

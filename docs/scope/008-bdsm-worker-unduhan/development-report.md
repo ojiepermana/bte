@@ -21,3 +21,13 @@ UI dijalankan dalam proses aplikasi nyata dengan driver AppKit. Tangkapan jendel
 ## Hasil
 
 PASS pada macOS 27.3.1 arm64, Blood 0.0.23 dan Python 3.9.6. Perintah `python3 tools/check.py`, `python3 tests/macos/worker.py` dan regresi `python3 tests/macos/verify.py` keluar 0. Pada verifikasi setelah perlindungan snapshot ditambahkan, PID 33722 bertahan di latar dan setelah restart PID 33802 memulihkan jeda. Upaya mengubah snapshot memicu penolakan SQLite. Percobaan awal runner memakai nama biner dan folder yang sama. Pemisahan nama memperbaiki runner tanpa mengubah kriteria.
+
+## Perbaikan setelah review 151149a
+
+Pada b985c58, uji tambahan mereproduksi kelima temuan. Setelah perbaikan, `python3 tools/check.py` dan `python3 tests/macos/worker.py` keluar 0 pada sumber tetap. PID 8082 bertahan di latar dan 8104 memulihkan jeda.
+
+* BUG-001 dan BUG-002. Niat tanpa pemeriksa eksternal selalu menahan perubahan, termasuk bukti satu byte dan bukti untuk objek lain. Hapus riwayat tetap menjaga bukti segmen dan bagian saat tidak ada niat terbuka. Klaim baca atas parsial atau tulis tetangga ditolak. Pencocokan hak memakai identitas objek, slot dan leluhur yang diuji dengan adapter Swift 006.
+* BUG-003 dan BUG-004. Dua jendela otomatis mengambil snapshot setelah pemulihan tertunda 5,8 detik dan menerima jeda dari PID yang sama setelah proses berhenti sementara 6 detik. Keluar global menutup keduanya.
+* BUG-005. Trigger penolakan transaksi membuktikan sesi dan referensi baru tidak aktif sebelum commit. Simulasi penolakan pencabutan tidak menghasilkan sukses. Uji tambahan dengan kunci penulis SQLite saat --save menghasilkan save-failed, mode recovery dan login-required sesudah restart dengan referensi sama. Pergantian referensi yang terhenti dapat menyisakan item Keychain tidak aktif.
+
+Lihat [review](review-report.md) dan catatan [001](bugs/BUG-001.md), [002](bugs/BUG-002.md), [003](bugs/BUG-003.md), [004](bugs/BUG-004.md), [005](bugs/BUG-005.md).

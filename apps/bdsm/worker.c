@@ -63,8 +63,12 @@ int32_t bdsm_listen(void) {
     if (!lstat(endpoint.sun_path, &st) &&
         (!S_ISSOCK(st.st_mode) || st.st_uid != geteuid() || unlink(endpoint.sun_path))) return -1;
     listener = socket(AF_UNIX, SOCK_STREAM, 0);
+    // Bind first, but do not queue abandoned open requests during restore.
     if (listener < 0 || bind(listener, (const void *)&endpoint, sizeof endpoint) ||
-        chmod(endpoint.sun_path, 0600) || listen(listener, 32)) return -1;
+        chmod(endpoint.sun_path, 0600)) return -1;
+    pid_t previous;
+    if (pread(lock_fd, &previous, sizeof previous, 0) == sizeof previous &&
+        previous == getpid() && ftruncate(lock_fd, 0)) return -1;
     return 1;
 }
 
@@ -138,11 +142,13 @@ static enum action parse(int n) {
     return op;
 }
 
-static void respond(const char *body) {
-    send(peer, body, strlen(body), MSG_DONTWAIT);
+static bool respond(const char *body) {
+    size_t length = strlen(body);
+    bool sent = send(peer, body, length, MSG_DONTWAIT) == (ssize_t)length;
     close(peer);
     peer = -1;
     memset_s(&request, sizeof request, 0, sizeof request);
+    return sent;
 }
 
 int32_t bdsm_receive(void) {
@@ -178,7 +184,7 @@ static bool spawn_worker(void) {
 
 // Autostart only before sending the first request. An uncertain reply is
 // never retried, and a live UI never starts a new worker after global quit.
-static int connect_worker(bool start) {
+static int connect_worker(bool start, bool opening) {
     Number deadline = millis() + 5000;
     bool spawned = false;
     for (;;) {
@@ -191,7 +197,16 @@ static int connect_worker(bool start) {
         }
         int error = errno;
         close(fd);
-        if (!start || (error != ENOENT && error != ECONNREFUSED) || millis() >= deadline) return -1;
+        if (!start || (error != ENOENT && error != ECONNREFUSED)) return -1;
+        if (opening && error == ECONNREFUSED) {
+            int lock = open("worker.lock", O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+            if (lock >= 0) {
+                bool restoring = flock(lock, LOCK_SH | LOCK_NB) && errno == EWOULDBLOCK;
+                close(lock);
+                if (restoring) return -2;
+            }
+        }
+        if (millis() >= deadline) return -1;
         if (!spawned) {
             spawned = spawn_worker();
             if (!spawned) return -1;
@@ -201,6 +216,17 @@ static int connect_worker(bool start) {
 }
 
 static Number fields[10];
+
+// Only a successful global quit writes this worker PID. A lost status reply,
+// a stopped process or a crash cannot stand in for a request to close the UI.
+static bool quit_requested(void) {
+    int lock = open("worker.lock", O_RDONLY | O_NOFOLLOW | O_NONBLOCK);
+    if (lock < 0) return false;
+    pid_t pid;
+    bool quit = pread(lock, &pid, sizeof pid, 0) == sizeof pid && pid == fields[0];
+    close(lock);
+    return quit;
+}
 
 static void format_snapshot(char *reply, size_t capacity, const Number *values, const char *state) {
     snprintf(reply, capacity, "1 ok pid=%lld mode=%s background=%lld login=%lld id=%lld state=%s "
@@ -219,14 +245,18 @@ static const char *const access_replies[] = {
 
 static int exchange(int n, bool cli, int command) {
     char reply[512];
-    int fd = connect_worker(command == OPEN_WINDOW || (cli && command != QUIT));
+    if (!cli && fields[0] && quit_requested()) return 12;
+    int fd = connect_worker(command == OPEN_WINDOW || (cli && command != QUIT),
+                            !cli && command == OPEN_WINDOW);
     int size = -1;
     if (fd >= 0) {
         if (send(fd, request.frame, n, MSG_DONTWAIT) == n && !shutdown(fd, SHUT_WR))
-            size = read_frame(fd, reply, sizeof reply, millis() + 5000);
+            size = read_frame(fd, reply, sizeof reply, millis() + (!cli && command == STATUS ? 1000 : 5000));
         close(fd);
     }
     memset_s(&request, sizeof request, 0, sizeof request);
+    if (!cli && fields[0] && quit_requested()) return 12;
+    if (fd == -2) return 11;
     if (size < 3) strcpy(reply, "1 error unavailable\n");
     else if (reply[0] != '1' || reply[1] != ' ') strcpy(reply, "1 error incompatible\n");
     else if ((int)strlen(reply) != size) strcpy(reply, "1 error invalid\n");
@@ -251,6 +281,7 @@ static int exchange(int n, bool cli, int command) {
             char allowed[512];
             format_snapshot(allowed, sizeof allowed, values, states[i]);
             if (strcmp(allowed, reply)) break;
+            if (!cli && command != OPEN_WINDOW && fields[0] && fields[0] != values[0]) return 1;
             memcpy(fields, values, sizeof fields);
             if (cli) fputs(allowed, stdout);
             return 0;
@@ -310,11 +341,16 @@ int32_t bdsm_restore(int32_t login) {
         if (!sqlite3_get_autocommit(store)) execute("ROLLBACK");
         execute("PRAGMA query_only=ON");
     }
-    return login && result != 1 ? -1 : result;
+    if (login && result != 1) return -1;
+    if (listener >= 0 && listen(listener, 32)) return -1;
+    return result;
 }
 
 // A dead window is discarded on the next open/close. The PID comes from
 // the local socket, so a client cannot close a sibling by supplying an ID.
+static pid_t *window_slot;
+static pid_t window_value;
+
 static const char *window_action(enum action op, bool background) {
     static pid_t windows[64];
     pid_t pid;
@@ -329,11 +365,13 @@ static const char *window_action(enum action op, bool background) {
     }
     if (op == OPEN_WINDOW) {
         if (match < 0 && free_slot < 0) return "unavailable";
-        if (match < 0) windows[free_slot] = pid;
+        window_slot = &windows[match < 0 ? free_slot : match];
+        window_value = pid;
     } else {
         if (match < 0) return "missing";
         if (!background && !count) return "confirm";
-        windows[match] = 0;
+        window_slot = &windows[match];
+        window_value = 0;
     }
     return NULL;
 }
@@ -395,6 +433,10 @@ int32_t bdsm_reply(int32_t command, int32_t ready) {
         if (persisted < 0 || persisted > 1) error = "save-failed";
         else strcpy(reply, access_replies[command == DISCONNECT ? 2 : persisted]);
     } else if (!error) error = snapshot(command, ready != 0, reply, sizeof reply);
+    if (!error && command == QUIT) {
+        pid_t pid = getpid();
+        if (pwrite(lock_fd, &pid, sizeof pid, 0) != sizeof pid) error = "save-failed";
+    }
     if (error) snprintf(reply, sizeof reply, "1 error %s\n", error);
     bool hold = error && !strcmp(error, "save-failed");
     if (hold && !sqlite3_get_autocommit(store)) execute("ROLLBACK");
@@ -403,7 +445,10 @@ int32_t bdsm_reply(int32_t command, int32_t ready) {
         listener = -1;
         unlink(endpoint.sun_path);
     }
-    respond(reply);
+    // An open or close whose client already timed out must not change
+    // which window receives the last-window confirmation.
+    if (respond(reply) && !error && window_slot) *window_slot = window_value;
+    window_slot = NULL;
     if (hold) return -1;
     return !error && command == QUIT;
 }

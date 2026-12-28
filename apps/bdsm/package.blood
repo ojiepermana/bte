@@ -11,7 +11,7 @@ Package {
         symbols: ["bdsm_role", "bdsm_listen", "bdsm_restore", "bdsm_receive",
                   "bdsm_reply", "bdsm_stop", "bdsm_client", "bdsm_field"]
         macos: Link {
-            c_sources: ["worker.c", "store.c", "recovery.c", "access.m"]
+            c_sources: ["worker.c", "store.c", "recovery.c", "rights.m", "access.m"]
             libs: ["sqlite3"]
             c_flags: ["-fobjc-arc"]
             frameworks: ["Foundation", "Security", "LocalAuthentication"]

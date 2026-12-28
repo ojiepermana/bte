@@ -96,16 +96,30 @@ bool key_available(Number account) {
     }
 }
 
-// A temporary login can wake the queue during this process only. Never
-// authorize an older Keychain item on restart if an update failed.
-static bool connected(Number account, bool enabled, bool persistent) {
-    char sql[512];
+// Commit the opaque reference, authorization and queue transition together.
+// A temporary login wakes the queue without authorizing a key after restart.
+static bool connected(Number account, bool enabled, NSString *replacement) {
+    sqlite3_stmt *s = NULL;
+    if (!execute("BEGIN IMMEDIATE")) return false;
+    bool ok = !sqlite3_prepare_v2(store, "UPDATE accounts SET connected=?1 IS NOT NULL,"
+        " credential_ref=coalesce(?1,credential_ref) WHERE id=?2", -1, &s, NULL) &&
+        !sqlite3_bind_text(s, 1, replacement.UTF8String, -1, SQLITE_TRANSIENT) &&
+        !sqlite3_bind_int64(s, 2, account) && sqlite3_step(s) == SQLITE_DONE &&
+        sqlite3_changes(store) == 1;
+    sqlite3_finalize(s);
+    char sql[300];
     snprintf(sql, sizeof sql,
-        "BEGIN IMMEDIATE; UPDATE accounts SET connected=%d WHERE id=%lld;"
         "UPDATE downloads SET version=version+1,state='%s',reason=%s WHERE account=%lld AND %s; COMMIT;",
-        persistent, account, enabled ? "queued" : "waiting", enabled ? "NULL" : "'login'", account,
+        enabled ? "queued" : "waiting", enabled ? "NULL" : "'login'", account,
         enabled ? "state='waiting' AND reason='login'" : "state IN ('queued','active')");
-    return execute(sql);
+    if (ok && execute(sql)) return true;
+    if (!sqlite3_get_autocommit(store)) execute("ROLLBACK");
+    return false;
+}
+
+static const char *revoke_key(NSString *key) {
+    OSStatus status = keychain(DISCONNECT, key, nil);
+    return status == errSecSuccess || status == errSecItemNotFound ? NULL : "revoke-failed";
 }
 
 const char *account_action(enum action op, Number account, const void *secret, size_t size) {
@@ -114,22 +128,30 @@ const char *account_action(enum action op, Number account, const void *secret, s
         if (!key) return "missing";
         if (op == ACCESS) {
             if (key_available(account)) return NULL;
-            return connected(account, false, false) ? "login-required" : "save-failed";
+            return connected(account, false, nil) ? "login-required" : "save-failed";
         }
         if (op == SAVE) {
             NSData *data = [NSData dataWithBytes:secret length:size];
-            bool persistent = keychain(SAVE, key, data) == errSecSuccess;
-            if (persistent) [session removeObjectForKey:key];
-            else {
+            // Stage a new item. Until COMMIT the worker can only authorize
+            // the previous key, including after a crash or a failed save.
+            NSString *ref = [NSUUID.UUID.UUIDString stringByReplacingOccurrencesOfString:@"-" withString:@""];
+            NSString *next = [NSString stringWithFormat:@"%lld-%@", account, ref];
+            if ([key isEqual:next]) return "save-failed";
+            if (keychain(SAVE, next, data) != errSecSuccess) {
+                if (!connected(account, true, nil)) return "save-failed";
                 if (!session) session = [NSMutableDictionary new];
                 session[key] = data;
+                return NULL;
             }
-            return connected(account, true, persistent) ? NULL : "save-failed";
+            if (!connected(account, true, ref)) {
+                revoke_key(next);
+                return "save-failed";
+            }
+            [session removeObjectForKey:key];
+            return revoke_key(key);
         }
-        if (!connected(account, false, false)) return "save-failed";
+        if (!connected(account, false, nil)) return "save-failed";
         [session removeObjectForKey:key];
-        if (testing) return NULL;
-        OSStatus status = keychain(DISCONNECT, key, nil);
-        return status == errSecSuccess || status == errSecItemNotFound ? NULL : "revoke-failed";
+        return testing ? NULL : revoke_key(key);
     }
 }

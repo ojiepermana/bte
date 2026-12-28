@@ -77,6 +77,7 @@ static bool check_files(bool work) {
             st.st_ino == (ino_t)value(s, 2) && st.st_size == value(s, 3) &&
             (!work || (st.st_uid == geteuid() && st.st_nlink == 1 && !(st.st_mode & 0077))) &&
             (work ? ranges(fd, value(s, 4), st.st_size, value(s, 5)) : matches(fd, 0, st.st_size, text(s, 4))) &&
+            (!work || protects_work(value(s, 4), path, &st)) &&
             !lstat(path, &after) && after.st_ino == st.st_ino && after.st_dev == st.st_dev &&
             after.st_ctimespec.tv_sec == st.st_ctimespec.tv_sec &&
             after.st_ctimespec.tv_nsec == st.st_ctimespec.tv_nsec;
@@ -106,8 +107,10 @@ static bool check_rights(void) {
         sqlite3_exec(db, "BEGIN", NULL, NULL, NULL) ||
         sqlite3_prepare_v2(store, "SELECT owner,generation,resource,access FROM reservations "
                            "ORDER BY owner,resource", -1, &local, NULL) ||
-        sqlite3_prepare_v2(db, "SELECT generation,resource,access,format FROM marker "
-                           "WHERE owner=? ORDER BY resource", -1, &remote, NULL)) goto done;
+        sqlite3_prepare_v2(db, "SELECT generation,resource,access,format,"
+                           " EXISTS(SELECT 1 FROM marker b WHERE b.resource=a.resource "
+                           "AND b.owner!=a.owner AND (a.access!=0 OR b.access!=0 OR b.format!=1)) "
+                           "FROM marker a WHERE owner=? ORDER BY resource", -1, &remote, NULL)) goto done;
     char owner[37] = "";
     Number generation = 0;
     int rc;
@@ -123,7 +126,7 @@ static bool check_rights(void) {
         }
         if (!*owner || value(local, 1) != generation || strlen(key) != 64 ||
             strspn(key, "0123456789abcdef") != 64 ||
-            sqlite3_step(remote) != SQLITE_ROW || value(remote, 0) != generation ||
+            sqlite3_step(remote) != SQLITE_ROW || value(remote, 0) != generation || value(remote, 4) ||
             strcmp(text(remote, 1), key) || value(remote, 2) != value(local, 3) || value(remote, 3) != 1 ||
             sqlite3_column_type(remote, 0) != SQLITE_INTEGER ||
             sqlite3_column_type(remote, 2) != SQLITE_INTEGER ||
@@ -152,11 +155,11 @@ static bool check_accounts(void) {
 }
 
 bool reconcile(void) {
+    // No effect adapter can attest the destination and result yet. A stored
+    // receipt alone cannot authorize replay, even at the expected version.
+    if (scalar("SELECT EXISTS(SELECT 1 FROM intents)") != 0) return false;
     if (scalar("SELECT count(*) FROM downloads d WHERE "
-            "(name IS NULL AND EXISTS(SELECT 1 FROM segments WHERE download=d.id)) OR length>size OR "
-            "(name IS NOT NULL AND NOT EXISTS(SELECT 1 FROM reservations WHERE download=d.id))") != 0 ||
-        scalar("SELECT count(*) FROM intents i JOIN jobs j ON i.job=j.id LEFT JOIN proofs p ON p.intent=i.id "
-               "WHERE p.intent IS NULL OR p.version!=i.version OR i.version>j.version OR length(p.receipt)=0") != 0 ||
+            "(name IS NULL AND EXISTS(SELECT 1 FROM segments WHERE download=d.id)) OR length>size") != 0 ||
         scalar("SELECT count(*) FROM jobs j JOIN destinations d ON d.id=j.destination "
                "WHERE j.state!='done' AND (j.profile_version!=d.version OR j.owner='')") != 0 ||
         scalar("SELECT count(*) FROM cleanup WHERE result IS NULL AND intent IS NOT NULL") != 0 ||

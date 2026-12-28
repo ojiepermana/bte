@@ -39,6 +39,8 @@ bool execute(const char *sql);
 Number scalar(const char *sql);
 int start_store(bool login);
 bool reconcile(void);
+struct stat;
+bool protects_work(Number download, const char *path, const struct stat *opened);
 bool preference(bool login, bool value);
 bool key_available(Number account);
 const char *account_action(enum action op, Number account, const void *secret, size_t size);

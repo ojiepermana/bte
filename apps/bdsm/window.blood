@@ -13,6 +13,9 @@ priv const QUIT: i32 = 11
 priv const OPEN: i32 = 12
 priv const CLOSE: i32 = 13
 priv const NEXT: i32 = 14
+priv const UNAVAILABLE: i32 = 1
+priv const RESTORING: i32 = 11
+priv const STOPPED: i32 = 12
 
 @derive(Copy, Eq)
 priv enum Msg { Request(i32, i64), Tick, Cancel, Theme, Size, Dismiss }
@@ -31,6 +34,7 @@ priv struct Screen {
     pending: i32 = 0
     argument: i64 = -1
     error: i32 = 0
+    offline: bool = false
     preview: bool = false
     dark: bool = false
     large: bool = false
@@ -88,6 +92,7 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
     v.col("downloads", ui.Box { style: base, h: .Fill, gap: 10.0 }.with_pad_all(16.0)) { mut v =>
         if s.pid == 0 {
             let message = if s.error == 2 { "Versi worker berbeda. Pulihkan paket BDSM yang kompatibel." }
+                          else if s.error == RESTORING { "Worker sedang memeriksa profil. Jendela akan tersambung otomatis." }
                           else { "Worker belum siap. Periksa profil dan coba lagi." }
             v.text_box("failure", message, .Fill, .Fixed { pt: 44.0 }, line)
             v.row("retry", bar) { mut v =>
@@ -97,6 +102,13 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
             return
         }
         v.text_box("title", "Unduhan   ·   $count pekerjaan", .Fill, .Fixed { pt: 36.0 }, heading)
+        if s.offline {
+            v.text_box("waiting", "Worker $pid belum merespons. Mencoba menyambung kembali…", .Fill, .Fixed { pt: 44.0 }, line)
+            v.row("reconnect", bar) { mut v =>
+                action(mut v, "retry", "Sambungkan ulang", button, .Request(OPEN, -1))
+            }
+            return
+        }
         if s.recovery {
             v.text_box("held", "Pemulihan diperlukan. Semua perubahan ditahan.", .Fill, .Fixed { pt: 36.0 }, line)
             v.text_box("recover", "Pulihkan paket, berkas dan bukti yang cocok lalu buka ulang BDSM.", .Fill, .Fixed { pt: 36.0 }, line)
@@ -157,6 +169,9 @@ priv fn on(mut s: Screen, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
             if s.pending == 0 && s.pid > 0 {
                 s.pending = STATUS
                 s.argument = if s.id > 0 { s.id } else { -1 }
+            } else if s.pending == 0 && (s.error == RESTORING || s.error == UNAVAILABLE) {
+                s.pending = OPEN
+                s.argument = -1
             }
         }
     }
@@ -185,10 +200,15 @@ pub fn window() -> u8 needs { Mac, ui.WindowHost } {
         if command == 0 { continue }
         s.pending = 0
         let result = Mac.client(command, s.argument)
-        if command == STATUS && (result == 1 || (result == 0 && Mac.field(0) != s.pid)) { break }
+        if result == STOPPED { break }
+        if s.pid > 0 && (result == UNAVAILABLE || result == RESTORING) {
+            s.offline = true
+            continue
+        }
         if command != STATUS || result != 0 { s.error = result }
         if result == 0 {
             if command == QUIT || command == CLOSE { break }
+            s.offline = false
             refresh(mut s)
             if command == PREVIEW { s.preview = !s.preview }
         }

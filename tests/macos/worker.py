@@ -46,7 +46,7 @@ def build(folder):
                  "-o", folder / "migration")
     compile_tool("clang", "-Wl,-dead_strip", "-fobjc-arc", "-framework", "Foundation",
                  "-framework", "Security", "-framework", "LocalAuthentication",
-                 "tests/macos/worker_keychain.m", "-o", folder / "keychain")
+                 "tests/macos/worker_keychain.m", "apps/bdsm/store.c", "-lsqlite3", "-o", folder / "keychain")
     compile_tool(folder / "keychain")
     print("AC-5 Keychain service and account scoped for add, update, read, delete (test doubles)")
     compile_tool(folder / "peer")
@@ -152,7 +152,7 @@ def concurrent_launch(p):
     print("AC-3 schema v2 tables", len(tables))
 
 
-def kill_stopped(child):
+def wait_stopped(child):
     def stopped():
         pid, status = os.waitpid(child.pid, os.WUNTRACED | os.WNOHANG)
         if pid:
@@ -160,6 +160,11 @@ def kill_stopped(child):
                     ("expected durability boundary", status))
         return pid
     until(stopped, "worker did not stop at durability boundary")
+
+
+
+def kill_stopped(child):
+    wait_stopped(child)
     child.kill()
     require(child.wait(timeout=5) == -signal.SIGKILL, "worker not killed")
 
@@ -318,7 +323,7 @@ def external_effect(p):
         db.execute("INSERT INTO destinations(id,domain,alias,mode) VALUES(1,'local','out','copy')")
         db.execute("""INSERT INTO jobs(id,plan,destination,profile_version,path,owner,generation,
                     version,state) VALUES(1,1,1,1,'out','owner',1,1,'paused')""")
-        db.execute("INSERT INTO intents VALUES(1,1,1,'publish')")
+        db.execute("INSERT INTO parts VALUES(1,1,9,X'42')")
         try:
             db.execute("UPDATE plans SET snapshot=X'02' WHERE id=1")
         except sqlite3.IntegrityError:
@@ -326,20 +331,52 @@ def external_effect(p):
         else:
             raise AssertionError("changed a frozen plan")
     with p.worker():
-        require(fields(p.client("--status"))["mode"] == "recovery", "ambiguous publication")
-        p.client("--clear", ok=False)
-        p.quit()
-    with closing(sqlite3.connect(p.db)) as db, db:
-        db.execute("INSERT INTO proofs VALUES(1,1,'confirmed',X'42')")
-    with p.worker():
-        require(fields(p.client("--status"))["mode"] == "ready", "confirmed publication")
+        require(fields(p.client("--status"))["mode"] == "ready", "local artifact")
         p.client("--clear")
         p.quit()
     require(not p.query("SELECT * FROM history"), "history still visible")
-    require(p.query("SELECT receipt FROM proofs") == [(b"B",)], "lost active proof")
+    require(p.query("SELECT receipt FROM parts") == [(b"B",)], "lost active receipt")
+    require(p.query("SELECT sha256 FROM segments") == [(hashlib.sha256(DATA).hexdigest(),)],
+            "lost segment proof")
     require(part.read_bytes() == DATA and final.read_bytes() == b"completed", "file loss")
     p.reserve("resume", "claim")
-    print("AC-4/5 outstanding intent held, clear retained result, partial, claim and proof")
+    # No external adapter can attest to a publication in 008. Even a matching
+    # version and a nonempty receipt cannot authorize retry or clear.
+    with closing(sqlite3.connect(p.db)) as db, db:
+        db.execute("INSERT INTO intents VALUES(1,1,1,'publish')")
+        db.execute("UPDATE jobs SET state='active',version=2")
+    for proof in (None, b"B", b"receipt-for-other-object"):
+        if proof:
+            with closing(sqlite3.connect(p.db)) as db, db:
+                db.execute("INSERT OR REPLACE INTO proofs VALUES(1,1,'confirmed',?)", (proof,))
+        with p.worker():
+            require(fields(p.client("--status"))["mode"] == "recovery", "unverified publication")
+            p.client("--clear", ok=False)
+            p.quit()
+        require(p.query("SELECT state,version FROM jobs") == [("active", 2)], "requeued intent")
+    print("AC-4/5 unverified effects held, clear retained result, partial, claim and receipts")
+
+
+def wrong_claim(p):
+    part = seed(p)
+    p.reserve("release", "claim")
+    (p.root / "work/other").write_bytes(DATA)
+    for mode, path in (("read", "work/part"), ("write", "work/other")):
+        p.reserve(mode, mode, path)
+        claim = json.loads((p.root / mode).read_text())
+        with closing(sqlite3.connect(p.db)) as db, db:
+            db.execute("DELETE FROM reservations")
+            db.executemany("INSERT INTO reservations VALUES(7,?,?,?,?)",
+                           [(claim["owner"], claim["generation"], key, right)
+                            for key, right in claim["rights"].items()])
+        with p.worker():
+            require(fields(p.client("--status"))["mode"] == "recovery", (mode, path))
+            p.client("--resume", "7", ok=False)
+            p.quit()
+        p.reserve("resume", mode)
+        p.reserve("release", mode)
+        require(part.read_bytes() == DATA, "changed partial")
+    print("AC-4 wrong path and read-only 006 claims held")
 
 
 def login(p):
@@ -390,6 +427,43 @@ def access(p):
         p.client("--access", "2", ok=False)
         p.quit()
     print("AC-5 isolated access, account disconnect, reauthentication, safe preview")
+
+
+def slow_windows(p):
+    seed(p, legacy=True)
+    logs = [p.root / f"window-{i}.log" for i in range(2)]
+    env = dict(p.env, DYLD_INSERT_LIBRARIES=str(p.folder / "ui.dylib"),
+               BDSM_AX="?Unduhan 7\n?Dijeda")
+    with p.worker(stop="marker", wait=False) as worker:
+        wait_stopped(worker)
+        windows = []
+        try:
+            for log in logs:
+                with log.open("w") as output:
+                    windows.append(subprocess.Popen([p.binary], cwd=p.root, env=env, stdout=output))
+            # Cross the 5 s client deadline without advancing the migration.
+            time.sleep(5.8)
+            worker.send_signal(signal.SIGCONT)
+            until(lambda: all("AX ?Unduhan 7" in log.read_text() for log in logs),
+                  "windows did not reconnect after migration")
+            worker.send_signal(signal.SIGSTOP)
+            wait_stopped(worker)
+            time.sleep(6)
+            require(all(window.poll() is None for window in windows), "timeout closed a window")
+            worker.send_signal(signal.SIGCONT)
+            status = fields(p.client("--pause", "7"))
+            require(int(status["pid"]) == worker.pid, "replaced slow worker")
+            until(lambda: all("AX ?Dijeda" in log.read_text() for log in logs),
+                  "lost status updates after timeout")
+            p.quit()
+            for window in windows:
+                require(window.wait(timeout=5) == 0, "global quit")
+        finally:
+            for window in windows:
+                if window.poll() is None:
+                    window.kill()
+                window.wait(timeout=5)
+    print("AC-1/2 two windows survived slow restore and missed status, refreshed same PID")
 
 
 def windows(p):
@@ -458,7 +532,7 @@ def main():
     with tempfile.TemporaryDirectory(dir="/tmp") as temp:
         folder = Path(temp).resolve()
         build(folder)
-        for case in (concurrent_launch, wal, transaction, failed_upgrade, external_effect, login, access, windows):
+        for case in (concurrent_launch, wal, transaction, failed_upgrade, external_effect, wrong_claim, login, access, windows, slow_windows):
             case(Profile(folder, case.__name__))
         for stage in ("marker", "migration", "commit"):
             migration(Profile(folder, "stop-" + stage), stage)
