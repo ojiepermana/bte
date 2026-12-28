@@ -52,3 +52,34 @@ Worker memvalidasi segmen sebelum menulis dan panel membawa pilihan beserta vers
 ## Test coverage
 
 Saya membaca perubahan dan pengujian AC-1 sampai AC-4 serta membangun `bdsm.main` dan menjalankan empat probe di atas dengan HTTP lokal dan profil privat sementara. Uji kapasitas saat ini membebaskan slot melalui batal. Uji tidur memakai transfer aktif dan uji jeda memakai restart. Kombinasi jeda dengan tidur dan pembatalan saat folder hilang masih luput. Uji laju memeriksa kisaran jumlah koneksi, sehingga peningkatan minimal 5 persen dan penarikan koneksi yang tidak membantu juga perlu pembuktian terukur.
+
+## Tinjauan ulang main edea176
+
+**Reviewed by**: gpt-6.2-sol high (author on gpt-6.3-astra)
+**Scope**: 26 berkas, main edea176 terhadap 1eb477d
+**Verdict**: Changes requested
+
+### Summary
+
+Keempat temuan sebelumnya ditutup. Saya membangun `bdsm.main` dan menjalankan ulang kasus terkait pada server HTTP lokal dengan profil privat sementara. Satu kasus baru pada AC-2 masih menerbitkan halaman autentikasi.
+
+### Major
+
+#### 🟠 Komentar pembuka menyamarkan halaman login, `apps/bdsm/segments.inc:182`
+
+**Problem**: Saya mengirim respons 200 tanpa Content-Type dengan BOM UTF8, komentar `<!-- authorization required -->`, baris baru dan `<html><body><form method="post"><input type="password"></form></body></html>`. Pemeriksaan berhenti di awal komentar. Worker menyimpan seluruh 111 byte sebagai `download.bin` dan mencatat `done`.
+
+**Why it matters**: Pengguna menerima halaman login sebagai hasil lengkap meskipun AC-2 mewajibkan penolakan. Pemeriksaan awalan yang sama juga dipakai pada 206.
+
+**Suggested fix**: Kenali komentar pembuka dan spasi di awal dokumen dalam batas penyangga, termasuk saat komentar terbelah antar callback. Uji respons 200 serta segmen lanjutan 206 tanpa tipe. Pertahankan uji data biner dengan tag tertanam.
+
+### Strengths
+
+Kedua perintah lanjut memakai pemeriksaan yang sama. Penjadwal memperoleh kembali slot ketika pengguna menjeda. Pembatalan memeriksa kepemilikan bagian privat secara terpisah dari ketersediaan folder akhir.
+
+### Test coverage
+
+* BUG-006 ditutup. `paused_sleep` menjaga jeda dan 2.000 byte setelah restart. Worker tetap siap. `capacity` memberi dua slot kepada antrean, lalu menahan permintaan lanjut saat 16 slot penuh.
+* BUG-007 ditutup. `cancel_missing` meloloskan kedua pilihan batal ketika folder tujuan berpindah. Dua restart mempertahankan satu file kerja dan nol reservasi.
+* BUG-008 ditutup. `binary` mencocokkan isi tiga segmen. `login` menahan dokumen HTML tanpa tipe pada rentang kedua.
+* `transfer` untuk 6.291.473 byte, `interrupted`, `controls` dan `complete` lulus. Tujuh rentang mengambil data tanpa tumpang tindih, delapan respons salah menjaga parsial, hanya celah yang diminta kembali dan 416 dengan cakupan lengkap berhasil.
