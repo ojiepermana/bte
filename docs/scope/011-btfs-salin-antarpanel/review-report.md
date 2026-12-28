@@ -52,3 +52,40 @@ Worker membekukan rencana dan memeriksa ulang revisi sebelum publikasi eksklusif
 ## Test coverage
 
 Tinjauan statis mencakup diff kumulatif dan pengujian pada 3db8712. Skenario konflik di atas berasal dari alur uji yang tersedia. Saya tidak menjalankan ulang pengujian dalam peran review hanya baca. Uji saat ini belum membuktikan nama simulasi saat slot sudah dipesan, posisi tepat setelah tukar cepat, pergantian worker saat panel terbuka serta pemulihan kontrol setelah ukuran ruang kerja berkurang.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: review011b, gpt-6.2-sol (author on gpt-6.3-astra)
+**Scope**: 25 berkas, main ff830f1 terhadap 4c23baf
+**Verdict**: Approve with nits
+
+## Summary
+
+Ketiga temuan mayor dan satu temuan minor pada 3db8712 sudah ditangani. Worker memeriksa entri setara dan reservasi, panel menyimpan posisi sebelum tata letak berubah dan koneksi lama ditolak sebelum pengiriman. Pemangkasan riwayat menjaga tab aktif dan aksi Salin pulih saat simpan kembali berhasil.
+
+## Minor
+
+### 🟡 Nama bernomor dapat melampaui batas volume, `apps/btfs/copy.m:169`
+
+**Problem**: Jika kedua folder memiliki nama ASCII yang sama sepanjang 255 karakter pada volume dengan batas 255, akhiran angka membuat nama baru terlalu panjang. Pemeriksaan entri dan reservasi dapat meloloskannya sampai publikasi.
+
+**Why it matters**: Pengguna bisa menyetujui nama yang mustahil diterbitkan. Worker baru mengetahui kegagalan setelah menulis dan membaca balik seluruh bagian.
+
+**Suggested fix**: Periksa batas komponen volume tujuan saat simulasi dan konfirmasi. Tahan dengan alasan atau pilih nama yang muat sebelum menerbitkan token. Uji nama di batas dengan benturan.
+
+### 🟡 Uji token berulang juga memakai versi lama, `tests/macos/panels.py:68`
+
+**Problem**: Simpan setelah penutupan tab menaikkan versi ruang kerja, lalu uji mengirim ulang token dengan versi awal. Worker menolak versi sebelum memeriksa token.
+
+**Why it matters**: Uji AC-4 tetap bisa lulus bila perlindungan token sekali pakai mengalami regresi.
+
+**Suggested fix**: Ulangi konfirmasi setelah hasil terlihat dengan versi yang sama tanpa simpan di antaranya. Pastikan hanya satu pekerjaan dan satu hasil. Pertahankan uji penutupan tab terpisah.
+
+## Strengths
+
+- Simulasi membaca registri tanpa membuatnya. Worker memeriksa kembali hak dan nama di bawah transaksi sebelum publikasi.
+- Driver native memeriksa posisi persis setelah tukar cepat dan buka ulang, serta menahan sesi lama terhadap worker pengganti.
+
+## Test coverage
+
+Tinjauan statis membandingkan diff kumulatif, implementasi dan skenario uji dengan AC-1 sampai AC-4. Bukti eksekusi macOS berasal dari laporan pengembangan. Saya memeriksa `git diff --check` dan membaca pengujian tanpa menjalankan ulang jendela. Uji menutup empat temuan terdahulu. Dua kasus tepi di atas masih perlu pengujian terarah.
