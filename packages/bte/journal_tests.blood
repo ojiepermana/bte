@@ -142,7 +142,17 @@ test "AC-4 safe retry respects deadline and five retries independent of takeover
     assert apply_change(mut job, 1, .Acquire)
     assert apply_change(mut job, 2, .Acquire)
     for owner in 3..8 {
-        let time = job.snapshot().sequence * 100 + 100
+        let before = job.snapshot()
+        let now = before.sequence * 100
+        assert !apply_change(mut job, owner - 1, .Failed {
+            cause: .Network, effect: .Absent, next: .None
+        })
+        assert job.snapshot() == before
+        assert !apply_change(mut job, owner - 1, .Failed {
+            cause: .Network, effect: .Absent, next: .Some(now)
+        })
+        assert job.snapshot() == before
+        let time = now + 100
         assert apply_change(mut job, owner - 1, .Failed {
             cause: .Network, effect: .Absent, next: .Some(time)
         })
@@ -154,6 +164,9 @@ test "AC-4 safe retry respects deadline and five retries independent of takeover
     assert apply_change(mut job, 7, .Failed { cause: .Network, effect: .Absent, next: .None })
     assert !apply_change(mut job, 8, .Acquire)
     assert job.snapshot().attempt == 7
+    assert job.snapshot().failure == .Some(Failure {
+        cause: .Network, effect: .Absent, action: .AskUser, next: .None
+    })
 }
 
 test "AC-4 pending publication outranks network retry after a lost response" {
