@@ -1,0 +1,55 @@
+# 004 · Pencatatan pekerjaan
+
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+
+**Bobot** L karena pemulihan harus konsisten di antara efek eksternal dan catatan persisten.
+
+[Indeks dan progres](index.md) · [BTE](../bte.md) · [BDSM](../bdsm.md) · [BTFS](../btfs.md)
+
+Pengembang dapat memulihkan satu pekerjaan per tujuan dari penyimpanan host. BTE menentukan data dan jaminannya. Setiap worker kelak membuktikan penyimpanan dan migrasi sendiri.
+
+**ID utama** BTE-005, BTE-008, BTE-009, BTE-010, BTE-019
+
+**Kontrak BTE terkait** BTE-001, BTE-004
+
+**Konsumen** BDSM dan BTFS melalui worker terpisah di tiap aplikasi.
+
+**Uji terkait** B02
+
+**Prasyarat** [003 Kontrak transfer](003-bte-kontrak-transfer.md). Kontrak rencana menetapkan revisi, izin dan tujuan yang perlu disimpan.
+
+**Paralel dan hambatan** Pekerjaan desktop dapat berlanjut. Tanpa pemilik sah atau bila migrasi gagal, mutasi berhenti.
+
+## At a glance
+
+| # | Feature | Phase | Status |
+|---|---|---|---|
+| 1 | Model data pekerjaan dan bukti | Fondasi | planned |
+| 2 | Checkpoint transfer yang terbukti | Fondasi | planned |
+| 3 | Peristiwa dan alasan pemulihan | Fondasi | planned |
+
+## Fondasi
+
+### 1. Model data pekerjaan dan bukti · planned · needs a decision
+
+Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, bukti dan keputusan sumber tanpa skema aplikasi dalam inti.
+
+**Done when:** Penerimaan hanya diakui setelah tersimpan. Satu eksekutor sah mengubah tiap pekerjaan. Pemilik lama tertolak. Keberhasilan satu tujuan bertahan meski tujuan kedua putus dan riwayat disembunyikan.
+
+- [ ] Rancang (spec): `/architect Model data pekerjaan dan bukti`
+
+### 2. Checkpoint transfer yang terbukti · planned · needs a decision
+
+Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan checkpoint transfer dari pemeliharaan WAL oleh host.
+
+**Done when:** Interupsi sebelum dan sesudah flush tidak mengakui byte tentatif. Revisi, sesi terlindungi dan niat publikasi pulih. Sasaran pencatatan 2 detik atau 16 MiB perubahan mengikuti batas yang tercapai dahulu.
+
+- [ ] Rancang (spec): `/architect Checkpoint transfer yang terbukti`
+
+### 3. Peristiwa dan alasan pemulihan · planned · needs a decision
+
+Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efek kegagalan.
+
+**Done when:** Duplikat tidak menambah byte unik. Total tak diketahui tidak memunculkan persentase palsu. Laju, tahap, percobaan, kepastian efek dan tindakan membedakan izin, jaringan, integritas dan hasil ambigu tanpa membuka rahasia.
+
+- [ ] Rancang (spec): `/architect Peristiwa dan alasan pemulihan`
