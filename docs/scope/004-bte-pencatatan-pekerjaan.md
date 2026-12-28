@@ -41,7 +41,7 @@ Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, 
     - [x] Transaksi dan pagar pemilik (AC-1)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Checkpoint transfer yang terbukti · in-progress
@@ -55,7 +55,7 @@ Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan c
     - [x] Rentang dan niat (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 3. Peristiwa dan alasan pemulihan · in-progress
@@ -69,5 +69,5 @@ Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efe
     - [x] Snapshot dan kegagalan (AC-3, AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document

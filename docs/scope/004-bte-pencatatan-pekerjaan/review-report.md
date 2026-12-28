@@ -34,3 +34,22 @@ Jurnal mengikat checkpoint ke revisi dan sesi, lalu memulihkan satu pekerjaan pe
 ## Test coverage
 
 Saya memeriksa diff dan sebelas berkas, termasuk kontrak 0002 dan pengujian Blood serta SQLite. `git diff --check 943ba89...7de371f` lulus. Laporan pengembangan mencatat 18 tes Blood serta pengujian restart pada implementasi `10e9ebd`. Review ini memakai inspeksi alur dan laporan tersebut. Dua kasus di atas menyangkut tindakan pemulihan AC-4.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: reviewfinal004, model sesuai catatan penugasan Leader (author on gpt-6.3-astra)
+**Scope**: 14 berkas, main `7acdd03` vs origin/main `943ba89`
+**Verdict**: Approve
+
+## Summary
+
+Kedua temuan AC-4 sudah ditutup. Kegagalan integritas dengan efek terkonfirmasi kini mewajibkan isolasi dan rekonsiliasi, termasuk sesudah Publish. Setelah lima retry, snapshot meminta keputusan pengguna dan mengosongkan tenggat.
+
+## Strengths
+
+* Tes memeriksa bahwa niat publikasi tetap tersimpan dan pengambilalihan tertahan ketika hasil perlu diisolasi.
+* Tes retry membandingkan seluruh snapshot sebelum dan sesudah penolakan tenggat kosong atau setara waktu tulis. Tes juga memeriksa tindakan akhir AskUser secara langsung.
+
+## Test coverage
+
+Saya meninjau keempat belas berkas dan menjalankan ulang `python3 tools/check.py bte` dengan Blood 0.0.23. Seluruh 19 tes lulus dan lint bersih. Dalam direktori sementara privat, `python3 tests/macos/journal.py` memulihkan 0, 0 dan 72 byte pada tiga titik interupsi. Bukti sukses tujuan pertama bertahan dan hanya tujuan kedua yang dilanjutkan. `git diff --check origin/main...HEAD` lulus.
