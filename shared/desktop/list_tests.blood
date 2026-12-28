@@ -1,0 +1,87 @@
+namespace desktop
+
+test "AC-3 half open viewport clips both edges and clamps after zoom" {
+    assert visible(0, 40, 0, 80).end == 0
+    assert visible(100000, 40, 0, 80).end == 2
+    let cut = visible(100000, 40, 1, 80)
+    assert cut.first == 0 && cut.end == 3 && cut.top == -1.0
+    let last = visible(100000, 48, 99999 * 48, 432)
+    assert last.first == 99991 && last.end == 100000
+    let zero = visible(100000, 36, 12, 0)
+    assert zero.first == zero.end
+}
+
+test "AC-4 coalesce independently and drain the last sample while paused" {
+    let job = Job { running: true }
+    job.latest = Sample { progress: 1, rate: 2, eta: 3 }
+    publish(mut job, 0)
+    for t in 1u64..200u64 {
+        job.latest = Sample { progress: t % 100, rate: t, eta: 200 - t }
+        publish(mut job, t)
+        assert job.shown == Sample { progress: 1, rate: 2, eta: 3 }
+    }
+    job.running = false
+    publish(mut job, 200)
+    assert !job.running && job.shown.progress == 99
+    publish(mut job, 499)
+    assert job.shown.rate == 2
+    publish(mut job, 500)
+    assert job.shown.rate == 199
+    publish(mut job, 999)
+    assert job.shown.eta == 3
+    publish(mut job, 1000)
+    assert job.shown == job.latest
+}
+
+priv fn luminance(color: ui.Color) -> f32 {
+    // Blood stores opaque colors in linear light.
+    0.2126 * color.r + 0.7152 * color.g + 0.0722 * color.b
+}
+
+priv fn contrast(a: ui.Color, b: ui.Color) -> f32 {
+    let x = luminance(a) + 0.05
+    let y = luminance(b) + 0.05
+    if x > y { x / y } else { y / x }
+}
+
+test "AC-1 AC-2 tab shows focus on every action and text clears contrast in both themes" {
+    for dark in [false, true] {
+        let colors = palette(dark)
+        assert contrast(colors.ink, colors.bg) >= 4.5
+        assert contrast(colors.accent, colors.bg) >= 4.5
+        let screen = Screen { marker: 11, dark, large: dark }
+        let scene = ui.Scene.open<Msg>(64, 900.0, 640.0)
+        let window = ui.Window.headless(.Dark)
+        let text = ui.OutlineText {}
+        let _ = scene.step_with(screen, mut window, text, draw)
+        for name in ["tools", "pages"] {
+            let group = ui.key("desktop").child(name)
+            let keys = if name == "tools" { ["run", "theme", "size", "motion", "close"] }
+                       else { ["start", "back", "middle", "next", "last"] }
+            for key in keys {
+                scene.input_with(mut screen, .Key { key: .Tab }, draw, handle)
+                let _ = scene.step_with(screen, mut window, text, draw)
+                assert scene.focus_visible()
+                assert scene.focused() == group.child(key)
+            }
+        }
+        scene.close()
+    }
+}
+
+priv fn handle(mut screen: Screen, move msg: Msg, move cmds: ui.Cmds<Msg>) -> ui.Cmds<Msg> {
+    on(mut screen, move msg, mut cmds)
+    move cmds
+}
+
+test "AC-4 navigation and rapid pause do not duplicate timers or delay status" {
+    let screen = Screen { marker: 22 }
+    let cmds = ui.Cmds.new<Msg>()
+    on(mut screen, .Toggle, mut cmds)
+    on(mut screen, .Jump(50000), mut cmds)
+    on(mut screen, .Toggle, mut cmds)
+    assert !screen.job.running && screen.first == 50000 && cmds.len() == 1
+    let _ = cmds.pop()
+    on(mut screen, .Tick, mut cmds)
+    assert !screen.armed && cmds.is_empty()
+}

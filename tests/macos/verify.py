@@ -112,4 +112,5 @@ if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         verify(Path(directory))
     print(run(sys.executable, ROOT / "tests/macos/journal.py"))
+    print(run(sys.executable, ROOT / "tests/macos/desktop.py"))
     print("PASS")
