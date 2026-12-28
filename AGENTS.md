@@ -10,7 +10,8 @@ Tracer Bullet. Buktikan satu masukan nyata sampai hasil yang dapat diperiksa seb
 
 ## Commands
 
-Dari root, gunakan `blood check bte` dan `blood test bte` untuk inti.
+Dari root, jalankan `python3 tools/check.py` untuk semua target. Tambahkan `bte` untuk inti luring, `bdsm` atau `btfs` untuk satu host.
+Uji skrip dari dua salinan HEAD dengan `python3 tests/macos/workspace.py`.
 Untuk menguji jendela dan restart pada sesi grafis, lihat [panduan Mac](tests/macos/README.md).
 
 ## Specs
