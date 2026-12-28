@@ -44,6 +44,55 @@ static void advance(void) {
         return;
     }
     if (!window) return;
+    if (getenv("PANEL_INVENTORY")) {
+        if (phase == 1 && [window.title isEqual:@"BTFS · Salin lokal"]) {
+            phase++;
+            [findButton(window.contentView, @"Inventaris…") performClick:nil];
+        } else if (phase == 2 && [window.title isEqual:@"Inventaris lokal"]) {
+            id panel = window.delegate;
+            NSTableView *table = [panel valueForKey:@"table"];
+            check((getenv("PANEL_PARTIAL") ? table.numberOfRows > 0 : table.numberOfRows == 3) && table.visibleRect.size.height > 40, "inventory rows");
+            if (getenv("PANEL_PARTIAL")) {
+                check(![[panel valueForKey:@"all"] isEnabled], "all before completion");
+                [findButton(window.contentView, @"Pilih terlihat") performClick:nil];
+                NSInteger selected = table.numberOfSelectedRows;
+                [findButton(window.contentView, @"Batal pencarian") performClick:nil];
+                check(selected > 0 && selected == table.numberOfSelectedRows &&
+                    ![[panel valueForKey:@"make"] isEnabled] &&
+                    [[[panel valueForKey:@"status"] stringValue] containsString:@"Dibatalkan"], "cancel selections");
+                NSArray *visible = [panel valueForKey:@"visible"];
+                NSUInteger i = 0;
+                while (i < visible.count && ![visible[i][@"kind"] isEqual:@"File"]) i++;
+                check(i < visible.count, "partial file");
+                [table selectRowIndexes:[NSIndexSet indexSetWithIndex:i] byExtendingSelection:NO];
+                phase = 5;
+                [findButton(window.contentView, @"Tinjau Salin") performClick:nil];
+                return;
+            }
+            [findButton(window.contentView, @"Pilih semua hasil") performClick:nil];
+            check([[[panel valueForKey:@"total"] stringValue] containsString:@"2 file diketahui · 7 byte"], "unique totals");
+            [[panel valueForKey:@"pattern"] setStringValue:@"*.txt"];
+            [[panel valueForKey:@"name"] setStringValue:@"anak"];
+            [[panel valueForKey:@"minimum"] setStringValue:@"3"];
+            [[panel valueForKey:@"since"] setStringValue:@"1"];
+            [[panel valueForKey:@"kind"] selectItemWithTitle:@"File"];
+            [findButton(window.contentView, @"Filter") performClick:nil];
+            check(table.numberOfRows == 1, "filters");
+            [[panel valueForKey:@"target"] setStringValue:@"baru"];
+            phase++;
+            [findButton(window.contentView, @"Buat folder") performClick:nil];
+        } else if (phase == 5 && findButton(window.contentView, @"Setujui salinan")) {
+            puts("partial cancellation retains selection and opens subset review");
+            exit(0);
+        } else if (phase == 3 && findButton(window.contentView, @"Setujui")) {
+            phase++;
+            [findButton(window.contentView, @"Setujui") performClick:nil];
+        } else if (phase == 4 && [window.title isEqual:@"Inventaris lokal"]) {
+            puts("native filters, unique selection, create");
+            exit(0);
+        }
+        return;
+    }
     if (getenv("PANEL_CONNECTION") && phase >= 10) {
         if (phase == 11) {
             if (!findButton(window.contentView, @"OK")) return;
