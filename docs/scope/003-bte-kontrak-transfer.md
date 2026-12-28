@@ -38,7 +38,7 @@ Pengembang dapat memakai library yang sama dari host berbeda tanpa memanggil apl
 - [x] /develop Batas host dan versi BTE
     - [x] Konfigurasi dan versi di probe (AC-1)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -52,7 +52,7 @@ Bedakan identitas file dari namanya dan kaitkan tujuan dengan versi profil, akun
 - [x] /develop Identitas sumber dan tujuan
     - [x] Identitas dan validitas bukti (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -66,6 +66,6 @@ Tampilkan biaya dan konflik sebelum mengikat grup, revisi, tujuan unik, mode, re
 - [x] /develop Pratinjau dan rencana tetap
     - [x] Biaya dan pembekuan atomik (AC-3, AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
