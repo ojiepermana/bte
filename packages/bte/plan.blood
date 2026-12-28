@@ -1,0 +1,64 @@
+namespace bte
+
+@derive(Eq)
+pub struct Request {
+    id: u64, group: u64, source: Source, routes: Vec<Route>,
+    mode: u64, retention: u64, schedule: u64, rule: u64
+}
+
+pub struct Plan { priv request: Request, priv grants: Vec<Grant> }
+
+pub fn Plan.snapshot(plan: Plan) -> Request { plan.request.clone() }
+pub fn Plan.evidence(plan: Plan) -> Vec<Grant> { plan.grants.clone() }
+
+priv fn same_name(a: Target, b: Target) -> bool {
+    a.location.volume == b.location.volume && a.parent == b.parent && a.name == b.name
+}
+
+// Charge only the simulation's private copy. Each preview already checked
+// the remaining balance, including staging on the same storage pool.
+priv fn charge(mut env: Conditions, target: Target, cost: Preview) {
+    env.connections = env.connections - cost.connections
+    for space in mut env.spaces {
+        if space.available is .Some(free) {
+            let remaining = free
+            if space.volume == target.location.volume {
+                remaining = remaining - (cost.bytes ?? 0)
+            }
+            if space.volume == env.staging {
+                remaining = remaining - (cost.temporary ?? 0)
+            }
+            space.available = .Some(remaining)
+        }
+    }
+}
+
+pub fn simulate(request: Request, grants: Vec<Grant>, env: Conditions) -> Reason {
+    if request.id == 0 || request.group == 0 || request.mode == 0 ||
+        request.retention == 0 || request.schedule == 0 || request.rule == 0 ||
+        request.routes.is_empty() || request.routes.len() != grants.len() { return .Invalid }
+    let remaining = env.clone()
+    for i in 0..request.routes.len() {
+        let route = request.routes[i].clone()
+        for j in 0..i {
+            if same_name(route.target, request.routes[j].target) { return .Duplicate }
+        }
+        let cost = preview(request.source, route, grants[i], remaining)
+        if cost.reason != .Ready { return cost.reason }
+        charge(mut remaining, route.target, cost)
+    }
+    .Ready
+}
+
+// The worker serializes lookup and insertion by request ID. Returning an
+// existing snapshot never approves execution against stale evidence.
+pub fn freeze(request: Request, grants: Vec<Grant>, env: Conditions,
+              previous: Option<Plan>) -> Result<Plan, Reason> {
+    if previous is .Some(plan) {
+        if plan.request != request { return .Err(.ReusedId) }
+        return .Ok(plan.clone())
+    }
+    let reason = simulate(request, grants, env)
+    if reason != .Ready { return .Err(reason) }
+    .Ok(Plan { request: request.clone(), grants: grants.clone() })
+}

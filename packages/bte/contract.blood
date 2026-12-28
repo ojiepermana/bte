@@ -1,0 +1,160 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub struct Versions { core: u32, adapter: u32, ipc: u32, reservation: u32 }
+
+pub fn supported() -> Versions {
+    Versions { core: 1, adapter: 1, ipc: 1, reservation: 1 }
+}
+
+@derive(Copy, Eq)
+pub struct Host { adapter: u64, versions: Versions }
+
+pub fn compatible(host: Host) -> bool {
+    host.adapter != 0 && host.versions == supported()
+}
+
+// References are host-local, stable and nonzero. Storage/object IDs must
+// canonicalize aliases across accounts, mounts and profiles.
+@derive(Copy, Eq)
+pub struct Location {
+    host: Host, account: u64, endpoint: u64, volume: u64, remote: bool
+}
+
+@derive(Eq)
+pub struct Source {
+    location: Location, path: u64, kind: u64, object: u64,
+    revision: u64, content: u64, size: Option<u64>
+}
+
+priv fn valid(location: Location) -> bool {
+    compatible(location.host) && location.account != 0 &&
+        location.endpoint != 0 && location.volume != 0
+}
+
+pub fn resumable(saved: Source, current: Source) -> bool {
+    valid(saved.location) && saved.path != 0 && saved.kind != 0 &&
+        saved.object != 0 && saved.revision != 0 && saved.content != 0 &&
+        saved == current
+}
+
+@derive(Copy, Eq)
+pub enum Presence { Unknown, Absent, Present(u64) }
+
+@derive(Eq)
+pub struct Target {
+    location: Location, profile: u64, version: u64, root: u64,
+    parent: u64, name: u64, existing: Presence
+}
+
+@derive(Copy, Eq)
+pub enum Method { Direct, Staging }
+
+@derive(Eq)
+pub struct Route {
+    target: Target, permission: u64, method: Method
+}
+
+// A grant is a dated observation supplied by the trusted worker.
+// Only create-if-absent is supported in this contract version.
+@derive(Eq)
+pub struct Grant {
+    source: Source, route: Route, checked: u64, expires: u64,
+    read: bool, write: bool, limit: Option<u64>
+}
+
+@derive(Copy, Eq)
+pub enum Direction { Local, Upload, Download, Relay }
+
+@derive(Copy, Eq)
+pub enum Reason {
+    Ready, Invalid, Alias, Conflict, Renew, Denied, WrongMethod,
+    Unknown, Limit, Space, Overflow, Duplicate, ReusedId
+}
+
+pub struct Preview {
+    direction: Direction, method: Method, bytes: Option<u64>,
+    incoming: Option<u64>, outgoing: Option<u64>, temporary: Option<u64>,
+    connections: u64, limit: Option<u64>, conflict: Presence, reason: Reason
+}
+
+@derive(Copy)
+pub struct Capacity { volume: u64, available: Option<u64> }
+
+pub struct Conditions {
+    now: u64, connections: u64, staging: u64, margin: u64,
+    spaces: Vec<Capacity>
+}
+
+priv fn capacity(env: Conditions, volume: u64) -> Option<u64> {
+    let found = false
+    let available: Option<u64> = .None
+    for space in env.spaces {
+        if space.volume == volume {
+            if found { return .None }
+            found = true
+            available = space.available
+        }
+    }
+    available
+}
+
+priv fn inspect(source: Source, route: Route, grant: Grant, env: Conditions, cost: Preview) -> Reason {
+    let target = route.target.clone()
+    if !resumable(source, source) || !valid(target.location) ||
+        target.profile == 0 || target.version == 0 || target.root == 0 ||
+        target.parent == 0 || target.name == 0 || route.permission == 0 { return .Invalid }
+    if grant.source != source || grant.route != route || grant.checked == 0 ||
+        grant.checked > env.now || env.now >= grant.expires { return .Renew }
+    if !grant.read || !grant.write { return .Denied }
+    match target.existing {
+        .Unknown => return .Unknown,
+        .Present(id) => {
+            if source.location.volume == target.location.volume && source.object == id { return .Alias }
+            return .Conflict
+        },
+        .Absent => {},
+    }
+    if cost.method != route.method { return .WrongMethod }
+    let .Some(size) = source.size else { return .Unknown }
+    let .Some(limit) = grant.limit else { return .Unknown }
+    if size > limit || cost.connections > env.connections { return .Limit }
+    let .Some(extra) = cost.temporary else { return .Overflow }
+    let .Some(free) = capacity(env, target.location.volume) else { return .Unknown }
+    if size > free { return .Space }
+    if cost.method == .Staging {
+        if env.staging == 0 { return .Invalid }
+        let .Some(disk) = capacity(env, env.staging) else { return .Unknown }
+        let used = if env.staging == target.location.volume { size } else { 0 }
+        if extra > disk - used { return .Space }
+    }
+    .Ready
+}
+
+pub fn preview(source: Source, route: Route, grant: Grant, env: Conditions) -> Preview {
+    let read = source.location.remote
+    let write = route.target.location.remote
+    let direction: Direction = match (read, write) {
+        (true, true) => .Relay,
+        (true, false) => .Download,
+        (false, true) => .Upload,
+        (false, false) => .Local,
+    }
+    let staging = read && write
+    let temporary: Option<u64> = .Some(0)
+    if staging {
+        temporary = .None
+        if source.size is .Some(size) && size <= std.u64.MAX - env.margin {
+            temporary = .Some(size + env.margin)
+        }
+    }
+    let cost = Preview {
+        direction, method: if staging { .Staging } else { .Direct },
+        bytes: source.size, incoming: if read { source.size } else { .Some(0) },
+        outgoing: if write { source.size } else { .Some(0) }, temporary,
+        connections: if staging { 2 } else if read || write { 1 } else { 0 },
+        limit: grant.limit, conflict: route.target.existing, reason: .Ready
+    }
+    cost.reason = inspect(source, route, grant, env, cost)
+    cost
+}
