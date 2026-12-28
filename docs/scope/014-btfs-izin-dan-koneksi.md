@@ -38,7 +38,7 @@ Pisahkan keterjangkauan, autentikasi, daftar, baca, tulis, resume, verifikasi da
     - [x] Revisi dan uji baca (AC-1)
     - [x] Uji tulis dan akun (AC-2, AC-3)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -53,7 +53,7 @@ Batasi operasi pada irisan hak profil dan server, termasuk saat berasal dari pan
     - [x] Hak efektif (AC-4)
     - [x] Persetujuan produksi (AC-5)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
