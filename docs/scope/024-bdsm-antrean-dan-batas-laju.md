@@ -1,6 +1,6 @@
 # 024 · Antrean dan batas laju
 
-**Pemilik** bdsm · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bdsm · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena unduhan dan pengiriman menggunakan kuota yang sama per arah.
 
@@ -22,12 +22,12 @@ Pengguna dapat memprioritaskan unduhan dan menjadwalkan pengiriman. Batas BDSM h
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Jadwal dan kuota BDSM | Pengiriman | in-progress |
-| 2 | Retry HTTP yang terukur | Pengiriman | in-progress |
+| 1 | Jadwal dan kuota BDSM | Pengiriman | done |
+| 2 | Retry HTTP yang terukur | Pengiriman | done |
 
 ## Pengiriman
 
-### 1. Jadwal dan kuota BDSM · in-progress
+### 1. Jadwal dan kuota BDSM · done
 
 Terapkan jendela lintas tengah malam dengan zona pilihan dan UTC. Hitung unduhan, unggahan serta baca balik menurut arah, global dan per file.
 
@@ -36,7 +36,7 @@ Terapkan jendela lintas tengah malam dengan zona pilihan dan UTC. Hitung unduhan
 - [x] Rancang (spec): `/architect Jadwal dan kuota BDSM` · [0004](../specs/bdsm/0004-antrean.md)
 - [x] /develop Jadwal dan kuota BDSM
 
-### 2. Retry HTTP yang terukur · in-progress
+### 2. Retry HTTP yang terukur · done
 
 Jelaskan kapan pemulihan otomatis layak dan kapan pengguna harus memulihkan akses.
 
@@ -49,4 +49,6 @@ Jelaskan kapan pemulihan otomatis layak dan kapan pengguna harus memulihkan akse
 - [x] /check verify
 - [x] /check review
 - [x] /test
-- [ ] /document
+- [x] /document
+
+[Bukti pengembangan](024-bdsm-antrean-dan-batas-laju/development-report.md) · [Review](024-bdsm-antrean-dan-batas-laju/review-report.md) · [Uji](024-bdsm-antrean-dan-batas-laju/test-report.md) · [Hasil](024-bdsm-antrean-dan-batas-laju/final-report.md)

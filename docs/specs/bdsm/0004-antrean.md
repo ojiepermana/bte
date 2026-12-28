@@ -1,7 +1,7 @@
 # 0004. Antrean dan batas laju BDSM
 
 **Date**: 2026-12-28
-**Status**: In Progress
+**Status**: Accepted
 
 ## Summary
 
