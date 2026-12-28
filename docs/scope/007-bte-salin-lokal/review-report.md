@@ -34,3 +34,22 @@ Adapter memeriksa prefiks sebelum melanjutkan salinan dan mencatat niat sebelum 
 ## Test coverage
 
 Saya meninjau diff, isi sepuluh berkas, spesifikasi 0002 sampai 0004 dan laporan pengembangan. Pemeriksaan `git diff --check` lulus. Laporan mencatat 23 tes Blood dan uji macOS hingga 4294967299 byte. Tinjauan statis mencakup AC-1 sampai AC-4. Bukti eksekusi berasal dari laporan pengembangan.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol (author on gpt-6.3-astra)
+**Scope**: 12 files, main vs origin/main, 95db1d9..e0603a5
+**Verdict**: Approve
+
+## Summary
+
+Saya memeriksa ulang AC-1 sampai AC-4 dan menutup kedua temuan putaran pertama. Uji SIGKILL kini membuktikan batas ukuran dan waktu secara terpisah. Inti menahan bukti dengan waktu nol, referensi sumber nol atau kedua versi nol.
+
+## Strengths
+
+* Jam tetap memicu checkpoint tepat pada 16 MiB. Kenaikan 0,5 detik per blok memicunya pada 4 MiB. Kedua kasus memeriksa SHA256 prefiks dan menyelesaikan salinan dengan ruang tepat sebesar sisa berkas.
+* Pemulihan setelah rename mempertahankan inode dan bukti yang sama. Uji perubahan satu byte memastikan isolasi bertahan pada percobaan kedua dan sumber tetap utuh.
+
+## Test coverage
+
+Saya meninjau diff dan 12 berkas beserta spesifikasi 0002 sampai 0004. `git diff --check 95db1d9..e0603a5` lulus. Dalam salinan sementara privat, saya menjalankan `python3 tools/check.py bte` dan `python3 tests/macos/local_copy.py`. Seluruh 23 tes Blood dan skenario macOS AC-1 sampai AC-4 lulus. Pembandingan independen dengan cmp cocok pada 134217728 byte dan RSS puncak pekerja mencapai 10715136 byte. Bukti uji 4294967299 byte berasal dari laporan pengembangan.

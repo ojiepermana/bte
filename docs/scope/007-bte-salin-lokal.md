@@ -41,7 +41,7 @@ Selesaikan satu rencana nyata dari file lokal sampai hasil akhir menggunakan buf
     - [x] Pemulihan dan niat (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Bukti integritas per versi akhir · in-progress
@@ -56,5 +56,5 @@ Pisahkan kelengkapan transport dari bukti isi, termasuk kemungkinan baca balik y
     - [x] Izin dan bukti lemah (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
