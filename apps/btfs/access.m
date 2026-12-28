@@ -111,7 +111,8 @@ static bool connected(Number account, bool enabled, NSString *replacement) {
     snprintf(sql, sizeof sql,
         "UPDATE transfers SET version=version+1,state='%s',reason=%s WHERE account=%lld AND %s; COMMIT;",
         enabled ? "queued" : "waiting", enabled ? "NULL" : "'login'", account,
-        enabled ? "state='waiting' AND reason='login'" : "state IN ('queued','active')");
+        enabled ? "state='waiting' AND reason='login' AND id NOT IN (SELECT id FROM unauthorized)"
+                : "state IN ('queued','active')");
     if (ok && execute(sql)) return true;
     if (!sqlite3_get_autocommit(store)) execute("ROLLBACK");
     return false;

@@ -141,7 +141,10 @@ done:
     return ok;
 }
 
+// Collect unavailable keys in memory. Commit account and queue changes
+// together only after the final permission check, outside Keychain calls.
 static bool check_accounts(void) {
+    if (!execute("CREATE TEMP TABLE unavailable_keys(id INTEGER PRIMARY KEY)")) return false;
     Number last = 0;
     while (true) {
         char query[180];
@@ -149,7 +152,7 @@ static bool check_accounts(void) {
         last = scalar(query);
         if (last <= 0) return last == 0;
         if (!key_available(last)) {
-            snprintf(query, sizeof query, "UPDATE accounts SET connected=0 WHERE id=%lld", last);
+            snprintf(query, sizeof query, "INSERT INTO unavailable_keys VALUES(%lld)", last);
             if (!execute(query)) return false;
         }
     }
@@ -158,10 +161,7 @@ static bool check_accounts(void) {
 bool reconcile(void) {
     // No effect adapter can attest the destination and result yet. A stored
     // receipt alone cannot authorize replay, even at the expected version.
-    if (scalar("SELECT EXISTS(SELECT 1 FROM intents)") != 0 ||
-        scalar("SELECT count(*) FROM unauthorized u JOIN transfers t USING(id) WHERE t.state!='done' "
-               "OR EXISTS(SELECT 1 FROM jobs j JOIN plans p ON p.id=j.plan JOIN artifacts a "
-               "ON a.id=p.artifact WHERE a.transfer=t.id AND j.state!='done')") != 0) return false;
+    if (scalar("SELECT EXISTS(SELECT 1 FROM intents)") != 0) return false;
     if (scalar("SELECT count(*) FROM transfers d WHERE "
             "(name IS NULL AND EXISTS(SELECT 1 FROM segments WHERE transfer=d.id)) OR length>size") != 0 ||
         scalar("SELECT count(*) FROM jobs j JOIN destinations d ON d.id=j.destination "
@@ -171,7 +171,13 @@ bool reconcile(void) {
 
     // The lifetime flock fences the previous executor. Never advance the
     // independent generation of a durable reservation or unpause by recovery.
-    return execute("BEGIN IMMEDIATE;"
+    if (!execute("BEGIN IMMEDIATE") ||
+        scalar("SELECT count(*) FROM unauthorized u JOIN transfers t USING(id) WHERE t.state!='done' "
+               "OR EXISTS(SELECT 1 FROM jobs j JOIN plans p ON p.id=j.plan JOIN artifacts a "
+               "ON a.id=p.artifact WHERE a.transfer=t.id AND j.state!='done')") != 0) return false;
+    return execute(
+        "UPDATE accounts SET connected=0 WHERE id IN (SELECT id FROM unavailable_keys);"
+        "DROP TABLE temp.unavailable_keys;"
         "UPDATE transfers SET generation=generation+1 WHERE state IN ('queued','active');"
         "UPDATE transfers SET state='waiting', reason='login', version=version+1 "
         "WHERE state IN ('queued','active') AND account IN (SELECT id FROM accounts WHERE connected=0);"

@@ -169,14 +169,24 @@ int start_store(bool login) {
     return 1;
 }
 
-static bool update_state(Number id, bool pause) {
+static const char *update_state(Number id, bool pause) {
     char sql[400];
     snprintf(sql, sizeof sql, "UPDATE transfers SET state='%s',version=version+1,reason=%s "
         "WHERE id=%lld AND state IN(%s)", pause ? "paused" : "queued", pause ? "'manual'" : "NULL",
         id, pause ? "'queued','active'" : "'paused'");
-    if (!execute("BEGIN IMMEDIATE") || !execute(sql)) return false;
+    if (!execute("BEGIN IMMEDIATE")) return "save-failed";
+    if (!pause) {
+        char check[128];
+        snprintf(check, sizeof check, "SELECT count(*) FROM unauthorized WHERE id=%lld", id);
+        Number denied = scalar(check);
+        if (denied != 0) {
+            if (!execute("ROLLBACK") || denied < 0) return "save-failed";
+            return "approval-required";
+        }
+    }
+    if (!execute(sql)) return "save-failed";
     test_stop("transaction");
-    return execute("COMMIT");
+    return execute("COMMIT") ? NULL : "save-failed";
 }
 
 const char *change(enum action op, Number id, const void *secret, size_t size) {
@@ -189,11 +199,9 @@ const char *change(enum action op, Number id, const void *secret, size_t size) {
             Number account = scalar(query);
             if (account < 0) return "missing";
             if (op == RESUME_JOB) {
-                snprintf(query, sizeof query, "SELECT count(*) FROM unauthorized WHERE id=%lld", id);
-                if (scalar(query) != 0) return "approval-required";
                 if (account && !key_available(account)) return "login-required";
             }
-            return update_state(id, op == PAUSE_JOB) ? NULL : "save-failed";
+            return update_state(id, op == PAUSE_JOB);
         }
         case LOGIN:
         case BACKGROUND:
