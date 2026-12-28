@@ -111,3 +111,24 @@ Pemulihan mengukur celah dari bukti rentang yang sudah diperiksa. Jeda melepaska
 ### Test coverage
 
 Saya membangun `bdsm.main` dan menjalankan HTTP lokal dengan profil SQLite sementara privat. Transfer 6.291.473 byte memakai tujuh rentang dengan puncak dua koneksi. Uji pemulihan SIGKILL, delapan respons salah, 416 lengkap, kontrol versi, login tanpa tipe, prolog terpecah, biner, jeda saat tidur, kapasitas 18 unduhan dan batal saat tujuan hilang lulus. Probe konflik nama di atas mengonfirmasi temuan AC-4. Bukti transfer di atas 4 GiB dan panel AX berasal dari laporan pengembangan.
+
+## Tinjauan independen keempat, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol high (author on gpt-6.3-astra)
+**Scope**: 28 berkas, main 49060ed terhadap 1eb477d
+**Verdict**: Approve
+
+### Summary
+
+BUG-010 ditutup. Saya menguji konflik nama dengan worker yang sama dan mengulangi skenario dengan restart. Keduanya menerbitkan berkas tepat sekali setelah pengguna memilih Coba lagi dan nama tujuan tersedia. Pemeriksaan terpadu AC-1 hingga AC-4 lulus.
+
+### Strengths
+
+- Perintah eksplisit memeriksa ulang hash, identitas direktori dan reservasi sebelum rename eksklusif. Pemulihan menjaga keputusan pengguna ketika nama tujuan kembali tersedia.
+- Pengujian konflik memeriksa isi kedua berkas, jumlah GET, artefak, riwayat dan evaluasi lintas restart.
+
+### Test coverage
+
+Saya membangun `bdsm.main` dan menjalankan `retry_slot` dengan HTTP lokal serta profil privat sementara. Ketika nama terpakai, worker membalas `occupied`. Setelah nama bebas dan worker dimulai ulang, publikasi menunggu perintah pengguna. Sesudah retry dan restart kedua, jumlah GET tetap tiga dengan satu artefak, satu entri riwayat dan satu evaluasi. Pada probe terpisah tanpa restart, konflik menjaga versi dan isi berkas lain. Retry sesudah nama bebas menghasilkan `done` dengan isi 3.145.728 byte yang cocok, tiga GET dan satu artefak.
+
+Uji langsung lain meliputi transfer 6.291.473 byte dalam tujuh rentang dengan puncak dua koneksi, kapasitas 18 pekerjaan, pemulihan setelah SIGKILL, delapan respons salah, 416 lengkap, login, biner, perubahan versi, jeda, pembatalan dan gangguan volume, tidur serta izin. Bukti transfer di atas 4 GiB dan panel AX pada revisi ini berasal dari laporan pengembangan.

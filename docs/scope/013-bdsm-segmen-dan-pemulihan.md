@@ -40,7 +40,7 @@ Bagi rentang setelah percobaan nyata dan bukti revisi yang sama. Gunakan offset 
     - [x] Laju dan batas (AC-1)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Lanjut web berdasarkan revisi · in-progress
@@ -55,7 +55,7 @@ Gunakan identitas file, akun, revisi atau validator kuat untuk representasi yang
     - [x] Respons gagal (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 3. Pemulihan segmen dan kendali massal · in-progress
@@ -69,5 +69,5 @@ Jelaskan pilihan sah dan yang dilewati saat jeda, lanjut, batal, ubah urutan ata
     - [x] Kendali pilihan (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
