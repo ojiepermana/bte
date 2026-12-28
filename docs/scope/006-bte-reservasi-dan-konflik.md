@@ -1,6 +1,6 @@
 # 006 · Reservasi dan konflik
 
-**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** L karena dua proses dapat meminta hak berbeda atas file atau nama yang sama.
 
@@ -24,23 +24,37 @@ Host bisa menjaga sumber, file parsial, slot nama dan induknya selama pekerjaan 
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Reservasi file lintas worker | Fondasi | planned |
-| 2 | Nama akhir terlindungi | Fondasi | planned |
+| 1 | Reservasi file lintas worker | Fondasi | in-progress |
+| 2 | Nama akhir terlindungi | Fondasi | in-progress |
 
 ## Fondasi
 
-### 1. Reservasi file lintas worker · planned · needs a decision
+### 1. Reservasi file lintas worker · in-progress
 
 Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang sama. Format reservasi berversi perlu diputuskan.
 
 **Done when:** Registrasi gagal, jeda, restart, versi tak cocok atau penanda yatim tidak membebaskan file secara sepihak. Pindah, timpa, rename induk dan hapus tertahan sampai pemeriksaan ulang. Tidak ada antrean atau rahasia bersama.
 
-- [ ] Rancang (spec): `/architect Reservasi file lintas worker`
+- [x] Rancang (spec): `/architect Reservasi file lintas worker` · [0003](../specs/bte/0003-reservasi-lokal.md)
+- [ ] /develop Reservasi file lintas worker
+    - [ ] Pembaca dan mutasi (AC-1)
+    - [ ] Pemulihan dan isolasi (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Nama akhir terlindungi · planned · needs a decision
+### 2. Nama akhir terlindungi · in-progress
 
 Pertahankan pilihan nama baru sebagai bawaan, dengan tanya, lewati, bandingkan dan timpa berizin bila aman.
 
 **Done when:** Konflik kapitalisasi, Unicode, alias, tautan berputar, jalur keluar akar dan tujuan di dalam pohon sumber terdeteksi. Sesudah crash nama tetap sama. Slot yang direbut atau tanpa jaminan aman menghentikan publikasi.
 
-- [ ] Rancang (spec): `/architect Nama akhir terlindungi`
+- [x] Rancang (spec): `/architect Nama akhir terlindungi` · [0003](../specs/bte/0003-reservasi-lokal.md)
+- [ ] /develop Nama akhir terlindungi
+    - [ ] Kebijakan nama (AC-3)
+    - [ ] Publikasi dan restart (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
