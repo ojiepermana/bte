@@ -4,18 +4,124 @@ pub extern service Store {
     fn note(path: std.ffi.CStr, seed: i32) -> i32 = "probe_note"
 }
 
-@derive(Copy, Eq) priv enum Msg { Close }
+@derive(Copy, Eq)
+priv enum Msg { Close, Theme, Size, Motion, Toggle, Tick, Jump(u64) }
 
-priv fn draw(marker: i32, mut v: ui.View<Msg>) {
-    v.col("note", ui.Box { gap: 12.0 }.with_pad_all(24.0)) { mut v =>
-        let style = v.style(ui.Style {})
-        v.text("marker", "Catatan SQLite · $marker", style)
-        v.button("close", "Tutup", Msg.Close)
+priv struct Screen {
+    marker: i32
+    dark: bool = false
+    large: bool = false
+    reduced: bool = false
+    first: u64 = 0
+    job: Job = Job {}
+    elapsed: u64 = 0
+    ticks: u64 = 0
+    armed: bool = false
+}
+
+@derive(Copy)
+priv struct Palette { ink: ui.Color, bg: ui.Color, accent: ui.Color }
+
+priv fn palette(dark: bool) -> Palette {
+    let paper = ui.Color.srgb(247, 250, 255, 1.0)
+    let navy = ui.Color.srgb(10, 26, 46, 1.0)
+    if dark {
+        Palette { ink: paper, bg: navy, accent: ui.Color.srgb(46, 212, 199, 1.0) }
+    } else {
+        Palette { ink: navy, bg: paper, accent: ui.Color.srgb(0, 87, 102, 1.0) }
     }
 }
 
-priv fn on(mut _marker: i32, move _msg: Msg, mut cmds: ui.Cmds<Msg>) {
-    cmds.quit()
+priv fn action(mut v: ui.View<Msg>, key: str, label: str, style: ui.Style, msg: Msg) {
+    let id = v.scope_id().child(key)
+    v.button_box(key, label, .Fill, .Fill, v.style(ui.Style { focus_for: id, ..style }), msg)
+}
+
+priv fn draw(s: Screen, mut v: ui.View<Msg>) {
+    let colors = palette(s.dark)
+    let ink = colors.ink
+    let bg = colors.bg
+    let accent = colors.accent
+    let font = ui.Font.sized(if s.large { 20.0 } else { 15.0 }, 0)
+    let base = v.style(ui.Style { bg: .Some(bg) })
+    let line = v.style(ui.Style { color: .Some(ink), font })
+    let title = v.style(ui.Style { color: .Some(accent), font })
+    let button = ui.Style {
+        font, radius: 7.0, bg: .Some(ink), color: .Some(bg),
+        hover_bg: .Some(accent), hover_color: .Some(bg),
+        pressed_bg: .Some(accent), pressed_color: .Some(bg),
+        border_w: 2.0, border: .Some(ink), pressed_border: .Some(bg)
+    }
+    let height: u64 = if s.large { 48 } else { 36 }
+    // Two text lines, two toolbars, four gaps and the outer padding.
+    let room = v.height() - (2.0 * 32.0 + 2.0 * 40.0 + 4.0 * 8.0 + 32.0)
+    let space = if room > 0.0 { room.to_u64() } else { 0u64 }
+    let at = visible(100000, height, s.first * height, space)
+    let page = if space < height { 1u64 } else { space / height }
+    let back = at.first.saturating_sub(page)
+    let next = at.first + page
+    v.col("desktop", ui.Box { style: base, h: .Fill, gap: 8.0 }.with_pad_all(16.0)) { mut v =>
+        let marker = s.marker
+        v.text_box("heading", "Pekerjaan contoh   /   100.000 entri   ·   Catatan SQLite $marker", .Fill, .Fixed { pt: 32.0 }, title)
+        let bar = ui.Box { gap: 8.0, h: .Fixed { pt: 40.0 } }
+        v.row("tools", bar) { mut v =>
+            action(mut v, "run", if s.job.running { "Jeda" } else { "Mulai" }, button, .Toggle)
+            action(mut v, "theme", if s.dark { "Tema terang" } else { "Tema gelap" }, button, .Theme)
+            action(mut v, "size", if s.large { "Teks biasa" } else { "Perbesar teks" }, button, .Size)
+            action(mut v, "motion", if s.reduced { "Gerak biasa" } else { "Minim gerak" }, button, .Motion)
+            action(mut v, "close", "Tutup", button, .Close)
+        }
+        let progress = s.job.shown.progress
+        let rate = s.job.shown.rate
+        let eta = s.job.shown.eta
+        let status = if s.job.running { "Berjalan" } else { "Dijeda" }
+        let pulse = if !s.reduced && s.job.running && rate % 2 == 1 { " •" } else { "" }
+        v.text_box("live", "Pekerjaan 1   ·   $status   ·   $progress%   ·   $rate KiB/dtk   ·   Sisa $eta dtk$pulse", .Fill, .Fixed { pt: 32.0 }, line)
+        v.row("pages", bar) { mut v =>
+            action(mut v, "start", "Awal", button, .Jump(0))
+            action(mut v, "back", "Sebelumnya", button, .Jump(back))
+            action(mut v, "middle", "Tengah", button, .Jump(50000))
+            action(mut v, "next", "Berikutnya", button, .Jump(next))
+            action(mut v, "last", "Akhir", button, .Jump(99999))
+        }
+        v.key(.Home, ui.Mods {}, .Jump(0))
+        v.key(.End, ui.Mods {}, .Jump(99999))
+        v.key(.PageUp, ui.Mods {}, .Jump(back))
+        v.key(.PageDown, ui.Mods {}, .Jump(next))
+        v.list("jobs", ui.Box { h: .Fill }, at) { mut v =>
+            for i in at.first..at.end {
+                let n = i + 1
+                let state = if i == 0 { status } else { "Menunggu" }
+                v.text_box("job$n", "Pekerjaan $n   ·   $state", .Fill, .Fixed { pt: height.to_f32() }, line)
+            }
+        }
+    }
+}
+
+priv fn on(mut s: Screen, move msg: Msg, mut cmds: ui.Cmds<Msg>) {
+    match msg {
+        .Close => { cmds.quit(); return }
+        .Theme => s.dark = !s.dark
+        .Size => s.large = !s.large
+        .Motion => s.reduced = !s.reduced
+        .Jump(first) => s.first = first
+        .Toggle => s.job.running = !s.job.running
+        .Tick => {
+            s.armed = false
+            // One outstanding monotonic timer. Late wakes never catch up in bursts.
+            s.elapsed += 100
+            if s.job.running {
+                s.ticks += 1
+                let percent = s.ticks / 2 % 100
+                s.job.latest = Sample { progress: percent, rate: 120 + s.ticks / 5 % 40, eta: (100 - percent + 4) / 5 }
+            }
+            publish(mut s.job, s.elapsed)
+        }
+    }
+    if !s.armed && (s.job.running || s.job.latest != s.job.shown) {
+        s.armed = true
+        cmds.after(std.time.millis(100), .Tick)
+    }
 }
 
 pub fn open(title: str, path: std.ffi.CStr, seed: i32) -> u8 needs { std.sys.Stdio, Store, ui.WindowHost } {
@@ -23,5 +129,5 @@ pub fn open(title: str, path: std.ffi.CStr, seed: i32) -> u8 needs { std.sys.Std
     if previous < 0 { return 1 }
     std.sys.Stdio.write_out("$title previous=$previous\n") catch { std.sys.IoError { .. } => return 3 }
     let marker = if previous == 0 { seed } else { previous }
-    ui.app.run(title, 360.0, 160.0, marker, draw, on)
+    ui.app.run(title, 900.0, 640.0, Screen { marker }, draw, on)
 }

@@ -1,0 +1,46 @@
+namespace desktop
+
+// Fixed height lets the list seek without allocating an index for every job.
+priv fn visible(count: u64, height: u64, offset: u64, space: u64) -> ui.ListAt {
+    let limit = (count * height).saturating_sub(space)
+    let y = if offset > limit { limit } else { offset }
+    let first = y / height
+    let past = if space == 0 { first } else { (y + space + height - 1) / height }
+    let end = if past > count { count } else { past }
+    ui.ListAt {
+        first, end, anchor: first, top: 0.0 - (y % height).to_f32(),
+        sticky: .None, count
+    }
+}
+
+@derive(Copy, Eq)
+priv struct Sample {
+    progress: u64 = 0
+    rate: u64 = 0
+    eta: u64 = 0
+}
+
+priv struct Job {
+    running: bool = false
+    latest: Sample = Sample {}
+    shown: Sample = Sample {}
+    progress_at: u64 = 0
+    rate_at: u64 = 0
+    eta_at: u64 = 0
+}
+
+// Status belongs to the event itself. Only counters wait for their own deadline.
+priv fn publish(mut job: Job, now: u64) {
+    if now >= job.progress_at && job.latest.progress != job.shown.progress {
+        job.shown.progress = job.latest.progress
+        job.progress_at = now + 200
+    }
+    if now >= job.rate_at && job.latest.rate != job.shown.rate {
+        job.shown.rate = job.latest.rate
+        job.rate_at = now + 500
+    }
+    if now >= job.eta_at && job.latest.eta != job.shown.eta {
+        job.shown.eta = job.latest.eta
+        job.eta_at = now + 1000
+    }
+}
