@@ -77,3 +77,26 @@ Dua temuan Major sebelumnya dan satu Minor sudah diperbaiki. Worker menunggu kon
 `python3 -Bu tests/macos/queue024.py` keluar 0, termasuk 401 dan 403 pada rentang paralel, empat koneksi penuh, putus jaringan, pemulihan, kapasitas, migrasi dan jadwal lokal. Lima jeda tercatat 1,422, 2,344, 4,984, 8,856 dan 16,251 detik. Uji laju bawaan hanya menjalankan transfer tanpa jeda. Reproduksi tambahan memakai HTTP loopback, data sintetis dan profil privat sementara. Pekerjaan pengiriman tetap sintetis sesuai batas 026.
 
 `python3 -B tests/macos/verify_dependencies.py` lulus tiga kelompok. Pemetaan probe menunjukkan satu sisi berbobot 75 ke BTE dan nol modul dilewati. Pemetaan BTE mandiri juga menunjukkan nol modul dilewati. `git diff --check` bersih untuk rentang tinjauan.
+
+# Review ulang kedua, main, 2026-12-28
+
+**Reviewed by**: Sol 6.2 high (author on gpt-6.3-astra)
+**Scope**: 30 berkas, main terhadap origin/main, `e53a832..ae1901e`, fokus `053f3e3..ae1901e`
+**Verdict**: Approve
+
+## Ringkasan
+
+BUG-004 teratasi pada worker nyata. Pelepasan aliran menyimpan debit per ID untuk detik monoton berjalan. Aktivasi setelah jeda atau retry manual mengambil kembali debit tersebut sebelum penjadwalan. Seluruh temuan terdahulu telah ditangani dan saya tidak menemukan masalah baru dalam perbaikan ini.
+
+## Kekuatan
+
+- `removeStream` dan `activate` menangani pergantian objek di loop worker. Callback penerimaan tetap mendebit penghitung file dan penghitung bersama pada setiap potongan.
+- Uji `resume_limit` memeriksa progres SQLite sebelum pergantian detik dan seluruh byte setelah worker melanjutkan transfer.
+
+## Cakupan uji
+
+`python3 -Bu tests/macos/queue024.py` keluar 0. Uji mencakup jeda dan lanjut dalam detik yang sama, batas 8.192 byte per detik, kapasitas, pemulihan, perubahan jaringan dan akses pada rentang paralel. Lima jeda retry tercatat 1,430, 2,447, 4,696, 8,141 dan 16,480 detik. Uji pengiriman memakai pekerjaan sintetis lokal sesuai batas 026.
+
+Saya juga menjalankan dua siklus jeda dan lanjut dalam satu detik dengan profil privat baru, HTTP loopback dan batas 1.048.576 byte per file per detik. Server menerima permintaan rentang lanjutan pada waktu monoton 161958,055, 161958,099 dan 161958,268 dengan validator yang sama. Progres masih 1.048.576 byte saat 161958,413. Pada 161959,044 seluruh 1.081.344 byte cocok dengan sumber sintetis.
+
+`python3 -B tests/macos/verify_dependencies.py` lulus tiga kelompok. `git diff --check e53a832..ae1901e` bersih.
