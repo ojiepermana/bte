@@ -13,6 +13,8 @@ priv const QUIT: i32 = 11
 priv const OPEN: i32 = 12
 priv const CLOSE: i32 = 13
 priv const NEXT: i32 = 14
+priv const NEW: i32 = 15
+priv const REVEAL: i32 = 16
 priv const UNAVAILABLE: i32 = 1
 priv const RESTORING: i32 = 11
 priv const STOPPED: i32 = 12
@@ -27,6 +29,7 @@ priv struct Screen {
     id: i64 = 0
     version: i64 = 0
     progress: i64 = 0
+    proof: i64 = 0
     history: i64 = 0
     count: i64 = 0
     recovery: bool = false
@@ -51,13 +54,14 @@ priv fn refresh(mut s: Screen) needs { Mac } {
     s.count = Mac.field(7)
     s.recovery = Mac.field(8) != 0
     s.state = Mac.field(9)
+    s.proof = Mac.field(10)
 }
 
 priv fn status(state: i64) -> str {
     if state == 1 { return "Antre" }
     if state == 2 { return "Mengunduh" }
     if state == 3 { return "Dijeda" }
-    if state == 4 { return "Perlu login ulang" }
+    if state == 4 { return "Tertahan · periksa akses atau sumber" }
     "Selesai"
 }
 
@@ -116,10 +120,14 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
             if id == 0 {
                 v.text_box("empty", "Belum ada unduhan tersimpan di profil ini.", .Fill, .Fixed { pt: 36.0 }, line)
             } else {
-                let label = status(s.state)
+                let label = if s.proof == 2 { "Selesai · SHA256 penerbit cocok" }
+                            else if s.proof == 1 { "Selesai · transport lengkap" }
+                            else { status(s.state) }
                 v.text_box("job", "Unduhan $id   ·   $label   ·   $progress byte   ·   Versi $version", .Fill, .Fixed { pt: 36.0 }, line)
             }
             v.row("jobs", bar) { mut v =>
+                action(mut v, "add", "Unduhan baru", button, .Request(NEW, -1))
+                if s.state == 5 && s.proof > 0 { action(mut v, "show", "Buka lokasi", button, .Request(REVEAL, id)) }
                 if s.state == 1 || s.state == 2 { action(mut v, "pause", "Jeda", button, .Request(PAUSE, id)) }
                 if s.state == 3 { action(mut v, "resume", "Lanjutkan", button, .Request(RESUME, id)) }
                 if count > 1 { action(mut v, "next", "Berikutnya", button, .Request(NEXT, id)) }
@@ -199,7 +207,7 @@ pub fn window() -> u8 needs { Mac, ui.WindowHost } {
         let command = s.pending
         if command == 0 { continue }
         s.pending = 0
-        let result = Mac.client(command, s.argument)
+        let result = if command == NEW { Mac.panel() } else { Mac.client(command, s.argument) }
         if result == STOPPED { break }
         if s.pid > 0 && (result == UNAVAILABLE || result == RESTORING) {
             s.offline = true

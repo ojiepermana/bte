@@ -8,8 +8,8 @@
 #include <unistd.h>
 
 sqlite3 *store;
-static const char pending[] = "recovery.pending";
-static const char backup[] = "bdsm.v1.sqlite";
+static const char *pending = "recovery.pending";
+static const char *backup = "bdsm.v1.sqlite";
 
 bool execute(const char *sql) {
     return sqlite3_exec(store, sql, NULL, NULL, NULL) == SQLITE_OK;
@@ -39,7 +39,8 @@ static bool compatible(sqlite3 *db, int version) {
     const char *catalog = "SELECT sql FROM sqlite_schema WHERE sql IS NOT NULL ORDER BY type,name";
     bool ok = false;
     if (sqlite3_open(":memory:", &model) || sqlite3_exec(model, schema1, NULL, NULL, NULL) ||
-        (version == 2 && sqlite3_exec(model, schema2, NULL, NULL, NULL)) ||
+        (version >= 2 && sqlite3_exec(model, schema2, NULL, NULL, NULL)) ||
+        (version == 3 && sqlite3_exec(model, schema3, NULL, NULL, NULL)) ||
         sqlite3_prepare_v2(model, catalog, -1, &expected, NULL) ||
         sqlite3_prepare_v2(db, catalog, -1, &source, NULL)) goto out;
     int rc;
@@ -74,7 +75,9 @@ static bool sync_item(const char *path) {
 // A retry can find the old copy after a crash between rename and marker
 // creation. A different v1 database must never inherit that copy.
 static bool same_backup(void) {
-    if (!execute("ATTACH DATABASE 'bdsm.v1.sqlite' AS original")) return false;
+    char attach[128];
+    snprintf(attach, sizeof attach, "ATTACH DATABASE '%s' AS original", backup);
+    if (!execute(attach)) return false;
     sqlite3_stmt *tables = NULL;
     int rc = sqlite3_prepare_v2(store, "SELECT name FROM main.sqlite_schema WHERE type='table'",
                                 -1, &tables, NULL);
@@ -94,7 +97,7 @@ static bool same_backup(void) {
     return execute("DETACH DATABASE original") && rc == SQLITE_DONE;
 }
 
-static bool protect_v1(bool retry) {
+static bool protect_version(int from, bool retry) {
     sqlite3 *copy = NULL;
     bool exists = access(backup, F_OK) == 0;
     const char *temporary = "migration.tmp";
@@ -110,9 +113,9 @@ static bool protect_v1(bool retry) {
         // A detached backup must remain readable without any WAL sidecars.
         if (ok) ok = sqlite3_exec(copy, "PRAGMA journal_mode=DELETE", NULL, NULL, NULL) == SQLITE_OK;
     }
-    ok = ok && integer(copy, "PRAGMA user_version") == 1 && compatible(copy, 1);
+    ok = ok && integer(copy, "PRAGMA user_version") == from && compatible(copy, from);
     if (sqlite3_close(copy) || !ok) return false;
-    if (exists && scalar("PRAGMA user_version") == 1 && !same_backup()) return false;
+    if (exists && scalar("PRAGMA user_version") == from && !same_backup()) return false;
     if (!exists && (!sync_item(temporary) || renamex_np(temporary, backup, RENAME_EXCL))) return false;
     if (!retry) {
         int fd = open(pending, O_CREAT | O_EXCL | O_WRONLY | O_NOFOLLOW, 0600);
@@ -124,17 +127,19 @@ static bool protect_v1(bool retry) {
 
 int start_store(bool login) {
     const char *files[] = { "bdsm.sqlite", "bdsm.sqlite-wal", "bdsm.sqlite-shm",
-        "bdsm.sqlite-journal", pending, backup, "bdsm.v1.sqlite-wal", "bdsm.v1.sqlite-shm", "bdsm.v1.sqlite-journal",
+        "bdsm.sqlite-journal", pending, backup, "bdsm.v2.sqlite", "upgrade.pending", "bdsm.v2.sqlite-wal",
+        "bdsm.v2.sqlite-shm", "bdsm.v2.sqlite-journal", "bdsm.v1.sqlite-wal", "bdsm.v1.sqlite-shm", "bdsm.v1.sqlite-journal",
         "migration.tmp-wal", "migration.tmp-shm", "migration.tmp-journal", NULL };
     for (int i = 0; files[i]; i++) if (!private_file(files[i])) return 0;
     bool guarded = access(pending, F_OK) == 0;
     bool fresh = access("bdsm.sqlite", F_OK) != 0;
-    if (fresh && (login || guarded || !access(backup, F_OK))) return login ? -1 : 0;
+    bool upgrading = access("upgrade.pending", F_OK) == 0;
+    if (fresh && (upgrading || !access("bdsm.v2.sqlite", F_OK) || login || guarded || !access(backup, F_OK))) return login ? -1 : 0;
     int flags = SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_READWRITE | (fresh ? SQLITE_OPEN_CREATE : 0);
     if (sqlite3_open_v2("bdsm.sqlite", &store, flags, NULL) ||
         !execute("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA foreign_keys=ON;")) return 0;
     Number version = scalar("PRAGMA user_version");
-    if (!fresh && ((version != 1 && version != 2) || !compatible(store, (int)version))) return 0;
+    if (!fresh && ((version != 1 && version != 2 && version != 3) || !compatible(store, (int)version))) return 0;
     if (login && scalar("SELECT login FROM settings") != 1) return -1;
     struct stat st;
     if ((mkdir("work", 0700) && errno != EEXIST) || lstat("work", &st) ||
@@ -146,10 +151,10 @@ int start_store(bool login) {
         scalar("PRAGMA wal_autocheckpoint") != 256 ||
         scalar("PRAGMA journal_size_limit") != 1048576) return 0;
     if (fresh) {
-        if (!execute("BEGIN IMMEDIATE") || !execute(schema1) || !execute(schema2) || !execute("COMMIT"))
+        if (!execute("BEGIN IMMEDIATE") || !execute(schema1) || !execute(schema2) || !execute(schema3) || !execute("COMMIT"))
             return 0;
     } else if (version == 1 || guarded) {
-        if (!protect_v1(guarded)) return 0;
+        if ((version == 3 && !upgrading) || (version == 1 && upgrading) || !protect_version(1, guarded)) return 0;
         guarded = true;
         test_stop("marker");
         if (version == 1) {
@@ -159,8 +164,19 @@ int start_store(bool login) {
             test_stop("commit");
         }
     }
-    if (!compatible(store, 2) || !reconcile()) return 0;
-    if (guarded && (unlink(pending) || !sync_item("."))) return 0;
+    if (guarded && version < 3 && !compatible(store, 2)) return 0;
+    pending = "upgrade.pending";
+    backup = "bdsm.v2.sqlite";
+    if (!fresh && (version <= 2 || upgrading)) {
+        if (!protect_version(2, upgrading)) return 0;
+        upgrading = true;
+        test_stop("upgrade");
+        if (version <= 2 && (!execute("BEGIN IMMEDIATE") || !execute(schema3) ||
+                             !execute("COMMIT"))) return 0;
+    }
+    if (!compatible(store, 3) || !reconcile()) return 0;
+    if (guarded && (unlink("recovery.pending") || !sync_item("."))) return 0;
+    if (upgrading && (unlink(pending) || !sync_item("."))) return 0;
     return 1;
 }
 
@@ -183,6 +199,10 @@ const char *change(enum action op, Number id, const void *secret, size_t size) {
                 "ELSE coalesce(account,0) END FROM downloads WHERE id=%lld", id);
             Number account = scalar(query);
             if (account < 0) return "missing";
+            if (op == RESUME_JOB) {
+                snprintf(query, sizeof query, "SELECT count(*) FROM public_files WHERE download=%lld", id);
+                if (scalar(query) && !public_live(id)) return "missing";
+            }
             if (op == RESUME_JOB && account && !key_available(account)) return "login-required";
             return update_state(id, op == PAUSE_JOB) ? NULL : "save-failed";
         }

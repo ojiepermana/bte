@@ -13,6 +13,9 @@
 //   status [ID], pause ID, resume ID, background 0|1, login 0|1,
 //   preview, clear, save ACCOUNT, access ACCOUNT, disconnect ACCOUNT, quit
 //   open, close and next ID are window commands.
+// fetch uses a JSON object (<=16384 bytes after LF) on stdin with url,
+// folder, name, tag, category, priority, http consent and optional duplicate
+// ID. reveal ID selects an existing history result in Finder.
 // save wire format "1 save ID\n" followed by raw bytes before shutdown.
 //   1 ok pid=... mode=ready background=0 login=0 id=0 state=empty
 //        version=0 progress=0 history=0 ...   (one line, exit 0)
@@ -28,7 +31,7 @@
 // (transaction = before COMMIT of pause/resume). Version 1 lacks events.
 enum action {
     INVALID, STATUS, PAUSE_JOB, RESUME_JOB, BACKGROUND, LOGIN, PREVIEW,
-    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB
+    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB, FETCH, REVEAL
 };
 typedef long long Number;
 extern bool testing;
@@ -46,4 +49,15 @@ bool preference(bool login, bool value);
 bool key_available(Number account);
 const char *account_action(enum action op, Number account, const void *secret, size_t size);
 void test_stop(const char *stage);
+bool check_rights(void);
+bool matches(int fd, Number start, Number length, const char *expected);
+bool ranges(int fd, Number download, Number length, Number progress);
+bool recover_public(void);
+const char *start_public(const void *payload, size_t size, Number *id);
+bool pump_public(void);
+bool public_live(Number id);
+bool pause_public(Number id, bool paused);
+void stop_public(void);
+bool reveal_public(Number id);
+int send_public(const void *payload, size_t size);
 #endif

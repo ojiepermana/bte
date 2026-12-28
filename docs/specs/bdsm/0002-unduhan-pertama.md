@@ -1,7 +1,7 @@
 # 0002. Unduhan publik ke file lokal
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: In Progress
 
 ## Summary
 

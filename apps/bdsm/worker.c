@@ -74,10 +74,10 @@ int32_t bdsm_listen(void) {
 
 static const char *const verbs[] = {
     "", "status", "pause", "resume", "background", "login", "preview",
-    "clear", "save", "access", "disconnect", "quit", "open", "close", "next"
+    "clear", "save", "access", "disconnect", "quit", "open", "close", "next", "fetch", "reveal"
 };
 static struct {
-    char frame[1088];
+    char frame[16448];
     Number id;
     char *secret;
     size_t size;
@@ -127,11 +127,11 @@ static enum action parse(int n) {
     char *arg = strchr(frame + 2, ' ');
     if (arg) *arg++ = 0;
     enum action op = STATUS;
-    while (op <= NEXT_JOB && strcmp(frame + 2, verbs[op])) op++;
-    if (op > NEXT_JOB || request.size > 1024 || (op == SAVE) != (request.size != 0)) return INVALID;
+    while (op <= REVEAL && strcmp(frame + 2, verbs[op])) op++;
+    if (op > REVEAL || request.size > (op == FETCH ? 16384 : 1024) || (op == SAVE || op == FETCH) != (request.size != 0)) return INVALID;
     bool option = op == BACKGROUND || op == LOGIN;
     bool required = option || op == PAUSE_JOB || op == RESUME_JOB || op == SAVE ||
-                    op == ACCESS || op == DISCONNECT || op == NEXT_JOB;
+                    op == ACCESS || op == DISCONNECT || op == NEXT_JOB || op == REVEAL;
     if ((arg != NULL) != required && op != STATUS) return INVALID;
     if (arg) {
         if (!*arg || strspn(arg, "0123456789") != strlen(arg) || (*arg == '0' && arg[1])) return INVALID;
@@ -152,6 +152,10 @@ static bool respond(const char *body) {
 }
 
 int32_t bdsm_receive(void) {
+    if (pump_public()) {
+        struct pollfd p = { .fd = listener, .events = POLLIN };
+        if (poll(&p, 1, 10) <= 0) return 0;
+    }
     peer = accept(listener, NULL, NULL);
     if (peer < 0) return errno == EINTR ? 0 : -1;
     if (!same_user(peer)) {
@@ -215,7 +219,7 @@ static int connect_worker(bool start, bool opening) {
     }
 }
 
-static Number fields[10];
+static Number fields[11];
 
 // Only a successful global quit writes this worker PID. A lost status reply,
 // a stopped process or a crash cannot stand in for a request to close the UI.
@@ -230,13 +234,13 @@ static bool quit_requested(void) {
 
 static void format_snapshot(char *reply, size_t capacity, const Number *values, const char *state) {
     snprintf(reply, capacity, "1 ok pid=%lld mode=%s background=%lld login=%lld id=%lld state=%s "
-             "version=%lld progress=%lld history=%lld downloads=%lld bte=1 telemetry=0\n",
+             "version=%lld progress=%lld history=%lld downloads=%lld bte=1 telemetry=0 proof=%lld\n",
              values[0], values[8] ? "recovery" : "ready", values[1], values[2], values[3],
-             state, values[4], values[5], values[6], values[7]);
+             state, values[4], values[5], values[6], values[7], values[10]);
 }
 
 int64_t bdsm_field(int32_t index) {
-    return index >= 0 && index < 10 ? fields[index] : -1;
+    return index >= 0 && index < 11 ? fields[index] : -1;
 }
 
 static const char *const access_replies[] = {
@@ -268,11 +272,11 @@ static int exchange(int n, bool cli, int command) {
         }
     }
     char mode[16], state[16];
-    Number values[10];
+    Number values[11] = {0};
     if (sscanf(reply, "1 ok pid=%lld mode=%15s background=%lld login=%lld id=%lld state=%15s "
-                      "version=%lld progress=%lld history=%lld downloads=%lld",
+                      "version=%lld progress=%lld history=%lld downloads=%lld bte=1 telemetry=0 proof=%lld",
                values, mode, values + 1, values + 2, values + 3, state,
-               values + 4, values + 5, values + 6, values + 7) == 10) {
+               values + 4, values + 5, values + 6, values + 7, values + 10) == 11) {
         values[8] = strcmp(mode, "ready") != 0;
         const char *states[] = {"empty", "queued", "active", "paused", "waiting", "done"};
         for (int i = 0; i < 6; ++i) {
@@ -287,8 +291,14 @@ static int exchange(int n, bool cli, int command) {
             return 0;
         }
     }
+    Number duplicate = 0;
+    if (command == FETCH && sscanf(reply, "1 error duplicate %lld", &duplicate) == 1 && duplicate > 0) {
+        fields[3] = duplicate;
+        if (cli) printf("1 error duplicate %lld\n", duplicate);
+        return 13;
+    }
     const char *errors[] = { "", "unavailable", "incompatible", "invalid", "recovery",
-        "missing", "login-required", "save-failed", "confirm", "revoke-failed", "denied" };
+        "missing", "login-required", "save-failed", "confirm", "revoke-failed", "denied", "", "", "duplicate", "insecure", "folder", "occupied" };
     for (int i = 1; i < (int)(sizeof errors / sizeof *errors); ++i) {
         char allowed[64];
         snprintf(allowed, sizeof allowed, "1 error %s\n", errors[i]);
@@ -301,6 +311,13 @@ static int exchange(int n, bool cli, int command) {
     return 3;
 }
 
+int send_public(const void *payload, size_t size) {
+    if (!size || size > 16384) return 3;
+    int n = snprintf(request.frame, 64, "1 fetch\n");
+    memcpy(request.frame + n, payload, size);
+    return exchange(n + size, false, FETCH);
+}
+
 int32_t bdsm_client(int32_t command, int64_t id) {
     bool cli = command == 0;
     int n;
@@ -311,10 +328,11 @@ int32_t bdsm_client(int32_t command, int64_t id) {
             (argc == 3 && strpbrk(argv[2], " \n"))) goto invalid;
         n = snprintf(request.frame, 64, "1 %s%s%s\n", argv[1] + 2, argc == 3 ? " " : "", argc == 3 ? argv[2] : "");
         if (n < 0 || n >= 64) goto invalid;
-        if (!strcmp(argv[1], "--save")) {
+        if (!strcmp(argv[1], "--save") || !strcmp(argv[1], "--fetch")) {
+            size_t limit = !strcmp(argv[1], "--fetch") ? 16384 : 1024;
             if (isatty(0)) goto invalid;
-            size_t size = fread(request.frame + n, 1, 1025, stdin);
-            if (!size || size > 1024 || ferror(stdin)) goto invalid;
+            size_t size = fread(request.frame + n, 1, limit + 1, stdin);
+            if (!size || size > limit || ferror(stdin)) goto invalid;
             n += size;
         }
         char copy[64];
@@ -324,7 +342,7 @@ int32_t bdsm_client(int32_t command, int64_t id) {
         if (!command) goto invalid;
         memcpy(request.frame, copy, header);
     } else {
-        if (command < STATUS || command > NEXT_JOB) return 3;
+        if (command < STATUS || command > REVEAL) return 3;
         n = id < 0 ? snprintf(request.frame, 64, "1 %s\n", verbs[command])
                    : snprintf(request.frame, 64, "1 %s %lld\n", verbs[command], id);
     }
@@ -378,6 +396,7 @@ static const char *window_action(enum action op, bool background) {
 
 static const char *snapshot(enum action op, bool ready, char *reply, size_t capacity) {
     Number id = 0, version = 0, progress = 0, background = 0, login = 0, history = 0, downloads = 0;
+    Number proof = 0;
     const char *state = "empty";
     if (ready) {
         background = scalar("SELECT background FROM settings");
@@ -389,17 +408,20 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
             char query[128];
             snprintf(query, sizeof query, "SELECT min(id) FROM downloads WHERE id>%lld", request.id);
             id = scalar(query);
-        } else if (op == STATUS || op == PAUSE_JOB || op == RESUME_JOB) id = request.id;
+        } else if (op == STATUS || op == FETCH || op == REVEAL || op == PAUSE_JOB || op == RESUME_JOB) id = request.id;
         if (id <= 0 && downloads) id = scalar("SELECT min(id) FROM downloads");
         if (id) {
             sqlite3_stmt *s = NULL;
-            const char *query = "SELECT version,progress,state FROM downloads WHERE id=?";
+            const char *query = "SELECT version,progress,state,coalesce((SELECT 1+(publisher IS NOT NULL) "
+                "FROM public_files p JOIN artifacts a ON a.download=p.download JOIN history h ON h.path=a.path "
+                "WHERE p.download=downloads.id),0) FROM downloads WHERE id=?";
             if (sqlite3_prepare_v2(store, query, -1, &s, NULL)) return "save-failed";
             sqlite3_bind_int64(s, 1, id);
             int rc = sqlite3_step(s);
             if (rc == SQLITE_ROW) {
                 version = sqlite3_column_int64(s, 0);
                 progress = sqlite3_column_int64(s, 1);
+                proof = sqlite3_column_int64(s, 3);
                 const char *states[] = { "active", "paused", "queued", "waiting", "done" };
                 for (int i = 0; i < 5; ++i)
                     if (!strcmp((const char *)sqlite3_column_text(s, 2), states[i])) state = states[i];
@@ -412,7 +434,7 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
         const char *error = window_action(op, background != 0);
         if (error) return error;
     }
-    Number values[] = { getpid(), background, login, id, version, progress, history, downloads, !ready };
+    Number values[] = { getpid(), background, login, id, version, progress, history, downloads, !ready, 0, proof };
     format_snapshot(reply, capacity, values, state);
     return NULL;
 }
@@ -422,7 +444,21 @@ int32_t bdsm_reply(int32_t command, int32_t ready) {
     const char *error = NULL;
     if (command != STATUS && command != NEXT_JOB && command != PREVIEW && command != QUIT &&
         command != OPEN_WINDOW && command != CLOSE_WINDOW) {
-        error = ready ? change(command, request.id, request.secret, request.size) : "recovery";
+        if (!ready) error = "recovery";
+        else if (command == FETCH) {
+            error = start_public(request.secret, request.size, &request.id);
+            if (error && !strcmp(error, "duplicate")) {
+                snprintf(reply, sizeof reply, "1 error duplicate %lld\n", request.id);
+                respond(reply);
+                return 0;
+            }
+        } else if (command == REVEAL) {
+            if (!reveal_public(request.id)) error = "missing";
+        } else {
+            error = change(command, request.id, request.secret, request.size);
+            if (!error && (command == PAUSE_JOB || command == RESUME_JOB) &&
+                !pause_public(request.id, command == PAUSE_JOB)) error = "save-failed";
+        }
     }
     if (!error && ready && command == QUIT &&
         sqlite3_wal_checkpoint_v2(store, NULL, SQLITE_CHECKPOINT_PASSIVE, NULL, NULL)) error = "save-failed";
@@ -458,6 +494,7 @@ int32_t bdsm_stop(void) {
         close(listener);
         unlink(endpoint.sun_path);
     }
+    stop_public();
     int result = sqlite3_close(store);
     close(lock_fd);
     return result;

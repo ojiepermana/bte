@@ -14,7 +14,7 @@ static const char *text(sqlite3_stmt *s, int column) {
     return str && strlen(str) == (size_t)sqlite3_column_bytes(s, column) ? str : "";
 }
 
-static bool matches(int fd, Number start, Number length, const char *expected) {
+bool matches(int fd, Number start, Number length, const char *expected) {
     CC_SHA256_CTX context;
     CC_SHA256_Init(&context);
     unsigned char buffer[65536];
@@ -34,7 +34,7 @@ static bool matches(int fd, Number start, Number length, const char *expected) {
 }
 
 // Count only the union of verified, flushed ranges, as in BTE-010.
-static bool ranges(int fd, Number download, Number length, Number progress) {
+bool ranges(int fd, Number download, Number length, Number progress) {
     sqlite3_stmt *s = NULL;
     if (sqlite3_prepare_v2(store, "SELECT start,length,sha256 FROM segments "
         "WHERE download=? ORDER BY start", -1, &s, NULL)) return false;
@@ -57,7 +57,8 @@ static bool ranges(int fd, Number download, Number length, Number progress) {
 static bool check_files(bool work) {
     sqlite3_stmt *s = NULL;
     const char *query = work
-        ? "SELECT name,device,inode,length,id,progress FROM downloads WHERE name IS NOT NULL"
+        ? "SELECT name,device,inode,length,id,progress FROM downloads WHERE name IS NOT NULL "
+          "AND NOT EXISTS(SELECT 1 FROM public_files WHERE download=downloads.id)"
         : "SELECT path,device,inode,length,sha256,id,download FROM artifacts";
     if (sqlite3_prepare_v2(store, query, -1, &s, NULL)) return false;
     int result;
@@ -91,7 +92,7 @@ static bool check_files(bool work) {
 
 // Format 006 has one immutable reservation generation per owner. Recovery
 // reads the existing registry only. No registration or release on mismatch.
-static bool check_rights(void) {
+bool check_rights(void) {
     Number count = scalar("SELECT count(*) FROM reservations");
     if (count <= 0) return count == 0;
     const char *directory = testing ? "shared" : "../org.blood.reservations";
@@ -164,7 +165,8 @@ bool reconcile(void) {
         scalar("SELECT count(*) FROM jobs j JOIN destinations d ON d.id=j.destination "
                "WHERE j.state!='done' AND (j.profile_version!=d.version OR j.owner='')") != 0 ||
         scalar("SELECT count(*) FROM cleanup WHERE result IS NULL AND intent IS NOT NULL") != 0 ||
-        !check_files(true) || !check_files(false) || !check_rights() || !check_accounts()) return false;
+        !check_files(true) || !check_files(false) || !check_accounts() ||
+        !recover_public() || !check_rights()) return false;
 
     // The lifetime flock fences the previous executor. Never advance the
     // independent generation of a durable reservation or unpause by recovery.

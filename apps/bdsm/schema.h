@@ -68,3 +68,11 @@ static const char schema2[] =
     "CREATE TRIGGER record_download AFTER UPDATE OF version ON downloads"
     " BEGIN INSERT INTO events VALUES(NEW.id,NEW.version,unixepoch(),NEW.state,NEW.progress); END;"
     "PRAGMA user_version=2;";
+
+static const char schema3[] =
+    "CREATE TABLE public_files(download INTEGER PRIMARY KEY REFERENCES downloads,"
+    " folder TEXT NOT NULL, device INTEGER NOT NULL, inode INTEGER NOT NULL,"
+    " filename TEXT NOT NULL, category TEXT NOT NULL, tag TEXT NOT NULL, priority TEXT NOT NULL,"
+    " owner TEXT UNIQUE NOT NULL, digest TEXT, publisher TEXT,"
+    " released INTEGER NOT NULL DEFAULT 0 CHECK(released IN(0,1))) STRICT;"
+    "PRAGMA user_version=3;";
