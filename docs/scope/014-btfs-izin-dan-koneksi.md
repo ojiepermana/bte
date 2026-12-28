@@ -39,7 +39,7 @@ Pisahkan keterjangkauan, autentikasi, daftar, baca, tulis, resume, verifikasi da
     - [x] Uji tulis dan akun (AC-2, AC-3)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Perlindungan produksi di worker · in-progress
@@ -54,7 +54,7 @@ Batasi operasi pada irisan hak profil dan server, termasuk saat berasal dari pan
     - [x] Persetujuan produksi (AC-5)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 [Kode](../../apps/btfs/) · [Verifikasi](014-btfs-izin-dan-koneksi/development-report.md) · [Review](014-btfs-izin-dan-koneksi/review-report.md) · [Uji](014-btfs-izin-dan-koneksi/test-report.md) · [Laporan](014-btfs-izin-dan-koneksi/final-report.md)
