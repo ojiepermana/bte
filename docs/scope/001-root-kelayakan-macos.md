@@ -37,7 +37,7 @@ Nilai Blood Lang, Blood UI untuk desktop dan SQLite 3 dengan satu versi toolchai
   - [x] Konsumen tanpa UI dan versi (AC-3)
 - [x] Verify it: /check verify Kelayakan Blood pada Apple Silicon
 - [x] Review it (fresh model): /check review Kelayakan Blood pada Apple Silicon
-- [ ] Test it: /test Kelayakan Blood pada Apple Silicon
+- [x] Test it: /test Kelayakan Blood pada Apple Silicon
 - [ ] Document it: /document Kelayakan Blood pada Apple Silicon
 
 ### 2. Batas integrasi native pada Mac · in-progress
@@ -52,5 +52,5 @@ Kenali batas pemanggilan fungsi native melalui FFI sebelum transfer nyata. Pilih
   - [x] Risiko native (AC-5)
 - [x] Verify it: /check verify Batas integrasi native pada Mac
 - [x] Review it (fresh model): /check review Batas integrasi native pada Mac
-- [ ] Test it: /test Batas integrasi native pada Mac
+- [x] Test it: /test Batas integrasi native pada Mac
 - [ ] Document it: /document Batas integrasi native pada Mac
