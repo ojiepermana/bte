@@ -22,3 +22,7 @@ Reviewer Sol memblokir ade8aff. Developer ketiga memeriksa cb4df54 setelah perba
 ## Perbaikan setelah review kedua
 
 Sumber f24432f menutup [BUG-009](bugs/BUG-009.md). Developer keempat menjalankan python3 -B tests/macos/segments.py. Respons 200 dan 206 yang terbelah gagal terbit dengan aman. File biner tetap identik. Puncak empat koneksi pada 4.097 rentang, SHA256 sama. Leader menjalankan python3 tools/check.py dan python3 -B tests/macos/download.py. Ketiganya keluar 0.
+
+## Perbaikan setelah review ketiga
+
+Sumber 0553454 menutup [BUG-010](bugs/BUG-010.md). Developer kelima menjalankan python3 -B tests/macos/segments.py. Saat tujuan kembali tersedia retry manual menghasilkan satu artefak tanpa GET tambahan. Puncak empat koneksi pada transfer besar. Leader menjalankan python3 tools/check.py dan python3 -B tests/macos/download.py. Ketiganya keluar 0.
