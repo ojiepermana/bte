@@ -39,6 +39,7 @@ static const char *control(Number id, NSDictionary *opts) {
     Number volume = sqlite3_column_int64(row, 11);
     sqlite3_finalize(row);
     if ([reason isEqual:@"cancelled"] || !slot(part) || !slot(name) || !folder.isAbsolutePath) return "missing";
+    if ([reason isEqual:@"discarding"] && ![action isEqual:@"discard"]) return "state";
     PublicStream *live = nil;
     for (PublicStream *s in streams) if (s->identifier == id) live = s;
     NSNumber *selected = opts[@"version"];
@@ -73,7 +74,15 @@ static const char *control(Number id, NSDictionary *opts) {
         return NULL;
     }
     bool keep = [action isEqual:@"keep"], discard = [action isEqual:@"discard"];
-    if (!keep && !discard) {
+    if (keep || discard) {
+        if (live) removeStream(live, NULL);
+        [pausedSources removeObjectForKey:@(id)];
+        if (keep && live && live->single && !live->verifying && live->bytes > live->saved)
+            checkpoint(live, false);
+        if (!hold(id, discard ? "discarding" : "cancelled")) return "save-failed";
+        if (discard) return discardWork(id, part, dev, ino, owner) ? NULL : "cleanup";
+        return release_rights(id, owner) ? NULL : "save-failed";
+    } else {
         bool resume = [action isEqual:@"resume"] && [state isEqual:@"paused"];
         bool retry = [action isEqual:@"retry"] && [state isEqual:@"waiting"];
         if ((!resume && !retry) || live) return "state";
@@ -97,18 +106,6 @@ static const char *control(Number id, NSDictionary *opts) {
         lstat(folder.fileSystemRepresentation, &dir) || dir.st_dev != volume || dir.st_ino != parent ||
         !S_ISDIR(dir.st_mode) || access(folder.fileSystemRepresentation, W_OK | X_OK) ||
         !receipt(id, owner, public_rights(work, final, &file))) return "folder";
-    if (keep || discard) {
-        if (live && keep && live->single && !live->verifying && !checkpoint(live, false)) return "save-failed";
-        if (!hold(id, "cancelled")) return "save-failed";
-        [pausedSources removeObjectForKey:@(id)];
-        if (live) removeStream(live, NULL);
-        if (discard) {
-            struct stat path;
-            if (lstat(work.fileSystemRepresentation, &path) || !unchanged(&file, &path) ||
-                path.st_nlink != 1 || unlink(work.fileSystemRepresentation)) return "folder";
-        }
-        return release_rights(id, owner) ? NULL : "save-failed";
-    }
     bool supplied = opts[@"url"] && ![opts[@"url"] isEqual:@""];
     NSURL *url = supplied ? public_url(opts[@"url"]) : pausedSources[@(id)];
     if (!url || ![source isEqual:opaque(url.absoluteString)]) return "fresh";

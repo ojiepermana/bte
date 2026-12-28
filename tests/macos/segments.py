@@ -293,6 +293,34 @@ def interruption(root, server, mode):
     print('AC-3', mode, 'stopped before write, restored and rechecked', flush=True)
 
 
+def cancel_missing(root, server):
+    p = Profile(root, 'missing')
+    server.mode = 'stall'
+    server.release.clear()
+    server.total = 3*M
+    folder = root / 'destination'
+    folder.mkdir()
+    with p.worker():
+        for i in range(2):
+            fetch(p, server.url, f'gone-{i}', folder=str(folder), duplicate=i)
+        until(lambda: p.query('SELECT count(*) FROM downloads WHERE progress=2097152') == [(2,)], 'pending')
+        folder.rename(root / 'detached')
+        control(p, 'keep')
+        control(p, 'discard', job=2)
+        p.quit()
+    server.release.set()
+    until(lambda: not server.live, 'callbacks after cancel')
+    for restore in (False, True):
+        if restore:
+            (root / 'detached').rename(folder)
+        with p.worker():
+            require(p.query('SELECT reason FROM downloads') == [('cancelled',)]*2, 'cancel lost')
+            require(not p.query('SELECT * FROM reservations'), 'reservation not released')
+            require(len(list((p.root / 'work').iterdir())) == 1, 'discard failed')
+            p.quit()
+    print('AC-4 cancel without destination, keep and discard across two restarts', flush=True)
+
+
 def desktop(root, server):
     p = Profile(root, 'desktop')
     server.mode = 'stall'
@@ -336,6 +364,7 @@ def main():
                 capacity(root, server)
                 for fault in ('volume', 'sleep', 'permission'):
                     interruption(root, server, fault)
+                cancel_missing(root, server)
                 desktop(root, server)
                 server.mode = ''
                 transfer(root, server, 4096*M+17)

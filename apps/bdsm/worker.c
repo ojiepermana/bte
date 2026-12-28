@@ -298,7 +298,7 @@ static int exchange(int n, bool cli, int command) {
         return 13;
     }
     const char *errors[] = { "", "unavailable", "incompatible", "invalid", "recovery",
-        "missing", "login-required", "save-failed", "confirm", "revoke-failed", "denied", "", "", "duplicate", "insecure", "folder", "occupied", "stale", "state", "fresh" };
+        "missing", "login-required", "save-failed", "confirm", "revoke-failed", "denied", "", "", "duplicate", "insecure", "folder", "occupied", "stale", "state", "fresh", "cleanup" };
     for (int i = 1; i < (int)(sizeof errors / sizeof *errors); ++i) {
         char allowed[64];
         snprintf(allowed, sizeof allowed, "1 error %s\n", errors[i]);
@@ -437,6 +437,7 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
                     if (!strcmp(phase, "waiting")) proof = reason && !strcmp(reason, "slot") ? 4 :
                         reason && !strcmp(reason, "response") ? 5 : 6;
                     if (reason && !strcmp(reason, "cancelled")) proof = 7;
+                    if (reason && !strcmp(reason, "discarding")) proof = 8;
                 }
                 const char *states[] = { "active", "paused", "queued", "waiting", "done" };
                 for (int i = 0; i < 5; ++i)

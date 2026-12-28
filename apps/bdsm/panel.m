@@ -113,6 +113,7 @@ static NSString *skipReason(int code) {
         case 15: return @"Periksa folder, izin dan volume";
         case 17: return @"Status berubah, pilih lagi";
         case 18: return @"Tindakan tidak sesuai status";
+        case 20: return @"Dibatalkan, pembersihan menunggu bukti file";
         case 19: return @"Periksa URL asli atau pilih Unduh ulang dengan nama baru";
         default: return @"Periksa worker dan penyimpanan";
     }

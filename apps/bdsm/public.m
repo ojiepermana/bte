@@ -102,6 +102,23 @@ static bool coverage(Number id, Number length, NSString *digest) {
     return ok;
 }
 
+// The destination can disappear during cancellation. Only the private work
+// object may be removed, and only while its own reservation still matches.
+static bool discardWork(Number id, NSString *part, Number dev, ino_t ino, NSString *owner) {
+    NSString *work = workPath(part);
+    int fd = open(work.fileSystemRepresentation, O_RDONLY | O_NOFOLLOW_ANY | O_NONBLOCK);
+    bool absent = fd < 0 && errno == ENOENT;
+    struct stat file, path;
+    bool safe = fd >= 0 && !fstat(fd, &file) && file.st_dev == dev && file.st_ino == ino &&
+        S_ISREG(file.st_mode) && file.st_nlink == 1 && file.st_uid == geteuid() && !(file.st_mode & 077) &&
+        protects_work(id, work.fileSystemRepresentation, &file) && check_rights() &&
+        !lstat(work.fileSystemRepresentation, &path) && unchanged(&file, &path) &&
+        !unlink(work.fileSystemRepresentation);
+    if (fd >= 0) close(fd);
+    if (!safe && !absent) return false;
+    return hold(id, "cancelled") && release_rights(id, owner);
+}
+
 static bool publish(Number id, const struct stat *verified) {
     sqlite3_stmt *s = query("SELECT folder,p.device,p.inode,filename,owner,digest,publisher,"
         "name,d.device,d.inode,d.length,d.progress,d.size,d.generation,d.state,d.reason "
@@ -120,6 +137,11 @@ static bool publish(Number id, const struct stat *verified) {
     // An interrupted preparation can have either zero or all remote markers.
     if ([reason isEqual:@"registering"] && [state isEqual:@"waiting"] && !digest && !length)
         return release_rights(id, owner) && hold(id, "restart");
+    if ([reason isEqual:@"discarding"]) {
+        // Keep the cancellation and the claim if evidence is unavailable.
+        discardWork(id, part, dev, ino, owner);
+        return true;
+    }
     if ([reason isEqual:@"cancelled"]) return release_rights(id, owner);
     if ([state isEqual:@"done"]) {
         sqlite3_stmt *proof = query("SELECT 1 FROM artifacts a JOIN evaluations e ON e.artifact=a.id "
