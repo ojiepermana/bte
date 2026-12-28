@@ -1,0 +1,96 @@
+// Operate native controls in the disposable BTFS process, with a local drag
+// fixture. No global event injection or access to another application's UI.
+#import <AppKit/AppKit.h>
+
+@interface Drop : NSObject
+@property id draggingSource;
+@property NSPasteboard *draggingPasteboard;
+@end
+@implementation Drop
+@end
+
+static id findButton(id node, NSString *title) {
+    if (![node respondsToSelector:@selector(accessibilityRole)]) return nil;
+    if ([[node accessibilityRole] isEqual:NSAccessibilityButtonRole] &&
+        [[node accessibilityTitle] isEqual:title]) return node;
+    for (id child in [node accessibilityChildren]) {
+        id hit = findButton(child, title);
+        if (hit) return hit;
+    }
+    return nil;
+}
+
+static void check(BOOL ok, const char *step) {
+    if (!ok) { fprintf(stderr, "failed %s\n", step); exit(42); }
+}
+
+static void advance(void) {
+    static int phase, turns;
+    if (++turns > 150) { fprintf(stderr, "timeout %d\n", phase); exit(41); }
+    NSWindow *window = NSApp.modalWindow;
+    if (phase == 0) {
+        for (NSWindow *main in NSApp.windows) {
+            id button = findButton(main.contentView, @"Dua panel");
+            if (!button) continue;
+            phase++;
+            [button accessibilityPerformPress];
+            return;
+        }
+        return;
+    }
+    if (!window) return;
+    if (phase == 2 || phase == 4) {
+        id button = findButton(window.contentView, phase == 2 ? @"Batal" : @"Setujui salinan");
+        if (!button) return;
+        phase++;
+        [button performClick:nil];
+        return;
+    }
+    if (![window.title isEqual:@"BTFS · Salin lokal"]) return;
+    id workspace = window.delegate;
+    NSArray *panes = [workspace valueForKey:@"sides"];
+    NSTableView *left = [panes[0] valueForKey:@"table"], *right = [panes[1] valueForKey:@"table"];
+    if (phase == 1) {
+        check(left.visibleRect.size.width > 200 && right.visibleRect.size.height > 40, "visible panels");
+        if (getenv("PANEL_REOPEN")) {
+            check(right.selectedRow >= 0 && [[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"], "restore");
+            puts("restored");
+            exit(0);
+        }
+        [findButton(window.contentView, @"Tandai") performClick:nil];
+        [findButton(window.contentView, @"Simpan pasangan") performClick:nil];
+        [findButton(window.contentView, @"Tukar panel") performClick:nil];
+        check(right.selectedRow >= 0, "swap");
+        phase++;
+        NSEvent *event = [NSEvent keyEventWithType:NSEventTypeKeyDown location:NSZeroPoint
+            modifierFlags:NSEventModifierFlagCommand timestamp:0 windowNumber:window.windowNumber
+            context:nil characters:@"k" charactersIgnoringModifiers:@"k" isARepeat:NO keyCode:40];
+        [window.contentView performKeyEquivalent:event];
+    } else if (phase == 3) {
+        Drop *drop = [Drop new];
+        drop.draggingSource = right;
+        drop.draggingPasteboard = [NSPasteboard pasteboardWithUniqueName];
+        [drop.draggingPasteboard writeObjects:@[[right.dataSource tableView:right pasteboardWriterForRow:right.selectedRow]]];
+        check([right.dataSource tableView:right validateDrop:(id)drop proposedRow:0 proposedDropOperation:0] == NSDragOperationNone, "same panel");
+        check([left.dataSource tableView:left validateDrop:(id)drop proposedRow:0 proposedDropOperation:0] == NSDragOperationCopy, "direction");
+        phase++;
+        check([left.dataSource tableView:left acceptDrop:(id)drop row:0 dropOperation:0], "drop");
+        [drop.draggingPasteboard releaseGlobally];
+    } else if (phase == 5) {
+        if (![[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"]) return;
+        puts("keyboard cancel, drag confirm, drawer verified");
+        exit(0);
+    }
+}
+
+__attribute__((constructor)) static void start(void) {
+    unsetenv("DYLD_INSERT_LIBRARIES");
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSTimer *timer = [NSTimer timerWithTimeInterval:0.12 repeats:YES block:^(NSTimer *tick) {
+            // Each step may enter a nested modal run loop.
+            [NSRunLoop.currentRunLoop performInModes:@[NSDefaultRunLoopMode, NSModalPanelRunLoopMode] block:^{ advance(); }];
+        }];
+        [NSRunLoop.currentRunLoop addTimer:timer forMode:NSRunLoopCommonModes];
+        [NSRunLoop.currentRunLoop addTimer:timer forMode:NSModalPanelRunLoopMode];
+    });
+}

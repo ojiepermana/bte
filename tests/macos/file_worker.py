@@ -149,7 +149,7 @@ def concurrent_launch(p):
     required = set("settings connections accounts destinations transfers segments artifacts profiles simulations approvals batches navigation "
                    "plans jobs parts intents proofs reservations cleanup history events".split())
     require(required <= tables, ("missing tables", required - tables))
-    print("AC-3 schema v2 tables", len(tables))
+    print("AC-3 schema v3 tables", len(tables))
 
 
 def wait_stopped(child):
@@ -206,6 +206,8 @@ def seed(p, legacy=False):
         if legacy:
             db.execute("DROP TRIGGER record_transfer")
             db.execute("DROP TABLE events")
+            db.execute("DROP TABLE workspace")
+            db.execute("DROP TABLE local_copies")
             db.execute("PRAGMA user_version=1")
     return part
 
@@ -379,10 +381,10 @@ def migration(p, stage):
         status = fields(p.client("--status", "7"))
         require(status["mode"] == "ready" and not marker.exists(), status)
         p.quit()
-    require(p.query("PRAGMA user_version") == [(2,)], "wrong schema")
+    require(p.query("PRAGMA user_version") == [(3,)], "wrong schema")
     require(p.query("SELECT count(*) FROM history") == [(1,)], "lost history")
     p.integrity()
-    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v2")
+    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v3")
 
 
 def failed_upgrade(p):
