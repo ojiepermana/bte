@@ -196,6 +196,8 @@ def verifying(p):
                     last = page["rows"][-1]["path"]
                 require(page["more"], "verification ended early")
                 page = request(p, "page", id=page["id"], page=page["page"]+1)
+            if page["rows"]:
+                last = page["rows"][-1]["path"]
             require(not page["complete"], "premature completion")
             denied(request(p, "prepareFile", id=page["id"], action="mkdir", path="", name="probe"))
             if op in ("first", "last"):

@@ -19,3 +19,9 @@ Validator kedua Astra high mengulang inventory.py pada 1a04d06 dan memeriksa 18 
 ## Putaran perbaikan review
 
 Pada 54050c9, pemeriksaan revisi dibatasi per halaman. Pada 9070a4e setiap folder rekursif dikirim sekali bersama hasil buka. Lihat [BUG-005](bugs/BUG-005.md) dan [BUG-006](bugs/BUG-006.md). Dua investigasi Sol high hanya membaca. Astra menerapkan perubahan. Uji ulang `python3 tests/macos/inventory.py` dan `python3 tools/check.py btfs` keluar 0. Pohon sedalam 300 folder dengan 9.301 entri selesai. Permintaan terlama 0,060 detik. Folder tak terbaca tetap membawa jenis dan alasan pada satu baris. Verifikasi yang dibatalkan, terputus atau menemukan perubahan menahan operasi.
+
+## Perubahan antarhalaman
+
+Pada 761edcb Astra memeriksa kembali kelompok file dari awal sebelum menyatakan hasil lengkap. Pemeriksaan akhir memakai deskriptor akar dan membatasi waktu sejak permintaan masuk ke 1,5 detik. Apabila habis, hasil parsial. Ini bukan snapshot atomik terhadap penulis di luar koordinasi. Lihat [BUG-007](bugs/BUG-007.md) dari review kedua dan investigasi Sol high. `python3 tests/macos/inventory.py` dan `python3 tools/check.py btfs` keluar 0. Perubahan file pertama dan terakhir saat verifikasi sama sama menahan pembuatan folder. Permintaan terlama pada pohon dalam 0,060 detik.
+
+Validator Astra high menemukan halaman transisi juga bisa membawa baris. Uji tambahan terhadap baris pertama dan terakhir sesungguhnya lulus dengan alasan Isi berubah. Uji permanen kini membaca baris terakhir pada halaman transisi juga.
