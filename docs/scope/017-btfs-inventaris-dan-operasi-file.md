@@ -1,6 +1,6 @@
 # 017 · Inventaris dan operasi file
 
-**Pemilik** btfs · **Fase** Akses · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** btfs · **Fase** Akses · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** M karena pencarian parsial harus dibedakan dari inventaris lengkap.
 
@@ -22,12 +22,12 @@ Pengguna dapat mencari, memilih serta mengelola file tanpa melewati batas lokasi
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Inventaris lengkap dan pengecualian | Akses | planned |
-| 2 | Mutasi file secara eksplisit | Akses | planned |
+| 1 | Inventaris lengkap dan pengecualian | Akses | done |
+| 2 | Mutasi file secara eksplisit | Akses | done |
 
 ## Akses
 
-### 1. Inventaris lengkap dan pengecualian · planned · needs a decision
+### 1. Inventaris lengkap dan pengecualian · done
 
 Tampilkan akar, akun, halaman, filter nama, pola, jenis, ukuran, waktu dan status pencarian rekursif.
 
@@ -35,10 +35,19 @@ Tampilkan akar, akun, halaman, filter nama, pola, jenis, ukuran, waktu dan statu
 
 - [x] Rancang (spec) [0004](../specs/btfs/0004-inventaris.md)
 
-### 2. Mutasi file secara eksplisit · planned
+### 2. Mutasi file secara eksplisit · done
 
 Tawarkan atribut, path tersamarkan, checksum, buat folder, rename dan hapus sesuai kemampuan. Hindari eksekusi isi remote otomatis.
 
 **Done when:** Sebelum hapus, lokasi, akun, jumlah, byte dan kemungkinan pemulihan terlihat. Akar profil, jalur keluar akar, revisi berubah, reservasi aktif atau tiadanya hak eksklusif menghalangi mutasi dari semua pintu masuk.
 
 - [x] Kembangkan: `/develop Mutasi file secara eksplisit`
+
+## Bukti bersama untuk kedua fitur
+
+- [x] /check verify · [Panel dan worker](017-btfs-inventaris-dan-operasi-file/development-report.md)
+- [x] /check review · [Persetujuan independen](017-btfs-inventaris-dan-operasi-file/review-report.md)
+- [x] /test · [Uji penerimaan lokal](017-btfs-inventaris-dan-operasi-file/test-report.md)
+- [x] /document · [Catatan perubahan](../../CHANGELOG.md)
+
+[Kode](../../apps/btfs/inventory.m) · [Verifikasi](017-btfs-inventaris-dan-operasi-file/development-report.md) · [Review](017-btfs-inventaris-dan-operasi-file/review-report.md) · [Uji](017-btfs-inventaris-dan-operasi-file/test-report.md) · [Laporan](017-btfs-inventaris-dan-operasi-file/final-report.md)

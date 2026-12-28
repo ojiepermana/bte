@@ -1,7 +1,7 @@
 # 0004. Inventaris dan operasi file lokal
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 

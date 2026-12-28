@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Inventaris lokal BTFS](docs/scope/017-btfs-inventaris-dan-operasi-file/final-report.md) menampilkan hasil lengkap atau parsial, pengecualian dan total pilihan. Anda dapat memeriksa checksum, membuat folder, mengubah nama dan meninjau penghapusan permanen satu item pada profil yang mengizinkan.
+
 * [Koneksi lokal BTFS](docs/scope/014-btfs-izin-dan-koneksi/final-report.md) menyimpan versi izin setiap folder. Anda dapat menguji baca dan tulis secara terpisah serta menelusuri sisa uji. Profil produksi dimulai dalam mode baca saja. Saat menulis ke produksi, tinjau rencana lalu ketik alias dan jumlah item.
 
 * [Pemulihan HTTP BDSM](docs/scope/013-bdsm-segmen-dan-pemulihan/final-report.md) mengambil hanya bagian yang kurang saat sumber dan revisi cocok. Panel Kelola memungkinkan Anda menjeda beberapa unduhan, mengubah prioritas, mencoba lagi dan memilih apakah bagian yang dibatalkan tetap disimpan.
