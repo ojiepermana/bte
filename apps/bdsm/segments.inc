@@ -183,8 +183,21 @@ static bool loginPage(NSData *prefix) {
     const unsigned char *p = prefix.bytes;
     size_t left = MIN(prefix.length, 4096);
     if (left >= 3 && !memcmp(p, "\xef\xbb\xbf", 3)) { p += 3; left -= 3; }
-    while (left && *p && strchr(" \r\n\t\f", *p)) { p++; left--; }
-    const char *tags[] = {"<html", "<!doctype html", "<form"};
+    // The 200 path presents a cumulative prefix, possibly ending inside a
+    // comment. Reparse it on the next callback without scanning binary data.
+    for (;;) {
+        while (left && *p && strchr(" \r\n\t\f", *p)) { p++; left--; }
+        bool comment = left >= 4 && !memcmp(p, "<!--", 4);
+        bool xml = left >= 5 && !strncasecmp((const char *)p, "<?xml", 5);
+        if (!comment && !xml) break;
+        size_t open = comment ? 4 : 5, close = comment ? 3 : 2;
+        const unsigned char *end = memmem(p + open, left - open, comment ? "-->" : "?>", close);
+        if (!end) return prefix.length >= 4096;
+        left -= (size_t)(end - p) + close;
+        p = end + close;
+    }
+    const char *tags[] = {"<html", "<!doctype html", "<form", "<head", "<body", "<input",
+                          "<title", "<meta", "<script", "<div", "<main"};
     for (size_t i = 0; i < sizeof tags / sizeof *tags; i++) {
         size_t n = strlen(tags[i]);
         if (left > n && !strncasecmp((const char *)p, tags[i], n) &&

@@ -12,6 +12,8 @@ from download import fetch
 from worker import ROOT, Profile, require, until, kill_stopped
 
 M = 1 << 20
+PAGE = (b'\xef\xbb\xbf<!-- authorization required -->\n<!-- second --> \n'
+        b'<html><body><form method="post"><input type="password"></form></body></html>')
 
 
 def block(index, size):
@@ -34,6 +36,20 @@ class Handler(BaseHTTPRequestHandler):
             server.peak = max(server.peak, server.live)
         try:
             mode = server.mode
+            if mode == 'page200' or (mode == 'page206' and start):
+                self.send_response(200 if not start else 206)
+                if start:
+                    self.send_header('ETag', '"rev1"')
+                    self.send_header('Content-Range', f'bytes {start}-{end-1}/{total}')
+                self.send_header('Content-Length', str(len(PAGE)))
+                self.end_headers()
+                at = 0
+                for stop in (1, 5, PAGE.index(b'-->')+2, PAGE.index(b'<html>')+3, len(PAGE)):
+                    self.wfile.write(PAGE[at:stop])
+                    self.wfile.flush()
+                    time.sleep(.025)
+                    at = stop
+                return
             if mode == 'single':
                 self.send_response(200)
                 self.send_header('Content-Length', '4000')
@@ -155,6 +171,21 @@ def login(root, server):
                 'login bytes written')
         p.quit()
     print('AC-2 untyped HTML in later 206 refused', flush=True)
+
+
+def prologues(root, server):
+    for mode in ('page200', 'page206'):
+        server.total = M + len(PAGE)
+        server.mode = mode
+        p = Profile(root, mode)
+        with p.worker():
+            fetch(p, server.url, mode + '.bin')
+            until(lambda: p.query('SELECT state FROM downloads') == [('waiting',)], mode)
+            require(not p.query('SELECT * FROM artifacts') and not (root / (mode + '.bin')).exists(), mode)
+            if mode == 'page206':
+                require(next((p.root / 'work').iterdir()).read_bytes() == bytes(M), 'changed partial')
+            p.quit()
+    print('AC-2 split BOM, comments and login tags rejected on 200 and 206', flush=True)
 
 
 def binary(root, server):
@@ -378,6 +409,7 @@ def main():
                 controls(root, server)
                 login(root, server)
                 binary(root, server)
+                prologues(root, server)
                 server.mode = ''
                 complete(root, server)
                 paused_sleep(root, server)
