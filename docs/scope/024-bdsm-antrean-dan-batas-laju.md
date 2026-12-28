@@ -34,7 +34,7 @@ Terapkan jendela lintas tengah malam dengan zona pilihan dan UTC. Hitung unduhan
 **Done when:** Batas awal tiga unduhan, dua pengiriman dan maksimal dua per tujuan dipatuhi. Koneksi berbayar dapat menahan pengiriman. Setelah lebih dari 72 jam offline, hanya jendela sah berikut dipakai. Jeda manual bertahan tanpa duplikasi.
 
 - [x] Rancang (spec): `/architect Jadwal dan kuota BDSM` · [0004](../specs/bdsm/0004-antrean.md)
-- [ ] /develop Jadwal dan kuota BDSM
+- [x] /develop Jadwal dan kuota BDSM
 
 ### 2. Retry HTTP yang terukur · in-progress
 
@@ -42,11 +42,11 @@ Jelaskan kapan pemulihan otomatis layak dan kapan pengguna harus memulihkan akse
 
 **Done when:** 429, 503 dan timeout aman menghormati Retry-After, menurunkan konkurensi dan memakai maksimal lima retry berjeda meningkat dengan variasi acak. Menunggu login, jaringan dan waktu tidak mengurangi jatah.
 
-- [ ] Kembangkan: `/develop Retry HTTP yang terukur`
+- [x] Kembangkan: `/develop Retry HTTP yang terukur`
 
 ## Bukti bersama 024
 
-- [ ] /check verify
+- [x] /check verify
 - [ ] /check review
 - [ ] /test
 - [ ] /document
