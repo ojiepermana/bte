@@ -32,6 +32,7 @@ Lihat [progres](docs/scope/index.md), [spesifikasi root](docs/specs/_root/) dan 
 - [apps/btfs/AGENTS.md](apps/btfs/AGENTS.md) (Host file BTFS)
 - [apps/probe/AGENTS.md](apps/probe/AGENTS.md) (Konsumen contoh BTE tanpa UI)
 - [packages/bte/AGENTS.md](packages/bte/AGENTS.md) (Inti tanpa UI)
+- [shared/macos/AGENTS.md](shared/macos/AGENTS.md) (Adapter referensi reservasi lokal)
 - [shared/desktop/AGENTS.md](shared/desktop/AGENTS.md) (Komponen visual bersama)
 
 _Drafted by /audit from the repo, worth a quick human pass. Edit freely: once a line stops matching this draft, later runs treat it as curated and will flag rather than overwrite it._

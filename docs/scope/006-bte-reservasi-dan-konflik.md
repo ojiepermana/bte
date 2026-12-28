@@ -1,6 +1,6 @@
 # 006 · Reservasi dan konflik
 
-**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** L karena dua proses dapat meminta hak berbeda atas file atau nama yang sama.
 
@@ -24,14 +24,14 @@ Host bisa menjaga sumber, file parsial, slot nama dan induknya selama pekerjaan 
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Reservasi file lintas worker | Fondasi | in-progress |
-| 2 | Nama akhir terlindungi | Fondasi | in-progress |
+| 1 | Reservasi file lintas worker | Fondasi | done |
+| 2 | Nama akhir terlindungi | Fondasi | done |
 
 ## Fondasi
 
-### 1. Reservasi file lintas worker · in-progress
+### 1. Reservasi file lintas worker · done
 
-Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang sama. Format reservasi berversi perlu diputuskan.
+Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang sama. Format 1 mengikat hak ke pemilik dan generasi.
 
 **Done when:** Registrasi gagal, jeda, restart, versi tak cocok atau penanda yatim tidak membebaskan file secara sepihak. Pindah, timpa, rename induk dan hapus tertahan sampai pemeriksaan ulang. Tidak ada antrean atau rahasia bersama.
 
@@ -42,9 +42,9 @@ Lindungi pembaca bersama dan mutasi eksklusif pada pengguna OS serta host yang s
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Nama akhir terlindungi · in-progress
+### 2. Nama akhir terlindungi · done
 
 Pertahankan pilihan nama baru sebagai bawaan, dengan tanya, lewati, bandingkan dan timpa berizin bila aman.
 
@@ -57,4 +57,12 @@ Pertahankan pilihan nama baru sebagai bawaan, dengan tanya, lewati, bandingkan d
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
+
+## Bukti penyelesaian
+
+[Kebijakan Blood](../../packages/bte/reservation.blood) · [Tes Blood](../../packages/bte/reservation_tests.blood) · [Adapter macOS](../../shared/macos/) · [Dua proses](../../tests/macos/reservations.py)
+
+[Verifikasi](006-bte-reservasi-dan-konflik/development-report.md) · [Review dan perbaikan](006-bte-reservasi-dan-konflik/review-report.md) · [Penerimaan](006-bte-reservasi-dan-konflik/test-report.md) · [Laporan akhir](006-bte-reservasi-dan-konflik/final-report.md)
+
+AT11 dan TF13 tetap menunggu alur produk. Pengujian dua paket terpasang masuk 035.
