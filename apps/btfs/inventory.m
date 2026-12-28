@@ -131,7 +131,41 @@ static NSDictionary *record(struct stat s) {
     if (checked == order.count) finished = YES;
 }
 
+// A file can change between verification pages without changing its parent.
+// Recheck the complete set in one time-limited turn under the pinned root.
+// Like the mutation checks, this relies on a controlled local tree, not an
+// atomic snapshot of arbitrary concurrent filesystem writers.
+- (void)finishBefore:(double)limit {
+    int root = [self openFolder:@""], fd = -1;
+    NSString *parent = nil;
+    struct stat st;
+    for (NSString *path in order) {
+        if (NSProcessInfo.processInfo.systemUptime >= limit) break;
+        NSString *relative = path.stringByDeletingLastPathComponent;
+        if (![relative isEqual:parent]) {
+            if (fd >= 0) close(fd);
+            parent = relative;
+            fd = relative.length ? openat(root,relative.fileSystemRepresentation,
+                O_SEARCH | O_DIRECTORY | O_NOFOLLOW_ANY | O_CLOEXEC) : dup(root);
+            if (fd < 0 || fstat(fd,&st) || ![record(st) isEqual:_records[parent]]) {
+                problem = @"Folder berubah";
+                break;
+            }
+        }
+        if (fstatat(fd,path.lastPathComponent.fileSystemRepresentation,&st,AT_SYMLINK_NOFOLLOW) ||
+            ![record(st) isEqual:_records[path]]) {
+            problem = @"Isi berubah";
+            break;
+        }
+    }
+    if (fd >= 0) close(fd);
+    if (root < 0 || fstat(root,&st) || ![record(st) isEqual:_records[@""]]) problem = @"Akar berubah";
+    if (root >= 0) close(root);
+    if (NSProcessInfo.processInfo.systemUptime >= limit) problem = @"Batas waktu pemeriksaan";
+}
+
 - (NSDictionary *)next:(NSDictionary *)r {
+    double limit = NSProcessInfo.processInfo.systemUptime + 1.5;
     NSMutableArray *rows = [NSMutableArray new];
     int access = [self openFolder:@""];
     if (access < 0 || (stream && ![policy(dirfd(stream)) isEqual:_profile])) {
@@ -209,6 +243,7 @@ static NSDictionary *record(struct stat s) {
         _records[path] = record(st);
         [row addEntriesFromDictionary:_records[path]];
     }
+    if (finished && !problem) [self finishBefore:limit];
     if (finished && stream) { closedir(stream); stream = NULL; }
     // Only a client that received this page can advance or prepare an effect.
     _key = NSUUID.UUID.UUIDString;

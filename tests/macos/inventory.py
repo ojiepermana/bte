@@ -188,8 +188,9 @@ def verifying(p):
     with p.worker():
         action(p, root, 0, production=False)
         action(p, root, 1, production=False, writable=True)
-        for op in ("cancel", "skip", "change"):
+        for op in ("cancel", "skip", "first", "last"):
             page = request(p, "scan", path=str(root), recursive=True, page=1)
+            first = page["rows"][0]["path"]
             while not page["checking"]:
                 if page["rows"]:
                     last = page["rows"][-1]["path"]
@@ -197,12 +198,14 @@ def verifying(p):
                 page = request(p, "page", id=page["id"], page=page["page"]+1)
             require(not page["complete"], "premature completion")
             denied(request(p, "prepareFile", id=page["id"], action="mkdir", path="", name="probe"))
-            if op == "change":
-                (root / last).write_bytes(b"changed")
+            if op in ("first", "last"):
+                selected = root / (first if op == "first" else last)
+                selected.write_bytes(b"changed" + op.encode())
             while page["more"]:
                 page = request(p, "cancel" if op == "cancel" else "page", id=page["id"],
                                page=page["page"] + (2 if op == "skip" else 1))
             require(not page["complete"] and page["reason"], page)
+            denied(request(p, "prepareFile", id=page["id"], action="mkdir", path="", name="probe"))
         p.quit()
     print("AC-2 verification pages: cancel, skip and changed revision held")
 
