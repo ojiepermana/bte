@@ -25,3 +25,5 @@ Debugger dbg024c (Sol 6.2 xhigh) memeriksa debit pada rentang paralel setelah la
 Pada 2bf8e6f, segments.py mengulang 4.097 rentang dan hash yang sama, lalu tools/check.py lulus seluruh target. Dev024b (Sol 6.2 high) memverifikasi temuan reviewer secara terpisah dan menemukan [BUG-003](bugs/BUG-003.md) pada rangkaian gabungan. Dbg024d memeriksa event bersama. Setelah isolasi oleh Leader, python3 -Bu tests/macos/queue024.py keluar 0. Kelima jeda 1,224, 2,344, 4,479, 8,231 dan 16,374 detik. Tidak ada perubahan produksi sesudah 2bf8e6f pada putaran ini.
 
 Pada putaran kedua, dbg024e memeriksa [BUG-004](bugs/BUG-004.md). Leader memperbaiki penyimpanan debit per file. Uji resume_limit dan ranges dengan proses baru keluar 0, termasuk verifikasi konten sesudah batas detik.
+
+Dev024c (Sol 6.2 high) mengulang queue024.py pada 4e72c95, keluar 0. Seluruh 1.081.344 byte cocok, jeda retry 1,938, 2,850, 4,983, 8,848 dan 16,988 detik. Leader mengulang tools/check.py dan segments.py pada SHA tersebut, keluar 0 dengan hash 4 GiB yang sama.
