@@ -36,3 +36,22 @@ Kedua host memakai daftar virtual dan pembatas pembaruan yang sama. Pembesaran t
 ## Test coverage
 
 Saya meninjau seluruh diff dan isi sepuluh berkas. `git diff --check origin/main..HEAD` lulus. `blood test desktop` meluluskan empat tes, tiga dari cache. Bukti AppKit pada kedua host berasal dari [laporan pengembangan](development-report.md). Pemeriksaan ukuran sempit memakai perhitungan tata letak, kode Blood UI yang terkunci dan pengukuran teks AppKit. Saya belum mengamati jendela sempit secara langsung. B01 dengan worker tetap menjadi tanggung jawab produk.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: gpt-6.2-sol high (author on gpt-6.3-astra)
+**Scope**: 12 berkas, main `26355f6da8c41db7d74af3601b0143768de51b67` terhadap origin/main `325a7531dba48b448d12cdb72c5178f1934fbcc4`
+**Verdict**: Approve
+
+## Ringkasan
+
+Kedua temuan sebelumnya sudah ditangani. Batas konten 800 × 400 di `shared/desktop/window.blood:140` memberi ruang untuk label dan ringkasan pada ukuran teks 20 poin. Pengujian kedua host membuktikan keempat pintasan bekerja saat simulasi aktif.
+
+## Kekuatan
+
+* `tests/macos/desktop.m:81` membandingkan ukuran teks dengan bingkai sepuluh tombol dan ringkasan setelah ukuran jendela berubah. Pemeriksaan ini menutup [BUG-001](bugs/BUG-001.md).
+* `tests/macos/desktop.m:121` mengirim Page Down, Page Up, End dan Home melalui antrean aplikasi. Driver memeriksa urutan baris dan fokus setelah tiap aksi.
+
+## Cakupan pengujian
+
+Saya meninjau seluruh perubahan dan isi 12 berkas. `git diff --check origin/main..HEAD` lulus. `blood test desktop` meluluskan empat tes, tiga dari cache. Tes mencakup kontras, urutan fokus, batas daftar dan waktu terbit tiap angka. Saya menjalankan `python3 tests/macos/desktop.py` di direktori sementara privat. BDSM dan BTFS mencetak `AX complete`. Saat teks besar dan ukuran minimum, kedua host menampilkan baris 5 sampai 8, 1 sampai 4, 99997 sampai 100000, lalu 1 sampai 4. Pengujian memakai API aksesibilitas AppKit. Pemeriksaan suara VoiceOver dan B01 dengan worker produk masih terpisah.

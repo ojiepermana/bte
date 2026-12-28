@@ -39,7 +39,7 @@ Tetapkan dasar visual bersama untuk daftar virtual, navigasi, label, fokus dan s
     - [x] Tampilan (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Daftar aktif hemat pembaruan · in-progress
@@ -53,5 +53,5 @@ Sediakan daftar yang tetap dapat dipakai saat pekerjaan berubah. B01 penuh menun
     - [x] Pembatas waktu (AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
