@@ -1,0 +1,25 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum ProofMethod { Size, MultipartETag, FullReadBack }
+
+@derive(Copy, Eq)
+pub enum Integrity { Hold, Unverified, Isolated, Verified }
+
+// References name immutable host records. SHA256 references must use
+// the same content namespace for the source and destination.
+@derive(Copy, Eq)
+pub struct LocalProof {
+    method: ProofMethod, version: u64, utc: u64, bytes: u64,
+    sourceSha256: u64, observedSha256: u64
+}
+
+pub fn integrity(proof: LocalProof, current: u64, total: u64, approved: bool) -> Integrity {
+    if current == 0 || proof.version != current || proof.utc == 0 ||
+        proof.sourceSha256 == 0 { return .Hold }
+    if proof.bytes != total { return .Isolated }
+    if proof.method != .FullReadBack { return .Unverified }
+    if !approved || proof.observedSha256 == 0 { return .Hold }
+    if proof.observedSha256 != proof.sourceSha256 { return .Isolated }
+    .Verified
+}

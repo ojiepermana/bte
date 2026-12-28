@@ -13,6 +13,9 @@ pub fn progress(index: u32, first: u8, second: u8, cancel: u32) -> i32 {
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let args = std.os.args()
     if args.len() == 1 && args[0] == "journal" { return journal() }
+    if args.len() == 4 && args[0] == "integrity" {
+        return assess(args[1], args[2], args[3])
+    }
     let host = bte.Host { adapter: 7, versions: bte.supported() }
     if !bte.compatible(host) { return 3 }
     provide { File } {
@@ -64,4 +67,35 @@ pub fn contract(volume: u64, object: u64, alias: u64, size: u64) -> i32 {
     if replay.snapshot().id != 42 || replay.snapshot().rule != 1 { return 7 }
     if bte.freeze(request, grants, env, previous) is .Err(.ReusedId) { return 0 }
     8
+}
+
+// One call refers to one stable version, already checked by the adapter.
+// Content IDs 1 and 2 are scoped to this observation. Never pass paths or hashes.
+priv fn assess(size: str, time: str, comparison: str) -> u8 needs { std.sys.Stdio } {
+    try {
+        let bytes = std.num.parse_u64(size)?
+        let utc = std.num.parse_u64(time)?
+        let observed: u64 = match comparison {
+            "unknown" => 0,
+            "equal" => 1,
+            "different" => 2,
+            _ => return 2,
+        }
+        let method: bte.ProofMethod = if observed == 0 { .Size } else { .FullReadBack }
+        let proof = bte.LocalProof {
+            method, version: 1, utc, bytes, sourceSha256: 1, observedSha256: observed
+        }
+        let result = match bte.integrity(proof, 1, bytes, observed != 0) {
+            .Isolated => "isolated",
+            .Unverified => "unverified",
+            .Verified => "verified",
+            .Hold => return 2,
+        }
+        std.sys.Stdio.write_out(result)?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
 }

@@ -1,0 +1,26 @@
+namespace bte
+
+test "AC-3 full read back must match the exact final revision and content" {
+    let proof = LocalProof {
+        method: .FullReadBack, version: 7, utc: 1, bytes: 4294967297,
+        sourceSha256: 12, observedSha256: 12
+    }
+    assert integrity(proof, 7, proof.bytes, true) == .Verified
+    assert integrity(proof, 8, proof.bytes, true) == .Hold
+    assert integrity(proof, 7, 1, true) == .Isolated
+    assert integrity(proof, 7, proof.bytes, false) == .Hold
+    proof.observedSha256 = 13
+    assert integrity(proof, 7, proof.bytes, true) == .Isolated
+    proof.observedSha256 = 0
+    assert integrity(proof, 7, proof.bytes, true) == .Hold
+}
+
+test "AC-4 weak metadata never grants verification even for an empty file" {
+    for method in [ProofMethod.Size, ProofMethod.MultipartETag] {
+        let proof = LocalProof {
+            method, version: 1, utc: 2, bytes: 0, sourceSha256: 8, observedSha256: 8
+        }
+        assert integrity(proof, 1, 0, true) == .Unverified
+        assert integrity(proof, 1, 0, false) == .Unverified
+    }
+}
