@@ -37,9 +37,9 @@ Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, 
 **Done when:** Penerimaan hanya diakui setelah tersimpan. Satu eksekutor sah mengubah tiap pekerjaan. Pemilik lama tertolak. Keberhasilan satu tujuan bertahan meski tujuan kedua putus dan riwayat disembunyikan.
 
 - [x] Rancang (spec): `/architect Model data pekerjaan dan bukti` · [0002](../specs/bte/0002-jurnal-pekerjaan.md)
-- [ ] /develop Model data pekerjaan dan bukti
-    - [ ] Transaksi dan pagar pemilik (AC-1)
-- [ ] /check verify
+- [x] /develop Model data pekerjaan dan bukti
+    - [x] Transaksi dan pagar pemilik (AC-1)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -51,9 +51,9 @@ Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan c
 **Done when:** Interupsi sebelum dan sesudah flush tidak mengakui byte tentatif. Revisi, sesi terlindungi dan niat publikasi pulih. Sasaran pencatatan 2 detik atau 16 MiB perubahan mengikuti batas yang tercapai dahulu.
 
 - [x] Rancang (spec): `/architect Checkpoint transfer yang terbukti` · [0002](../specs/bte/0002-jurnal-pekerjaan.md)
-- [ ] /develop Checkpoint transfer yang terbukti
-    - [ ] Rentang dan niat (AC-2)
-- [ ] /check verify
+- [x] /develop Checkpoint transfer yang terbukti
+    - [x] Rentang dan niat (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -65,9 +65,9 @@ Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efe
 **Done when:** Duplikat tidak menambah byte unik. Total tak diketahui tidak memunculkan persentase palsu. Laju, tahap, percobaan, kepastian efek dan tindakan membedakan izin, jaringan, integritas dan hasil ambigu tanpa membuka rahasia.
 
 - [x] Rancang (spec): `/architect Peristiwa dan alasan pemulihan` · [0002](../specs/bte/0002-jurnal-pekerjaan.md)
-- [ ] /develop Peristiwa dan alasan pemulihan
-    - [ ] Snapshot dan kegagalan (AC-3, AC-4)
-- [ ] /check verify
+- [x] /develop Peristiwa dan alasan pemulihan
+    - [x] Snapshot dan kegagalan (AC-3, AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
