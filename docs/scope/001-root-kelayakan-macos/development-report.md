@@ -17,3 +17,5 @@ Subagent Developer Sol memeriksa 94c8a8b tanpa perubahan. Runner keluar 0, PID 5
 ## Integrasi ulang
 
 [BUG-001](bugs/BUG-001.md) diperbaiki di 830b089. Developer Sol kedua menguji tanpa cache, keluar 0, PID restart 7250 dan 7252. Setelah perubahan eksternal f74bcd5, Developer Sol ketiga membandingkan 49998cc terhadap 830b089. Sumber, manifest dan suite identik. Runner keluar 0, dua tes dari cache, jendela 360 × 160, restart 101 dan 202. Probe menghasilkan 0/0/−1, 2/2/0 dan 1/1/1 untuk jumlah baca, callback dan status.
+
+Pada 101c48b setelah commit README eksternal, pemeriksa Sol keempat memastikan git diff --exit-code 830b089..101c48b pada seluruh masukan build dan suite keluar 0. Runner juga keluar 0, dua tes dari cache, jendela 354 × 158 dan 360 × 160, nilai lama 101 dan 202 serta penolakan pecahan dan file rusak sesuai harapan.
