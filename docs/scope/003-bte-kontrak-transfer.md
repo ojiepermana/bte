@@ -39,7 +39,7 @@ Pengembang dapat memakai library yang sama dari host berbeda tanpa memanggil apl
     - [x] Konfigurasi dan versi di probe (AC-1)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 2. Identitas sumber dan tujuan · in-progress
@@ -53,7 +53,7 @@ Bedakan identitas file dari namanya dan kaitkan tujuan dengan versi profil, akun
     - [x] Identitas dan validitas bukti (AC-2)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document
 
 ### 3. Pratinjau dan rencana tetap · in-progress
@@ -67,5 +67,5 @@ Tampilkan biaya dan konflik sebelum mengikat grup, revisi, tujuan unik, mode, re
     - [x] Biaya dan pembekuan atomik (AC-3, AC-4)
 - [x] /check verify
 - [ ] /test
-- [ ] /check review
+- [x] /check review
 - [ ] /document

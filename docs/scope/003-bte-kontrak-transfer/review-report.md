@@ -34,3 +34,22 @@ Kontrak 003 memeriksa versi, identitas, bukti izin dan biaya rute sebelum membek
 ## Test coverage
 
 Saya memeriksa diff dan seluruh 11 berkas pada SHA di atas. `git diff --check e57e423...79c03f0` lulus. Laporan pengembangan mencatat sembilan tes luring, probe dan uji grafis Mac lulus pada implementasi `fcd7248`. Peninjauan ini memakai hasil tersebut dan inspeksi kode. Kasus alias, revisi berukuran sama, izin kedaluwarsa, nilai tak diketahui, luapan margin, kapasitas bersama, tujuan ganda dan replay memiliki pemeriksaan eksplisit. Dua temuan di atas menyangkut cakupan pengujian AC-3 dan AC-4.
+
+# Review ulang, main, 2026-12-28
+
+**Reviewed by**: review003b, model sesuai catatan penugasan Leader (author on gpt-6.3-astra)
+**Scope**: 13 files, main `84f2baa` vs origin/main `e57e423`
+**Verdict**: Approve
+
+## Summary
+
+Saya memeriksa ulang kedua temuan [BUG-001](bugs/BUG-001.md) pada perubahan sejak `79c03f0` dan meninjau seluruh kontrak 003. Dua tes tambahan membuktikan batas ukuran inklusif dan pengurangan koneksi antarrute. Kedua temuan selesai.
+
+## Strengths
+
+* Tes ukuran memeriksa hasil pratinjau dan pembekuan pada dua nilai bersebelahan.
+* Tes dua unggahan membuktikan tiap rute sah sendiri, lalu memeriksa hasil gabungan dengan satu dan dua koneksi.
+
+## Test coverage
+
+Saya menjalankan `python3 tools/check.py bte` pada `84f2baa`. Pemeriksaan tipe dan lint lulus serta 11 dari 11 tes berhasil. `git diff --check e57e423...84f2baa` juga lulus. Laporan pengembangan dan BUG-001 mencatat hasil probe, uji grafis serta tiga mutasi yang terdeteksi. Perubahan sejak review pertama hanya menyentuh tes dan catatan.
