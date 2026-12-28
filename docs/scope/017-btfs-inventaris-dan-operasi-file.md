@@ -33,7 +33,7 @@ Tampilkan akar, akun, halaman, filter nama, pola, jenis, ukuran, waktu dan statu
 
 **Done when:** Batal, folder tak terbaca, perubahan saat pemindaian dan halaman hilang menghasilkan status parsial. Pilih semua memerlukan daftar lengkap. Pilihan induk dan anak dihitung sekali. Symlink tidak diikuti secara bawaan dan benturan nama terlihat.
 
-- [ ] Rancang (spec): `/architect Inventaris lengkap dan pengecualian`
+- [x] Rancang (spec) [0004](../specs/btfs/0004-inventaris.md)
 
 ### 2. Mutasi file secara eksplisit · planned
 
