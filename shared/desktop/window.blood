@@ -129,5 +129,23 @@ pub fn open(title: str, path: std.ffi.CStr, seed: i32) -> u8 needs { std.sys.Std
     if previous < 0 { return 1 }
     std.sys.Stdio.write_out("$title previous=$previous\n") catch { std.sys.IoError { .. } => return 3 }
     let marker = if previous == 0 { seed } else { previous }
-    ui.app.run(title, 900.0, 640.0, Screen { marker }, draw, on)
+    let screen = Screen { marker }
+    let runner = ui.app.Runner.open<ui.app.Main, Msg>()
+    defer runner.close()
+    let opened = false
+    while runner.next(mut screen, |s, mut shell| {
+        shell.window_with(ui.app.MAIN, title, ui.app.WindowSpec {
+            kind: .Standard {
+                initial_size: ui.app.Size.new(900.0, 640.0)
+                min: .Some(ui.app.Size.new(800.0, 400.0))
+            }
+            motion: if s.reduced { .Instant } else { .Full }
+        })
+    }, |_id, s, mut v| draw(s, mut v), on) {
+        if !opened {
+            if !runner.is_open(ui.app.MAIN) { return 2 }
+            opened = true
+        }
+    }
+    if opened { 0u8 } else { 2u8 }
 }
