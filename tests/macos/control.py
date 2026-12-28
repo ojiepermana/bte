@@ -127,11 +127,24 @@ if __name__ == "__main__":
         traffic = subprocess.check_output([root / "probe", "traffic"], text=True, timeout=10)
         assert traffic.split() == ["2", "1", "2", "80", "10", "40"]
         print("PASS first, fourth, slots, stage in, read back, stage out", traffic.strip())
-        for case in ("published", "absent", "conflict", "late_cancel", "requeue", "overflow", "schedule"):
+        for case in ("published", "absent", "conflict", "late_cancel", "requeue", "overflow", "takeover", "schedule"):
             folder = root / case
             folder.mkdir()
             (folder / "probe").symlink_to(root / "probe")
-            if case == "overflow":
+            if case == "takeover":
+                assert transact(folder, 1, 1, 1, 1, 0)[0] == "1"
+                assert transact(folder, 10, 2, 100, 1, 100)[0] == "1"
+                assert transact(folder, 11, 3, 101, 9, 0)[0] == "1"
+                assert transact(folder, 2, 4, 2, 1, 0)[0] == "1"
+                assert transact(folder, 18, 5, 103, 1, 0)[0] == "6"
+                assert transact(folder, 18, 5, 103, 2, 0)[:3] == ["1", "6", "true"]
+                later = 100 + 72 * 3600000
+                assert transact(folder, 10, 6, later, 4, later)[0] == "6"
+                assert transact(folder, 3, 6, 3, 1, 0)[0] == "1"
+                assert transact(folder, 10, 7, later, 4, later)[0] == "1"
+                assert transact(folder, 12, 8, later + 1, 19, 0)[0] == "1"
+                print("PASS active takeover, paused, retained checkpoint, next window")
+            elif case == "overflow":
                 assert transact(folder, 1, 1, 1, 1, 0)[0] == "1"
                 assert transact(folder, 10, 2, 100, 1, 100)[0] == "1"
                 assert transact(folder, 17, 3, 2**64 - 100, 0, 0)[:2] == ["1", "4"]

@@ -14,3 +14,7 @@ Leader Astra menulis kode dan uji pada thread utama. Developer memeriksa hasil s
 Uji memakai SQLite privat dan jam terkendali. Sinyal berhenti mengenai penulis pembatalan sesudah niat publikasi dicatat. Adapter produksi dan transaksi grup lintas tujuan tetap tanggung jawab host.
 
 Developer pertama menemukan [BUG-001](bugs/BUG-001.md) dan [BUG-002](bugs/BUG-002.md). Setelah perbaikan, Developer kedua memverifikasi kedua regresi, termasuk niat 19 ditolak dan niat 20 diterima, serta Held versi 4 saat tenggat meluap.
+
+## Setelah review pertama
+
+Developer ketiga memeriksa [BUG-003](bugs/BUG-003.md), [BUG-004](bugs/BUG-004.md), [BUG-005](bugs/BUG-005.md) dan dua jalur isolasi. Leader menambahkan kasus tanpa pembatalan agar isolasi sendiri terbukti menolak retry. Seluruh perintah di tabel diulang dan keluar 0. Kini 33 uji paket lulus dengan lint bersih serta 10 skenario probe lulus. Pengambilalihan memulihkan jeda dan rentang, bukti baru menghormati tenggat awal dan pembatasan berlaku sekali juga saat batal.

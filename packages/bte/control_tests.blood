@@ -135,7 +135,8 @@ test "control: five automatic retries, server floor, waits and manual retry" {
     assert c.status().retries == 5
     fault.effect = .Possible
     w = writer(c, now)
-    assert interrupt(mut c, w, fault) == .Some(8)
+    assert interrupt(mut c, w, fault) == .Some(4)
+    assert interrupt(mut c, w, fault) == .None
     assert issue(mut c, .Retry) == .Invalid
     assert issue(mut c, .Cancel) == .Applied
     assert !c.cleanable(c.key(), true)
@@ -198,4 +199,81 @@ test "control: deadline overflow holds a throttled transfer" {
     assert interrupt(mut c, w, fault) == .Some(4)
     assert c.status().phase == .Held && c.status().version == 4
     assert c.status().retries == 0 && !c.may_work(101)
+}
+
+test "replacement owner settles an interrupted cancellation" {
+    let .Some(c) = controller() else { assert false; return }
+    assert issue(mut c, .Start) == .Applied && run_at(mut c, 20)
+    assert issue(mut c, .Cancel) == .Applied
+    let w = writer(c, 21)
+    w.owner = 2
+    assert recover_owner(mut c, w)
+    assert c.owner() == 2 && c.cleanable(c.key(), true)
+    assert !run_at(mut c, 22)
+}
+
+test "ambiguous incident needs matching proof and keeps the original deadline" {
+    for cancel in [false, true] {
+        let .Some(c) = controller() else { assert false; return }
+        assert issue(mut c, .Start) == .Applied && run_at(mut c, 20)
+        let w = writer(c, 21)
+        let fault = Incident {
+            fault: .Temporary, effect: .Possible, jitter: 1, serverUntil: 5000, hostLimit: 8
+        }
+        assert interrupt(mut c, w, fault) == .Some(8)
+        assert issue(mut c, .Retry) == .Invalid && !run_at(mut c, 5000)
+        if cancel { assert issue(mut c, .Cancel) == .Applied }
+        w = writer(c, 22)
+        w.owner = 2
+        assert recover_owner(mut c, w)
+        w = writer(c, 23)
+        assert !confirm_absent(mut c, w, 3)
+        assert confirm_absent(mut c, w, 4)
+        assert !confirm_absent(mut c, w, 4)
+        if cancel {
+            assert c.cleanable(c.key(), true) && !run_at(mut c, 5000)
+        } else {
+            assert !run_at(mut c, 4999) && run_at(mut c, 5000)
+            assert c.status().retries == 1
+        }
+    }
+}
+
+test "throttling reduces host capacity even during cancellation" {
+    let .Some(c) = controller() else { assert false; return }
+    assert issue(mut c, .Start) == .Applied && run_at(mut c, 20)
+    assert issue(mut c, .Cancel) == .Applied
+    let w = writer(c, 21)
+    let fault = Incident { fault: .Throttled, effect: .Absent, jitter: 0, serverUntil: 0, hostLimit: 8 }
+    assert interrupt(mut c, w, fault) == .Some(4)
+    assert interrupt(mut c, w, fault) == .None
+    assert c.status().phase == .Cancelled
+}
+
+test "corruption isolates transfer and publication even on cancellation" {
+    for cancel in [false, true] {
+        for publishing in [false, true] {
+            let .Some(c) = controller() else { assert false; return }
+            assert issue(mut c, .Start) == .Applied && run_at(mut c, 20)
+            let w = writer(c, 21)
+            if publishing {
+                assert checkpoint(mut c, w, .Some(Receipt { start: 0, end: 60, proof: 1 }), false)
+                w = writer(c, 22)
+                assert publish(mut c, w, 19)
+            }
+            if cancel { assert issue(mut c, .Cancel) == .Applied }
+            w = writer(c, 23)
+            if publishing {
+                assert reconcile(mut c, w, 19, .Corrupt)
+            } else {
+                let fault = Incident {
+                    fault: .Integrity, effect: .Absent, jitter: 0, serverUntil: 0, hostLimit: 8
+                }
+                assert interrupt(mut c, w, fault) == .Some(8)
+            }
+            assert c.status().phase == .Isolated && c.status().keep == cancel
+            assert !c.cleanable(c.key(), true) && c.outcome() == .None
+            assert issue(mut c, .Retry) == .Invalid && !run_at(mut c, 24)
+        }
+    }
 }

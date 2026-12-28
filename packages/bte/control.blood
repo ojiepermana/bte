@@ -32,7 +32,8 @@ pub struct State {
 // compare the control version in the host's single writer transaction.
 pub struct Control {
     priv job: Job, priv zone: u64, priv opens: u64, priv closes: u64, priv group: u64, priv schedule: u64,
-    priv state: State, priv commands: Vec<Command>, priv retired: Vec<u64>
+    priv state: State, priv commands: Vec<Command>, priv retired: Vec<u64>,
+    priv pending: Option<PendingIncident>
 }
 
 pub fn controlled(plan: Plan, destination: u64, temporary: u64, session: u64,
@@ -43,7 +44,7 @@ pub fn controlled(plan: Plan, destination: u64, temporary: u64, session: u64,
         version: 1, phase: .Ready, priority: 0, requested: false, paused: false, cancelled: false,
         keep: false, occurrence: 0, retries: 0, due: 0, resultVersion: 0
     }
-    .Some(Control { job, zone: 0, opens: 0, closes: 0, group: request.group, schedule: request.schedule, state, commands: [], retired: [] })
+    .Some(Control { job, zone: 0, opens: 0, closes: 0, group: request.group, schedule: request.schedule, state, commands: [], retired: [], pending: .None })
 }
 
 pub fn Control.status(c: Control) -> State { c.state }
@@ -109,6 +110,11 @@ pub fn command(mut c: Control, cmd: Command, auth: Authority) -> Decision {
     }
     if cmd.expected != c.state.version { return .Stale }
     if cmd.expected == std.u64.MAX || !transition(mut c.state, cmd.action, auth) { return .Invalid }
+    // Overflow holds have no outstanding effect. A cancellation can settle
+    // immediately, unlike a pending incident awaiting adapter evidence.
+    if cmd.action == .Cancel && c.state.phase == .Held && c.pending is .None {
+        c.state.phase = .Cancelled
+    }
     c.commands.push(cmd)
     c.state.version = cmd.expected + 1
     .Applied
@@ -235,49 +241,82 @@ pub enum Fault { Temporary, Throttled, Changed, Integrity, Uncertain }
 @derive(Copy, Eq)
 pub struct Incident { fault: Fault, effect: Effect, jitter: u64, serverUntil: u64, hostLimit: u64 }
 
+@derive(Copy, Eq)
+priv struct PendingIncident { id: u64, utc: u64, incident: Incident }
+
 // Commit the returned host cap with this transition. A condition such as
 // offline uses checkpoint(stopped=true) instead of reporting an incident.
 pub fn interrupt(mut c: Control, w: Write, incident: Incident) -> Option<u64> {
     if !current(c, w) || c.state.phase != .Running { return .None }
     let limit = incident.hostLimit
     let fault = incident.fault
+    if fault == .Throttled { limit = reduced(limit) }
     if fault == .Integrity {
         c.state.phase = .Isolated
     } else if incident.effect != .Absent || fault == .Uncertain {
+        if incident.jitter >= 1000 { return .None }
+        c.pending = .Some(PendingIncident { id: w.expected + 1, utc: w.utc, incident })
         c.state.phase = .Held
     } else if c.state.cancelled {
         c.state.phase = .Cancelled
     } else if fault == .Changed {
         c.state.phase = .Replan
     } else {
-        if fault == .Throttled { limit = reduced(limit) }
-        if c.state.retries >= 5 {
-            c.state.phase = .Exhausted
-            c.state.due = incident.serverUntil
-        } else {
-            let next = retry_time(c.state.retries, w.utc, incident.jitter, incident.serverUntil)
-            if incident.jitter >= 1000 { return .None }
-            if next is .Some(due) {
-                c.state.phase = .Backoff
-                c.state.due = due
-            } else {
-                c.state.phase = .Held
-            }
-        }
+        if incident.jitter >= 1000 { return .None }
+        schedule_retry(mut c.state, w.utc, incident)
     }
     c.state.version = w.expected + 1
     .Some(limit)
 }
 
+priv fn schedule_retry(mut state: State, utc: u64, incident: Incident) {
+    if state.retries >= 5 {
+        state.phase = .Exhausted
+        state.due = incident.serverUntil
+    } else {
+        let next = retry_time(state.retries, utc, incident.jitter, incident.serverUntil)
+        if next is .Some(due) {
+            state.phase = .Backoff
+            state.due = due
+        } else {
+            state.phase = .Held
+        }
+    }
+}
+
+// Only definitive proof for the recorded incident can release this hold.
+// Inconclusive observations leave the durable state untouched.
+pub fn confirm_absent(mut c: Control, w: Write, incidentVersion: u64) -> bool {
+    let .Some(pending) = c.pending else { return false }
+    if !current(c, w) || c.state.phase != .Held || pending.id != incidentVersion {
+        return false
+    }
+    if c.state.cancelled {
+        c.state.phase = .Cancelled
+    } else if pending.incident.fault == .Changed {
+        c.state.phase = .Replan
+    } else {
+        schedule_retry(mut c.state, pending.utc, pending.incident)
+    }
+    c.pending = .None
+    c.state.version = w.expected + 1
+    true
+}
+
 // After exclusive takeover the new worker may inspect the outstanding
 // intent, never issue another publish or assume the previous writer's ID.
-pub fn recover_intent(mut c: Control, w: Write) -> bool {
+pub fn recover_owner(mut c: Control, w: Write) -> bool {
     let phase = c.state.phase
     if w.key != c.key() || w.expected != c.state.version || w.expected == std.u64.MAX ||
-        w.owner <= c.owner() || (phase != .Publishing && phase != .Checking &&
-        phase != .Reconciling) { return false }
+        w.owner <= c.owner() { return false }
+    if c.pending is .None && phase != .Running && phase != .Publishing &&
+        phase != .Checking && phase != .Reconciling { return false }
     c.job.owner = w.owner
-    c.state.phase = .Reconciling
+    if phase == .Running {
+        c.state.phase = if c.state.cancelled { .Cancelled } else { .Ready }
+    } else if phase != .Held {
+        c.state.phase = .Reconciling
+    }
     c.state.version = w.expected + 1
     true
 }

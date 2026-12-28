@@ -14,7 +14,7 @@ priv fn execute(mut c: bte.Control, op: u64, version: u64, a: u64, b: u64, d: u6
         }
         if op == 18 {
             w.owner = b
-            if bte.recover_intent(mut c, w) { return 1 }
+            if bte.recover_owner(mut c, w) { return 1 }
             return 6
         }
         let ok = match op {
