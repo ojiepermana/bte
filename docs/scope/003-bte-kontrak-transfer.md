@@ -1,6 +1,6 @@
 # 003 · Kontrak transfer
 
-**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena dua aplikasi harus menafsirkan identitas dan izin secara sama.
 
@@ -22,32 +22,50 @@ Konsumen dapat meminta simulasi dan membekukan satu rencana per revisi. BTE beba
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Batas host dan versi BTE | Fondasi | planned |
-| 2 | Identitas sumber dan tujuan | Fondasi | planned |
-| 3 | Pratinjau dan rencana tetap | Fondasi | planned |
+| 1 | Batas host dan versi BTE | Fondasi | in-progress |
+| 2 | Identitas sumber dan tujuan | Fondasi | in-progress |
+| 3 | Pratinjau dan rencana tetap | Fondasi | in-progress |
 
 ## Fondasi
 
-### 1. Batas host dan versi BTE · planned · needs a decision
+### 1. Batas host dan versi BTE · in-progress
 
 Pengembang dapat memakai library yang sama dari host berbeda tanpa memanggil aplikasi lain.
 
 **Done when:** Konsumen tanpa UI dapat memuat konfigurasi adapter sendiri. Versi BTE, adapter, IPC dan format reservasi bisa dikenali. Perubahan makna membutuhkan versi mayor serta jalur migrasi. B05 dan TF01 memeriksa paket saat kandidat tersedia.
 
-- [ ] Rancang (spec): `/architect Batas host dan versi BTE`
+- [x] Rancang (spec): `/architect Batas host dan versi BTE` · [0001](../specs/bte/0001-kontrak-transfer.md)
+- [ ] /develop Batas host dan versi BTE
+    - [ ] Konfigurasi dan versi di probe (AC-1)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Identitas sumber dan tujuan · planned · needs a decision
+### 2. Identitas sumber dan tujuan · in-progress
 
 Bedakan identitas file dari namanya dan kaitkan tujuan dengan versi profil, akun, akar serta kemampuan bertanggal.
 
 **Done when:** Alias sumber ditolak. Penggantian revisi berukuran sama menggagalkan lanjut. Pergantian akun, endpoint atau volume membatalkan bukti lama dan meminta izin baru.
 
-- [ ] Rancang (spec): `/architect Identitas sumber dan tujuan`
+- [x] Rancang (spec): `/architect Identitas sumber dan tujuan` · [0001](../specs/bte/0001-kontrak-transfer.md)
+- [ ] /develop Identitas sumber dan tujuan
+    - [ ] Identitas dan validitas bukti (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 3. Pratinjau dan rencana tetap · planned · needs a decision
+### 3. Pratinjau dan rencana tetap · in-progress
 
 Tampilkan biaya dan konflik sebelum mengikat grup, revisi, tujuan unik, mode, retensi, jadwal, izin dan metode.
 
 **Done when:** Simulasi tanpa tulis menyebut arah, byte, ruang, koneksi dan sebab penolakan. Nilai tak diketahui tetap jelas. Permintaan identik memakai ID lama, muatan berbeda dengan ID sama ditolak dan aturan baru tidak mengalihkan rencana.
 
-- [ ] Rancang (spec): `/architect Pratinjau dan rencana tetap`
+- [x] Rancang (spec): `/architect Pratinjau dan rencana tetap` · [0001](../specs/bte/0001-kontrak-transfer.md)
+- [ ] /develop Pratinjau dan rencana tetap
+    - [ ] Biaya dan pembekuan atomik (AC-3, AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
