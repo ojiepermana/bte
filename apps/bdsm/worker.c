@@ -472,10 +472,10 @@ int32_t bdsm_reply(int32_t command, int32_t ready) {
             error = control_public(request.id, request.secret, request.size);
         } else if (command == REVEAL) {
             if (!reveal_public(request.id)) error = "missing";
+        } else if (command == PAUSE_JOB || command == RESUME_JOB) {
+            error = job_command(command, request.id);
         } else {
             error = change(command, request.id, request.secret, request.size);
-            if (!error && (command == PAUSE_JOB || command == RESUME_JOB) &&
-                !pause_public(request.id, command == PAUSE_JOB)) error = "save-failed";
         }
     }
     if (!error && ready && command == QUIT &&

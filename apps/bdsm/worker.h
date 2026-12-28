@@ -59,7 +59,7 @@ const char *control_public(Number id, const void *payload, size_t size);
 int send_control(Number id, const void *payload, size_t size);
 bool pump_public(void);
 bool public_live(Number id);
-bool pause_public(Number id, bool paused);
+const char *job_command(enum action command, Number id);
 void stop_public(void);
 bool reveal_public(Number id);
 int send_public(const void *payload, size_t size);

@@ -321,21 +321,9 @@ bool public_live(Number id) {
     return false;
 }
 
-bool pause_public(Number id, bool paused) {
-    for (PublicStream *s in streams) {
-        if (s->identifier != id) continue;
-        if (!paused && !writable(s)) return false;
-        markControl(s);
-        s->paused = paused;
-        for (Request *r in s->active)
-            if (curl_easy_pause(r->easy, paused ? CURLPAUSE_RECV : CURLPAUSE_CONT)) return false;
-        if (paused && s->single && s->bytes != s->saved && !checkpoint(s, false)) return false;
-        s->sample = now();
-        s->measured = s->bytes;
-        s->baseline = 0;
-    }
-    return true;
-}
+// Paused jobs own no network slots. Keep the approved URL only for this
+// worker lifetime. Resume must reopen and revalidate every local receipt.
+static NSMutableDictionary<NSNumber *, NSURL *> *pausedSources;
 
 static bool completed(PublicStream *s, Request *r, long code) {
     if (code == 200) {

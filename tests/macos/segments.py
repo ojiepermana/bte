@@ -34,6 +34,13 @@ class Handler(BaseHTTPRequestHandler):
             server.peak = max(server.peak, server.live)
         try:
             mode = server.mode
+            if mode == 'single':
+                self.send_response(200)
+                self.send_header('Content-Length', '4000')
+                self.end_headers()
+                self.wfile.write(bytes(2000))
+                server.release.wait(12)
+                return
             if mode == 'blocked' or (mode == 'stall' and start == M):
                 server.release.wait(12)
             elif start == M:
@@ -199,6 +206,28 @@ def complete(root, server):
     print('AC-2 416 exact coverage and ETag rechecked', flush=True)
 
 
+def paused_sleep(root, server):
+    p = Profile(root, 'paused-sleep')
+    server.mode = 'single'
+    server.release.clear()
+    with p.worker():
+        fetch(p, server.url, 'paused-single')
+        until(lambda: next((p.root / 'work').iterdir()).stat().st_size == 2000, 'single')
+        p.client('--pause', '1')
+        (p.root / 'simulate-sleep').touch()
+        require('fresh' in control(p, 'resume', False), 'panel mixed unvalidated bytes')
+        require('fresh' in p.client('--resume', '1', ok=False), 'CLI mixed unvalidated bytes')
+        require('mode=ready' in p.client('--status'), 'recovery mode')
+        control(p, 'last')
+        p.quit()
+    server.release.set()
+    until(lambda: not server.live, 'single callback')
+    with p.worker():
+        require(p.query('SELECT state,reason,progress FROM downloads') == [('paused', 'manual', 2000)], 'sleep')
+        p.quit()
+    print('AC-3/4 sleep while paused, both commands retain unvalidated partial', flush=True)
+
+
 def capacity(root, server):
     p = Profile(root, 'capacity')
     server.mode = 'blocked'
@@ -210,12 +239,15 @@ def capacity(root, server):
             fetch(p, server.url.replace('127.0.0.1', host) + f'?n={i}', f'queued-{i}')
         until(lambda: server.live == 16, '16 slots')
         require(len(server.calls) == 16 and not p.query('SELECT * FROM segments'), 'excess handles')
-        control(p, 'keep')
-        control(p, 'keep', job=10)
+        p.client('--pause', '1')
+        control(p, 'pause', job=10)
         until(lambda: len(server.calls) == 18, 'pending jobs not admitted')
-        for i in range(2, 19):
-            if i != 10:
-                control(p, 'keep', job=i)
+        p.client('--resume', '1')
+        control(p, 'resume', job=10)
+        time.sleep(.1)
+        require(len(server.calls) == 18, 'resume bypassed slots')
+        for i in range(18, 0, -1):
+            control(p, 'keep', job=i)
         require(not p.query('SELECT * FROM reservations'), 'cancel reservations')
         p.quit()
     server.release.set()
@@ -300,6 +332,7 @@ def main():
                 login(root, server)
                 server.mode = ''
                 complete(root, server)
+                paused_sleep(root, server)
                 capacity(root, server)
                 for fault in ('volume', 'sleep', 'permission'):
                     interruption(root, server, fault)

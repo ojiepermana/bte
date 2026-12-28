@@ -49,9 +49,17 @@ static const char *control(Number id, NSDictionary *opts) {
                                  ![@YES isEqual:opts[@"allowProgress"]]))) return "stale";
     if ([action isEqual:@"pause"]) {
         if (!live || live->paused) return "state";
+        if (live->single && !live->verifying && live->bytes > live->saved &&
+            !checkpoint(live, false)) {
+            removeStream(live, "disk");
+            return "folder";
+        }
         const char *error = change(PAUSE_JOB, id, NULL, 0);
         if (error) return error;
-        return pause_public(id, true) ? NULL : "save-failed";
+        if (!pausedSources) pausedSources = [NSMutableDictionary new];
+        pausedSources[@(id)] = live->url;
+        removeStream(live, NULL);
+        return NULL;
     }
     if ([action isEqual:@"first"] || [action isEqual:@"last"]) {
         bool first = [action isEqual:@"first"];
@@ -66,18 +74,14 @@ static const char *control(Number id, NSDictionary *opts) {
     }
     bool keep = [action isEqual:@"keep"], discard = [action isEqual:@"discard"];
     if (!keep && !discard) {
-        if ([action isEqual:@"resume"] && [state isEqual:@"paused"]) {
-            if (live) {
-                if (!writable(live) || !check_rights()) return "folder";
-                const char *error = change(RESUME_JOB, id, NULL, 0);
-                if (error) return error;
-                return pause_public(id, false) ? NULL : "save-failed";
-            }
-        } else if (![action isEqual:@"retry"] || ![state isEqual:@"waiting"] || live) return "state";
+        bool resume = [action isEqual:@"resume"] && [state isEqual:@"paused"];
+        bool retry = [action isEqual:@"retry"] && [state isEqual:@"waiting"];
+        if ((!resume && !retry) || live) return "state";
         if (digest) {
             if (![state isEqual:@"paused"]) return "fresh";
             if (!run("UPDATE downloads SET state='active',reason=NULL,version=version+1 WHERE id=%lld", id))
                 return "save-failed";
+            [pausedSources removeObjectForKey:@(id)];
             if (publish(id, NULL)) return NULL;
             hold(id, "slot");
             return "folder";
@@ -96,6 +100,7 @@ static const char *control(Number id, NSDictionary *opts) {
     if (keep || discard) {
         if (live && keep && live->single && !live->verifying && !checkpoint(live, false)) return "save-failed";
         if (!hold(id, "cancelled")) return "save-failed";
+        [pausedSources removeObjectForKey:@(id)];
         if (live) removeStream(live, NULL);
         if (discard) {
             struct stat path;
@@ -104,9 +109,10 @@ static const char *control(Number id, NSDictionary *opts) {
         }
         return release_rights(id, owner) ? NULL : "save-failed";
     }
-    NSURL *url = public_url(opts[@"url"]);
+    bool supplied = opts[@"url"] && ![opts[@"url"] isEqual:@""];
+    NSURL *url = supplied ? public_url(opts[@"url"]) : pausedSources[@(id)];
     if (!url || ![source isEqual:opaque(url.absoluteString)]) return "fresh";
-    if ([url.scheme isEqual:@"http"] && ![@YES isEqual:opts[@"http"]]) return "insecure";
+    if (supplied && [url.scheme isEqual:@"http"] && ![@YES isEqual:opts[@"http"]]) return "insecure";
     if (!prepare()) return "unavailable";
     if (progress || tag) {
         if (!strong(tag) || total <= 0 || file.st_size > total) return "fresh";
@@ -118,6 +124,7 @@ static const char *control(Number id, NSDictionary *opts) {
     } else if (file.st_size) return "fresh";
     if (!run("UPDATE downloads SET state='active',reason=NULL,version=version+1 WHERE id=%lld", id))
         return "save-failed";
+    [pausedSources removeObjectForKey:@(id)];
     activate(s, url, folder, work, dir, priority);
     return NULL;
 }
@@ -127,5 +134,16 @@ const char *control_public(Number id, const void *payload, size_t size) {
         NSData *data = [NSData dataWithBytes:payload length:size];
         NSDictionary *opts = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         return [opts isKindOfClass:NSDictionary.class] ? control(id, opts) : "invalid";
+    }
+}
+
+// Legacy buttons use the same transition and validation as the batch panel.
+const char *job_command(enum action command, Number id) {
+    @autoreleasepool {
+        sqlite3_stmt *row = query("SELECT version FROM downloads JOIN public_files ON download=id WHERE id=?", id);
+        if (!row) return change(command, id, NULL, 0);
+        Number version = sqlite3_column_int64(row, 0);
+        sqlite3_finalize(row);
+        return control(id, @{@"action":command == PAUSE_JOB ? @"pause" : @"resume", @"version":@(version)});
     }
 }
