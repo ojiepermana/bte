@@ -40,7 +40,7 @@ Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, 
 - [x] /develop Model data pekerjaan dan bukti
     - [x] Transaksi dan pagar pemilik (AC-1)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -54,7 +54,7 @@ Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan c
 - [x] /develop Checkpoint transfer yang terbukti
     - [x] Rentang dan niat (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -68,6 +68,6 @@ Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efe
 - [x] /develop Peristiwa dan alasan pemulihan
     - [x] Snapshot dan kegagalan (AC-3, AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
