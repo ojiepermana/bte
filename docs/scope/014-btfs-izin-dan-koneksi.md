@@ -34,10 +34,10 @@ Pisahkan keterjangkauan, autentikasi, daftar, baca, tulis, resume, verifikasi da
 **Done when:** Hasil bertanggal menyebut operasi yang diizinkan. Profil baca saja tetap dapat membaca. Uji tulis hanya dengan izin memakai item unik dan melaporkan sisa. Profil berubah membatalkan izin lama. Jika akses putus, pekerjaan menunggu akun yang sama.
 
 - [x] Rancang (spec): `/architect Koneksi berversi dan uji akses` · [0003](../specs/btfs/0003-izin-koneksi.md)
-- [ ] /develop Koneksi berversi dan uji akses
-    - [ ] Revisi dan uji baca (AC-1)
-    - [ ] Uji tulis dan akun (AC-2, AC-3)
-- [ ] /check verify
+- [x] /develop Koneksi berversi dan uji akses
+    - [x] Revisi dan uji baca (AC-1)
+    - [x] Uji tulis dan akun (AC-2, AC-3)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -49,10 +49,10 @@ Batasi operasi pada irisan hak profil dan server, termasuk saat berasal dari pan
 **Done when:** Baca saja menolak setiap mutasi termasuk uji tulis. Produksi menolak FTP biasa, meminta pratinjau baru, konfirmasi alias dan jumlah, serta izin khusus untuk timpa atau hapus. Tidak ada hapus produksi tanpa pengguna. Perubahan hak membatalkan konfirmasi.
 
 - [x] Rancang (spec): `/architect Perlindungan produksi di worker` · [0003](../specs/btfs/0003-izin-koneksi.md)
-- [ ] /develop Perlindungan produksi di worker
-    - [ ] Hak efektif (AC-4)
-    - [ ] Persetujuan produksi (AC-5)
-- [ ] /check verify
+- [x] /develop Perlindungan produksi di worker
+    - [x] Hak efektif (AC-4)
+    - [x] Persetujuan produksi (AC-5)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
