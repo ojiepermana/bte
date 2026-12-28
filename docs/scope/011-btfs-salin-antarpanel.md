@@ -38,7 +38,7 @@ Simpan tab, posisi, filter, urutan, pilihan, riwayat navigasi, bookmark dan pasa
     - [x] Navigasi dan arah (AC-1)
     - [x] Masukan dan siklus tab (AC-2)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
 
@@ -53,6 +53,6 @@ Pengguna dapat memeriksa akun, arah, jumlah, byte, metode, kebutuhan ruang, nama
     - [x] Simulasi dan konfirmasi (AC-3)
     - [x] Publikasi dan laci (AC-4)
 - [x] /check verify
-- [ ] /test
+- [x] /test
 - [x] /check review
 - [ ] /document
