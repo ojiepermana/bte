@@ -32,10 +32,10 @@ Nilai Blood Lang, Blood UI untuk desktop dan SQLite 3 dengan satu versi toolchai
 **Done when:** Pada Mac Apple Silicon, dua target desktop dapat dibangun terpisah, membuka jendela dan membaca kembali catatan SQLite 3 lokal milik tiap aplikasi setelah restart. Target tanpa UI dapat berjalan tanpa desktop. Versi lingkungan dan kegagalan dapat ditelusuri.
 
 - [x] Rancang (spec): `/architect Kelayakan Blood pada Apple Silicon` · [0001](../specs/_root/0001-kelayakan-macos/index.md)
-- [ ] Build it: /develop Kelayakan Blood pada Apple Silicon
-  - [ ] Dua jendela dan restart SQLite (AC-1, AC-2)
-  - [ ] Konsumen tanpa UI dan versi (AC-3)
-- [ ] Verify it: /check verify Kelayakan Blood pada Apple Silicon
+- [x] Build it: /develop Kelayakan Blood pada Apple Silicon
+  - [x] Dua jendela dan restart SQLite (AC-1, AC-2)
+  - [x] Konsumen tanpa UI dan versi (AC-3)
+- [x] Verify it: /check verify Kelayakan Blood pada Apple Silicon
 - [ ] Review it (fresh model): /check review Kelayakan Blood pada Apple Silicon
 - [ ] Test it: /test Kelayakan Blood pada Apple Silicon
 - [ ] Document it: /document Kelayakan Blood pada Apple Silicon
@@ -47,10 +47,10 @@ Kenali batas pemanggilan fungsi native melalui FFI sebelum transfer nyata. Pilih
 **Done when:** Operasi contoh dengan offset di atas 4 GB dapat dibatalkan dan selesai tanpa callback tertinggal. Risiko masa hidup memori, pemeriksaan host, lisensi dan pengemasan tercatat. TLS dan kriptografi bawaan Blood tidak masuk jalur produksi.
 
 - [x] Rancang (spec): `/architect Batas integrasi native pada Mac` · [0001](../specs/_root/0001-kelayakan-macos/index.md)
-- [ ] Build it: /develop Batas integrasi native pada Mac
-  - [ ] Pembacaan dan pembatalan (AC-4)
-  - [ ] Risiko native (AC-5)
-- [ ] Verify it: /check verify Batas integrasi native pada Mac
+- [x] Build it: /develop Batas integrasi native pada Mac
+  - [x] Pembacaan dan pembatalan (AC-4)
+  - [x] Risiko native (AC-5)
+- [x] Verify it: /check verify Batas integrasi native pada Mac
 - [ ] Review it (fresh model): /check review Batas integrasi native pada Mac
 - [ ] Test it: /test Batas integrasi native pada Mac
 - [ ] Document it: /document Batas integrasi native pada Mac
