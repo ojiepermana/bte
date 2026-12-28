@@ -1,6 +1,6 @@
 # 012 · Kendali dan jadwal
 
-**Pemilik** bte · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
+**Pemilik** bte · **Fase** Pemulihan · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** L karena jeda, jadwal, retry dan publikasi dapat terjadi bersamaan.
 
@@ -24,13 +24,13 @@ Host dapat menjalankan antrean sesuai kebijakan sendiri dan mengulangi hanya pek
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Perintah berversi dan pembatalan | Pemulihan | in-progress |
-| 2 | Giliran antrean dan batas arah | Pemulihan | in-progress |
-| 3 | Pemulihan gangguan sementara | Pemulihan | in-progress |
+| 1 | Perintah berversi dan pembatalan | Pemulihan | done |
+| 2 | Giliran antrean dan batas arah | Pemulihan | done |
+| 3 | Pemulihan gangguan sementara | Pemulihan | done |
 
 ## Pemulihan
 
-### 1. Perintah berversi dan pembatalan · in-progress
+### 1. Perintah berversi dan pembatalan · done
 
 Batasi mulai, jeda, lanjut, batal, retry, prioritas, verifikasi dan batal retensi menurut izin, lingkup dan keadaan.
 
@@ -43,9 +43,9 @@ Batasi mulai, jeda, lanjut, batal, retry, prioritas, verifikasi dan batal retens
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 2. Giliran antrean dan batas arah · in-progress
+### 2. Giliran antrean dan batas arah · done
 
 Terapkan batas terkecil dari aplikasi, host, tujuan dan pekerjaan. Hitung masuk dan keluar termasuk staging dan baca balik.
 
@@ -58,9 +58,9 @@ Terapkan batas terkecil dari aplikasi, host, tujuan dan pekerjaan. Hitung masuk 
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
-### 3. Pemulihan gangguan sementara · in-progress
+### 3. Pemulihan gangguan sementara · done
 
 Bedakan menunggu syarat dengan mencoba lagi setelah kegagalan aman.
 
@@ -72,6 +72,6 @@ Bedakan menunggu syarat dengan mencoba lagi setelah kegagalan aman.
 - [x] /check verify
 - [x] /test
 - [x] /check review
-- [ ] /document
+- [x] /document
 
 [Kode](../../packages/bte/) · [Laporan](012-bte-kendali-dan-jadwal/final-report.md)

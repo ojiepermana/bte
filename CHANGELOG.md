@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Kendali BTE](docs/scope/012-bte-kendali-dan-jadwal/final-report.md) menjaga jeda dan pembatalan saat worker berganti. Konsumen dapat membatasi lalu lintas per arah, memberi giliran kepada pekerjaan lama dan menunda percobaan ulang sampai aman.
+
 * [Dua panel BTFS](docs/scope/011-btfs-salin-antarpanel/final-report.md) memulihkan tab dan pilihan saat dibuka ulang. Anda bisa meninjau arah, nama dan kebutuhan ruang sebelum menyalin satu file lokal. Laci menampilkan hasil verifikasi meski tab sumber sudah ditutup.
 
 * [Unduhan publik BDSM](docs/scope/010-bdsm-unduhan-pertama/final-report.md) memungkinkan Anda meninjau beberapa URL, memilih nama dan folder lokal, lalu membuka lokasi hasil di Finder. Jika nama sudah terpakai, file lama tetap utuh.

@@ -1,7 +1,7 @@
 # 0005. Izin memulai giliran per tujuan
 
 **Date**: 2026-12-28
-**Status**: Proposed
+**Status**: Accepted
 
 ## Summary
 
