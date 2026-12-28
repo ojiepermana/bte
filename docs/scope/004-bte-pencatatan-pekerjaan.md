@@ -30,26 +30,44 @@ Pengembang dapat memulihkan satu pekerjaan per tujuan dari penyimpanan host. BTE
 
 ## Fondasi
 
-### 1. Model data pekerjaan dan bukti · planned · needs a decision
+### 1. Model data pekerjaan dan bukti · planned
 
 Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, bukti dan keputusan sumber tanpa skema aplikasi dalam inti.
 
 **Done when:** Penerimaan hanya diakui setelah tersimpan. Satu eksekutor sah mengubah tiap pekerjaan. Pemilik lama tertolak. Keberhasilan satu tujuan bertahan meski tujuan kedua putus dan riwayat disembunyikan.
 
-- [ ] Rancang (spec): `/architect Model data pekerjaan dan bukti`
+- [x] Rancang (spec): `/architect Model data pekerjaan dan bukti` · [0002](../specs/bte/0002-jurnal-pekerjaan.md)
+- [ ] /develop Model data pekerjaan dan bukti
+    - [ ] Transaksi dan pagar pemilik (AC-1)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Checkpoint transfer yang terbukti · planned · needs a decision
+### 2. Checkpoint transfer yang terbukti · planned
 
 Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan checkpoint transfer dari pemeliharaan WAL oleh host.
 
 **Done when:** Interupsi sebelum dan sesudah flush tidak mengakui byte tentatif. Revisi, sesi terlindungi dan niat publikasi pulih. Sasaran pencatatan 2 detik atau 16 MiB perubahan mengikuti batas yang tercapai dahulu.
 
-- [ ] Rancang (spec): `/architect Checkpoint transfer yang terbukti`
+- [x] Rancang (spec): `/architect Checkpoint transfer yang terbukti` · [0002](../specs/bte/0002-jurnal-pekerjaan.md)
+- [ ] /develop Checkpoint transfer yang terbukti
+    - [ ] Rentang dan niat (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 3. Peristiwa dan alasan pemulihan · planned · needs a decision
+### 3. Peristiwa dan alasan pemulihan · planned
 
 Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efek kegagalan.
 
 **Done when:** Duplikat tidak menambah byte unik. Total tak diketahui tidak memunculkan persentase palsu. Laju, tahap, percobaan, kepastian efek dan tindakan membedakan izin, jaringan, integritas dan hasil ambigu tanpa membuka rahasia.
 
-- [ ] Rancang (spec): `/architect Peristiwa dan alasan pemulihan`
+- [x] Rancang (spec): `/architect Peristiwa dan alasan pemulihan` · [0002](../specs/bte/0002-jurnal-pekerjaan.md)
+- [ ] /develop Peristiwa dan alasan pemulihan
+    - [ ] Snapshot dan kegagalan (AC-3, AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
