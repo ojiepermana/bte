@@ -147,9 +147,9 @@ def concurrent_launch(p):
     p.integrity()
     tables = {row[0] for row in p.query("SELECT name FROM sqlite_schema WHERE type='table'")}
     required = set("settings sites accounts destinations downloads segments artifacts rules evaluations "
-                   "plans jobs parts intents proofs reservations cleanup history events".split())
+                   "plans jobs parts intents proofs reservations cleanup history events public_files".split())
     require(required <= tables, ("missing tables", required - tables))
-    print("AC-3 schema v2 tables", len(tables))
+    print("AC-3 schema v3 tables", len(tables))
 
 
 def wait_stopped(child):
@@ -193,6 +193,7 @@ def seed(p, legacy=False):
                         for key, access in claim["rights"].items()])
         db.execute("INSERT INTO history VALUES(1,1,'masked',100,'local','result',1,NULL)")
         if legacy:
+            db.execute("DROP TABLE public_files")
             db.execute("DROP TRIGGER record_download")
             db.execute("DROP TABLE events")
             db.execute("PRAGMA user_version=1")
@@ -275,10 +276,10 @@ def migration(p, stage):
         status = fields(p.client("--status", "7"))
         require(status["mode"] == "ready" and not marker.exists(), status)
         p.quit()
-    require(p.query("PRAGMA user_version") == [(2,)], "wrong schema")
+    require(p.query("PRAGMA user_version") == [(3,)], "wrong schema")
     require(p.query("SELECT count(*) FROM history") == [(1,)], "lost history")
     p.integrity()
-    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v2")
+    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v3")
 
 
 def failed_upgrade(p):

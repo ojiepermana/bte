@@ -34,10 +34,10 @@ Tinjau sumber HTTP atau HTTPS, nama, akun bila ada, ukuran, folder, kategori, ta
 **Done when:** Dari tiga URL dengan satu salah, dua kandidat tetap dapat dipilih. Duplikat meminta keputusan. HTTP tanpa perlindungan mendapat peringatan. Sertifikat tidak sah ditolak dan kredensial tidak diteruskan ke origin berbeda. Satu URL sah menghasilkan byte nyata di file kerja dan status di desktop.
 
 - [x] Rancang (spec): `/architect Pratinjau URL dan unduhan lokal` · [0002](../specs/bdsm/0002-unduhan-pertama.md)
-- [ ] /develop Pratinjau URL dan unduhan lokal
-    - [ ] Kandidat dan koreksi (AC-1)
-    - [ ] Aliran publik dan status (AC-2)
-- [ ] /check verify
+- [x] /develop Pratinjau URL dan unduhan lokal
+    - [x] Kandidat dan koreksi (AC-1)
+    - [x] Aliran publik dan status (AC-2)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
@@ -49,10 +49,10 @@ Hanya file lokal lengkap yang boleh melewati batas BTE. Pertahankan reservasi da
 **Done when:** Cakupan rentang, ukuran yang diketahui, checksum resmi bila ada dan sidik lokal diperiksa. Segmen hilang atau isi salah menghasilkan nol rencana. Crash sesudah rename menghasilkan satu evaluasi per generasi, termasuk tanpa transfer. File lama tetap utuh, asal OS ditandai bila tersedia dan hasil tidak dijalankan otomatis.
 
 - [x] Rancang (spec): `/architect Publikasi satu generasi unduhan` · [0002](../specs/bdsm/0002-unduhan-pertama.md)
-- [ ] /develop Publikasi satu generasi unduhan
-    - [ ] Bukti isi (AC-3)
-    - [ ] Publikasi dan pemulihan (AC-4)
-- [ ] /check verify
+- [x] /develop Publikasi satu generasi unduhan
+    - [x] Bukti isi (AC-3)
+    - [x] Publikasi dan pemulihan (AC-4)
+- [x] /check verify
 - [ ] /test
 - [ ] /check review
 - [ ] /document
