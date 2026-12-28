@@ -59,9 +59,9 @@ Pulihkan tab terakhir dari workspace 0002. Tahan daftar jika akun putus atau ide
 
 ## Build plan
 
-- [ ] Tambah skema secara atomik dari v3, validasi katalog dan buktikan satu folder nyata dari panel ke hasil baca setelah restart (AC-1).
-- [ ] Uji tulis, sisa dan putus akun saat bekerja (AC-2, AC-3).
-- [ ] Hubungkan tinjauan dengan izin worker. Uji salin dari sumber baca saja, penolakan di subfolder, antrean lama, hak berubah, produksi dan token berulang (AC-4, AC-5).
+- [x] Tambah skema secara atomik dari v3, validasi katalog dan buktikan satu folder nyata dari panel ke hasil baca setelah restart (AC-1).
+- [x] Uji tulis, sisa dan putus akun saat bekerja (AC-2, AC-3).
+- [x] Hubungkan tinjauan dengan izin worker. Uji salin dari sumber baca saja, penolakan di subfolder, antrean lama, hak berubah, produksi dan token berulang (AC-4, AC-5).
 
 ## Consequences
 

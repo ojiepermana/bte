@@ -44,6 +44,18 @@ static void advance(void) {
         return;
     }
     if (!window) return;
+    if (getenv("PANEL_CONNECTION") && phase >= 10) {
+        if (phase == 11) {
+            if (!findButton(window.contentView, @"OK")) return;
+            puts("production badge and connection dialog");
+            exit(0);
+        }
+        id probe = findButton(window.contentView, @"Uji koneksi");
+        if (!probe) return;
+        phase++;
+        [probe performClick:nil];
+        return;
+    }
     if (phase == 2 || phase == 4 || phase == 6) {
         id button = findButton(window.contentView, phase == 2 ? @"Batal" : @"Setujui salinan");
         if (!button) return;
@@ -57,6 +69,18 @@ static void advance(void) {
     NSTableView *left = [panes[0] valueForKey:@"table"], *right = [panes[1] valueForKey:@"table"];
     if (phase == 1) {
         check(left.visibleRect.size.width > 200 && right.visibleRect.size.height > 40, "visible panels");
+        if (getenv("PANEL_CONNECTION")) {
+            check([[[panes[0] valueForKey:@"location"] stringValue] containsString:@"⚠ Produksi"], "badge");
+            phase = 10;
+            [findButton([panes[0] valueForKey:@"view"], @"Koneksi…") performClick:nil];
+            return;
+        }
+        if (getenv("PANEL_PRODUCTION")) {
+            check([[[panes[1] valueForKey:@"location"] stringValue] containsString:@"⚠ Produksi"], "badge");
+            [findButton(window.contentView, @"Tukar panel") performClick:nil];
+            phase = 3;
+            return;
+        }
         if (getenv("PANEL_SESSION")) {
             phase = 9;
             raise(SIGSTOP);
@@ -125,6 +149,11 @@ static void advance(void) {
         puts("source tab closed while copying, result verified");
         exit(0);
     } else if (phase == 5) {
+        if (getenv("PANEL_PRODUCTION")) {
+            if (![[[workspace valueForKey:@"notice"] stringValue] containsString:@"Tinjau ulang"]) return;
+            puts("drag into production held without typed consent");
+            exit(0);
+        }
         if (![[[workspace valueForKey:@"drawer"] string] containsString:@"Terverifikasi"]) return;
         puts("keyboard cancel, drag confirm, drawer verified");
         exit(0);
