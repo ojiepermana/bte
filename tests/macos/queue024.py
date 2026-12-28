@@ -25,6 +25,9 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         calls = self.server.calls[self.path]
         calls.append(time.monotonic())
+        if self.path == '/saturated' and len(calls) == 1:
+            self.send_error(503)
+            return
         if self.path == '/range':
             first = int(self.headers['Range'][6:].split('-')[0])
             self.server.ranges.append((first, self.headers.get('If-Range')))
@@ -134,6 +137,33 @@ def capacity(root, server):
     print('PASS three downloads, FIFO, priority, queued pause, restart')
 
 
+def host_wait(root, server):
+    p = Profile(root, 'host')
+    offline = p.root / 'offline'
+    server.release.clear()
+    with p.worker():
+        p.client('--control', '0', data=b'{"downloads":5}')
+        fetch(p, server.url + '/saturated', 'saturated')
+        until(lambda: p.query('SELECT slots FROM host_limits') == [(4,)], 'host limit')
+        for i in range(4):
+            fetch(p, server.url + f'/slot-busy{i}', f'busy{i}')
+        until(lambda: all(server.calls[f'/slot-busy{i}'] for i in range(4)), 'four busy connections')
+        time.sleep(2.4)
+        require(p.query('SELECT state FROM downloads WHERE id=1') == [('queued',)], 'slot held')
+        offline.touch()
+        server.release.set()
+        until(lambda: p.query("SELECT count(*) FROM downloads WHERE state='done'") == [(4,)], 'release')
+        time.sleep(.3)
+        require(len(server.calls['/saturated']) == 1 and
+                p.query('SELECT attempts FROM http_queue WHERE download=1') == [(0,)], 'offline retry')
+        offline.unlink()
+        until(lambda: (root / 'saturated').exists(), 'reconnect')
+        require(len(server.calls['/saturated']) == 2 and
+                p.query('SELECT attempts FROM http_queue WHERE download=1') == [(1,)], 'duplicate retry')
+        p.quit()
+    print('PASS host saturated, offline after deadline, one retry upon reconnect')
+
+
 def backoff(root, server):
     p = Profile(root, 'backoff')
     url = server.url + '/pause'
@@ -233,6 +263,7 @@ def run():
                 native(root)
                 migration(root)
                 capacity(root, server)
+                host_wait(root, server)
                 limits(root, server)
                 backoff(root, server)
                 ranges(root, server)

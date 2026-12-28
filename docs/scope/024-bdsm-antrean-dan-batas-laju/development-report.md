@@ -17,3 +17,5 @@ Semua data sintetis. Profil sementara privat di macOS 27.3.1 arm64, Blood 0.0.23
 `python3 tools/check.py` lulus semua target. `blood test` lulus 39, skipped=0. `python3 -Bu tests/macos/segments.py` oleh dev024 membuktikan 16 koneksi, delapan per host dengan konfigurasi 18 file dan 4.294.967.313 byte dalam 4.097 rentang. SHA256 598ed4806786fa423bd802d9dee7bc5ae76592536700bcae63b5e5523553f1c1. `python3 -Bu tests/macos/worker.py` dan `python3 -Bu tests/macos/download.py` lulus migrasi, validasi reservasi, IPC, AppKit, TLS lokal dan publikasi. Seluruh perintah tersebut keluar 0.
 
 Batas pengiriman dan baca balik diuji dengan pekerjaan lokal sintetis. 026 memasok eksekutor tujuan. Angka laju adalah jatah penerimaan byte per detik monoton. Buffer jaringan dapat menerima data lebih awal. Tidak ada klaim beban gabungan atau kesiapan rilis.
+
+Pada regresi host_wait dengan empat koneksi penuh, file tetap dalam antrean lalu mulai sekali sesudah jaringan pulih. Uji native kini memisahkan 05.00 saat luring dan 06.00 saat tersambung kembali setelah 73 jam. Keduanya keluar 0. Lihat [BUG-002](bugs/BUG-002.md).

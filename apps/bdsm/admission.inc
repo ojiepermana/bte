@@ -71,7 +71,7 @@ static void admit(void) {
         PublicStream *best = nil;
         Number utc = utcMillis();
         for (PublicStream *s in streams) {
-            if (s->admitted || s->due > utc || s->checkAfter > now()) continue;
+            if (s->admitted || s->due > utc || s->checkAfter > now() || connectionsLeft(s) <= 0) continue;
             if (!networkReady(s)) { s->checkAfter = now() + 1000; continue; }
             Number difference = !best || policy.served % 4 == 3 ? 0 : s->priority - best->priority;
             if (!best || difference > 0 || (!difference && s->identifier < best->identifier)) best = s;
@@ -86,6 +86,7 @@ static void admit(void) {
         }
         best->admitted = YES;
         policy.served++;
+        schedule(best);
         free--;
     }
 }

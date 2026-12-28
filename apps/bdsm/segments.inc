@@ -342,6 +342,18 @@ static void removeStream(PublicStream *s, const char *reason) {
     if (reason) hold(s->identifier, reason);
 }
 
+static bool networkReady(PublicStream *s);
+static Number utcMillis(void);
+
+static Number connectionsLeft(PublicStream *s) {
+    Number global = 16, host = s->hostLimit;
+    for (PublicStream *other in streams) {
+        global -= (Number)other->active.count;
+        if ([other->url.host isEqual:s->url.host]) host -= (Number)other->active.count;
+    }
+    return MIN(global, host);
+}
+
 static void schedule(PublicStream *s) {
     if (!s->admitted || s->verifying) return;
     for (Request *r in s->active) {
@@ -354,12 +366,15 @@ static void schedule(PublicStream *s) {
         }
     }
     if (s->validator) measure_rate(&s->rate, now(), s->bytes);
-    Number global = 0, host = 0;
-    for (PublicStream *other in streams) {
-        global += other->active.count;
-        if ([other->url.host isEqual:s->url.host]) host += other->active.count;
+    Number slots = connectionsLeft(s);
+    if (s->due && (!networkReady(s) || s->due > utcMillis() || slots <= 0)) {
+        if (!run("UPDATE downloads SET state='queued',reason='backoff',version=version+1 WHERE id=%lld",
+                 s->identifier)) { removeStream(s, "disk"); return; }
+        s->admitted = NO;
+        s->checkAfter = now() + 1000;
+        return;
     }
-    while (global < 16 && host < s->hostLimit && (Number)s->active.count < s->rate.limit) {
+    while (slots > 0 && (Number)s->active.count < s->rate.limit) {
         Number start = 0, end = blockSize;
         if (s->completeProbe) {
             start = end = s->total;
@@ -384,8 +399,7 @@ static void schedule(PublicStream *s) {
             s->attempts++;
             s->due = 0;
         }
-        global++;
-        host++;
+        slots--;
     }
 }
 

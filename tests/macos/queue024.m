@@ -26,7 +26,10 @@ int main(void) {
                                    @"incoming":@12, @"file_in":@8, @"outgoing":@9, @"file_out":@7})));
         Number start = utc(@"2026-12-05T15:00:00Z"), end = start + 8 * 3600;
         Conditions ready = {true, false, true, true};
-        assert(!claim_send(1, 1, start - 73 * 3600, (Conditions){false, false, true, true}));
+        assert(!claim_send(1, 1, start - 89 * 3600, (Conditions){false, false, true, true}));
+        // 05:00 local while offline, then 06:00 after 73 hours, just closed.
+        assert(!claim_send(1, 1, start - 16 * 3600, ready));
+        assert(scalar("SELECT count(*) FROM job_windows") == 0);
         assert(!claim_send(1, 1, start - 1, ready));
         assert(!claim_send(1, 1, start, (Conditions){true, true, true, true}));
         assert(!claim_send(1, 1, start, (Conditions){true, false, false, true}));
