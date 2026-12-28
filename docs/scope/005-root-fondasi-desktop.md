@@ -1,6 +1,6 @@
 # 005 · Fondasi desktop
 
-**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** root · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena aksesibilitas dan pembaruan daftar dipakai di dua bentuk jendela.
 
@@ -22,23 +22,36 @@ Kedua desktop dapat menampilkan daftar dan tindakan dalam Bahasa Indonesia denga
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Komponen Blood UI yang dapat diakses | Fondasi | planned |
-| 2 | Daftar aktif hemat pembaruan | Fondasi | planned |
+| 1 | Komponen Blood UI yang dapat diakses | Fondasi | in-progress |
+| 2 | Daftar aktif hemat pembaruan | Fondasi | in-progress |
 
 ## Fondasi
 
-### 1. Komponen Blood UI yang dapat diakses · planned · needs a decision
+### 1. Komponen Blood UI yang dapat diakses · in-progress
 
 Tetapkan dasar visual bersama untuk daftar virtual, navigasi, label, fokus dan status.
 
 **Done when:** Di kedua tema, keyboard dan pembaca layar menjangkau aksi berlabel. Kontras teks normal minimal 4,5 banding 1, teks dapat diperbesar dan gerakan dapat dikurangi. Status terbaca tanpa warna.
 
-- [ ] Rancang (spec): `/architect Komponen Blood UI yang dapat diakses`
+- [x] Rancang (spec): `/architect Komponen Blood UI yang dapat diakses` · [0003](../specs/_root/0003-fondasi-desktop.md)
+- [ ] /develop Komponen Blood UI yang dapat diakses
+    - [ ] Aksi dan fokus (AC-1)
+    - [ ] Tampilan (AC-2)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Daftar aktif hemat pembaruan · planned
+### 2. Daftar aktif hemat pembaruan · in-progress
 
 Sediakan daftar yang tetap dapat dipakai saat pekerjaan berubah. B01 penuh menunggu progres dari worker produk.
 
 **Done when:** Hanya baris terlihat yang dirender. Progres diperbarui maksimal 5 kali per detik, laju 2 kali dan ETA sekali. Perubahan status penting langsung terlihat.
 
-- [ ] Kembangkan: `/develop Daftar aktif hemat pembaruan`
+- [ ] Kembangkan: `/develop Daftar aktif hemat pembaruan` · [0003](../specs/_root/0003-fondasi-desktop.md)
+    - [ ] Rentang tampilan (AC-3)
+    - [ ] Pembatas waktu (AC-4)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
