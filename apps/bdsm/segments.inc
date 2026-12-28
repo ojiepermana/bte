@@ -177,11 +177,17 @@ static size_t header(char *data, size_t unit, size_t count, void *context) {
 }
 
 static bool loginPage(NSData *prefix) {
-    NSString *text = [[NSString alloc] initWithBytes:prefix.bytes length:MIN(prefix.length, 4096)
-                                           encoding:NSISOLatin1StringEncoding];
-    NSString *lower = text.lowercaseString;
-    return [lower containsString:@"<html"] || [lower containsString:@"<!doctype html"] ||
-        [lower containsString:@"<form"];
+    const unsigned char *p = prefix.bytes;
+    size_t left = MIN(prefix.length, 4096);
+    if (left >= 3 && !memcmp(p, "\xef\xbb\xbf", 3)) { p += 3; left -= 3; }
+    while (left && *p && strchr(" \r\n\t\f", *p)) { p++; left--; }
+    const char *tags[] = {"<html", "<!doctype html", "<form"};
+    for (size_t i = 0; i < sizeof tags / sizeof *tags; i++) {
+        size_t n = strlen(tags[i]);
+        if (left > n && !strncasecmp((const char *)p, tags[i], n) &&
+            p[n] && strchr(" >/\r\n\t\f", p[n])) return true;
+    }
+    return false;
 }
 
 static size_t receive_bytes(char *data, size_t unit, size_t count, void *context) {

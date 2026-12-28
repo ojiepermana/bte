@@ -63,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
             self.send_header('Content-Length', str(end - start))
             self.end_headers()
             body = block(start // M, total)
+            if mode == 'binary' and start == M:
+                body = b'\x00\xff<form>' + body[8:]
             if mode == 'form' and start:
                 body = b'<html><form>login</form></html> '
             self.wfile.write(body[:-1] if mode == 'short' else body)
@@ -153,6 +155,19 @@ def login(root, server):
                 'login bytes written')
         p.quit()
     print('AC-2 untyped HTML in later 206 refused', flush=True)
+
+
+def binary(root, server):
+    server.total = 3*M
+    server.mode = 'binary'
+    p = Profile(root, 'bin')
+    with p.worker():
+        fetch(p, server.url, 'binary.bin')
+        until(lambda: (root / 'binary.bin').exists(), 'false login')
+        expected = bytes(M) + b'\x00\xff<form>' + bytes([1])*(M-8) + bytes([2])*M
+        require((root / 'binary.bin').read_bytes() == expected, 'binary changed')
+        p.quit()
+    print('AC-2 embedded binary form preserved', flush=True)
 
 
 def controls(root, server):
@@ -358,6 +373,7 @@ def main():
                 interrupted(root, server)
                 controls(root, server)
                 login(root, server)
+                binary(root, server)
                 server.mode = ''
                 complete(root, server)
                 paused_sleep(root, server)
