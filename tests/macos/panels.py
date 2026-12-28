@@ -238,6 +238,34 @@ def frame_limit(p):
         p.quit()
 
 
+def name_limit(p):
+    source, right, state = fixture(p)
+    limit = min(255, os.pathconf(right, "PC_NAME_MAX"))
+    with p.worker():
+        v = 0
+        for length in (limit, limit-3, limit-4):
+            name = "a" * length
+            source = source.rename(source.with_name(name))
+            (right / name).write_bytes(b"rival")
+            state["panels"][0]["tabs"][0]["choice"] = name
+            v = request(p, "save", v=v, state=state)["v"]
+            plan = request(p, "preview", v=v)
+            if length + 4 > limit:
+                require("token" not in plan and "panjang" in plan["error"] and
+                        not p.query("SELECT token FROM local_copies"), plan)
+                continue
+            require(len(plan["plan"]["result"]) == limit, plan)
+            token = plan["token"]
+            require(request(p, "confirm", v=v, token=token)["accepted"], "valid suffix")
+            until(lambda: "Terverifikasi" in str(request(p, "drawer")), "limit verification")
+            require(request(p, "load")["v"] == v and "error" in request(p, "confirm", v=v, token=token),
+                    "same-version replay")
+            require(p.query("SELECT token FROM local_copies") == [(token,)] and len(list(right.iterdir())) == 4
+                    and (right / plan["plan"]["result"]).read_bytes() == source.read_bytes(), "duplicate")
+        p.quit()
+    print("AC-3/4 component limit", limit, "and same-version replay")
+
+
 def main(folder):
     subprocess.run(["blood", "build", "btfs.main", "-o", folder / "btfs"], cwd=ROOT, check=True)
     native(Profile(folder, "native"))
@@ -245,6 +273,7 @@ def main(folder):
     session(Profile(folder, "quit"), False)
     frame_limit(Profile(folder, "limit"))
     close_active(Profile(folder, "active"))
+    name_limit(Profile(folder, "length"))
     copy_case(Profile(folder, "copy"))
     blocked(Profile(folder, "blocked"))
     contention(Profile(folder, "contention"))

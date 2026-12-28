@@ -22,3 +22,7 @@ Developer Astra menjalankan panels.py dan file_worker.py pada 441e78f, keduanya 
 * [BUG-006](bugs/BUG-006.md) menolak sesi lama sebelum pengiriman. Driver membekukan jendela, mengganti worker, lalu menekan Tukar panel. Keadaan penerus tetap sama. Keluar global saat panel terbuka mengakhiri proses UI dengan kode 0.
 
 Developer baru mengulangi panels.py dan tools/check.py btfs pada d969be4. Kedua perintah lulus. Uji tambahan pada driver final memeriksa posisi 230 saat pindah tab, lalu 255 saat tukar dan buka ulang. Tombol Salin aktif lagi setelah tab dengan filter melebihi batas bingkai ditutup. python3 -B tests/macos/panels.py keluar 0.
+
+## Sesudah tinjauan kedua
+
+[BUG-007](bugs/BUG-007.md) menutup kedua catatan minor. Uji nama batas dan pengulangan tanpa perubahan versi lulus bersama seluruh panels.py.

@@ -154,11 +154,16 @@ static NSDictionary *inspect(NSDictionary *layout, Number version, int src, int 
     *problem = @"Daftar tujuan belum lengkap.";
     NSDictionary *names = entries(dst);
     if (!names) return nil;
+    long limit = fpathconf(dst, _PC_NAME_MAX);
     NSString *result = name;
     NSMutableArray *conflicts = [NSMutableArray new];
     for (int n = 2; ; n++) {
         *problem = @"Nama tujuan tidak aman atau tidak tersedia.";
         if (n > 102 || !result.length) return nil;
+        if (limit <= 0 || strlen(result.fileSystemRepresentation) > (size_t)MIN(limit, 255L)) {
+            *problem = @"Nama hasil terlalu panjang atau batas volume belum diketahui.";
+            return nil;
+        }
         NSString *existing = names[fold_name(result)];
         if (!existing) break;
         if (![existing isKindOfClass:NSString.class] ||
