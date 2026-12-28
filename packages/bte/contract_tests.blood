@@ -165,3 +165,38 @@ test "AC-3 shared staging pool and repeated quota are not double counted" {
     env.spaces.push(Capacity { volume: 3, available: .Some(120) })
     assert assess(g, env).reason == .Unknown
 }
+
+test "AC-3 adapter size ceiling is inclusive and enforced at freeze" {
+    let grant = sample()
+    let env = conditions()
+    let request = Request {
+        id: 42, group: 5, source: grant.source.clone(), routes: [grant.route.clone()],
+        mode: 1, retention: 2, schedule: 3, rule: 4
+    }
+    grant.limit = .Some(59)
+    assert assess(grant, env).reason == .Limit
+    assert freeze(request, [grant.clone()], env, .None) is .Err(.Limit)
+    grant.limit = .Some(60)
+    assert assess(grant, env).reason == .Ready
+    assert freeze(request, [grant], env, .None).is_ok()
+}
+
+test "AC-4 simultaneous uploads share the connection budget" {
+    let first = sample()
+    first.route.target.location.remote = true
+    let second = first.clone()
+    second.route.target.name = 13
+    let request = Request {
+        id: 42, group: 5, source: first.source.clone(),
+        routes: [first.route.clone(), second.route.clone()],
+        mode: 1, retention: 2, schedule: 3, rule: 4
+    }
+    let env = conditions()
+    env.connections = 1
+    assert assess(first, env).reason == .Ready
+    assert assess(second, env).reason == .Ready
+    let grants: Vec<Grant> = [first, second]
+    assert freeze(request, grants, env, .None) is .Err(.Limit)
+    env.connections = 2
+    assert freeze(request, grants, env, .None).is_ok()
+}
