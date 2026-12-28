@@ -71,3 +71,15 @@ Semua build memakai salinan sementara. Perubahan lock di salinan menggagalkan pe
 3. Panggil [simulate](packages/bte/plan.blood) untuk anggaran bersama. Worker menyerialkan pencarian ID dan pemanggilan `freeze`. Berikan rencana sebelumnya jika ada. ID rencana sama dengan ID permintaan. Perubahan urutan tujuan juga mengubah muatan. Periksa ulang izin sebelum eksekusi.
 
 [Spesifikasi 0001](docs/specs/bte/0001-kontrak-transfer.md) menjelaskan migrasi versi. Kontrak ini belum menyimpan pekerjaan atau mengirim data.
+
+## Jurnal pekerjaan BTE
+
+Jalankan `python3 tests/macos/journal.py` untuk menguji restart dengan SQLite privat. [Probe](apps/probe/journal.blood) memakai dua tujuan sintetis. Skrip mengirim masukan numerik lewat stdin ke `probe.main -- journal`. Jangan gunakan data akun atau URI sesi dalam probe.
+
+1. Simpan permintaan, bukti izin dan kondisi awal bersama setiap hasil [queued](packages/bte/journal.blood) dan keputusan menyimpan sumber. Kunci pekerjaan terdiri dari ID permintaan dan indeks tujuan mulai dari nol. Akui setelah commit. Pertahankan data ini ketika tampilan riwayat dihapus.
+2. Untuk membaca kembali, bentuk Plan dari masukan asli dan putar ulang perubahan sesuai versi. Gunakan `snapshot()` untuk peristiwa terakhir. Panggil `delivery` untuk urutan berikut pada pekerjaan yang sama. Muat ulang snapshot saat ada celah. Bukti dan niat dapat dibaca lewat `receipts()`, `publication()` dan `outcome()`. Referensi dalam Binding hanya untuk worker.
+3. Sebelum eksekusi, pastikan migrasi berhasil, pemilik sebelumnya berhenti, izin dan revisi masih sah serta efek lama sudah diperiksa. Host mengalokasikan generasi lebih tinggi untuk Acquire. Terapkan `advance` pada salinan terkini dalam transaksi penulis dengan versi yang diharapkan. Buang salinan jika penulisan gagal. Terbitkan peristiwa setelah commit.
+4. Panggil `checkpoint_due` dengan waktu monoton dalam milidetik dan jumlah byte berubah sejak pencatatan. Hanya kirim Durable untuk rentang setengah terbuka setelah flush atau konfirmasi server. Simpan Publish sebelum efek, lalu Verify dengan referensi bukti untuk nama dan versi akhir. Niat terbuka ketika restart memerlukan rekonsiliasi.
+5. Gunakan milidetik UTC untuk waktu peristiwa dan retry. Laju dalam byte per detik kosong sampai sampel cukup. Kirim hanya kode kegagalan, kepastian efek dan tenggat retry yang aman. Lihat [aturan pemulihan](docs/specs/bte/0002-jurnal-pekerjaan.md).
+
+Jurnal contoh memutar ulang seluruh riwayat kecil. Worker produk perlu membatasi batch dan memelihara WAL secara terpisah. Pengujian ini belum menilai endpoint remote, migrasi produk atau penghapusan sumber.

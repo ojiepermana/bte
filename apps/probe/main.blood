@@ -10,7 +10,9 @@ pub fn progress(index: u32, first: u8, second: u8, cancel: u32) -> i32 {
     bte.progress(index, first, second, cancel != 0)
 }
 
-pub fn main() -> u8 {
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
+    let args = std.os.args()
+    if args.len() == 1 && args[0] == "journal" { return journal() }
     let host = bte.Host { adapter: 7, versions: bte.supported() }
     if !bte.compatible(host) { return 3 }
     provide { File } {

@@ -5,6 +5,7 @@ import resource
 import signal
 import sqlite3
 import subprocess
+import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -67,7 +68,7 @@ def verify(folder):
     deps = run("blood", "map", "--deps", "probe", "bte")
     libs = run("otool", "-L", folder / "probe")
     print(deps, libs, sep="\n")
-    require(deps.splitlines() == ["apps/probe -> packages/bte (19)", "skipped=0"]
+    require(deps.splitlines() == ["apps/probe -> packages/bte (42)", "skipped=0"]
             and len(libs.splitlines()) == 2 and "/libSystem." in libs, "unexpected dependency")
     failed = subprocess.run([folder / "probe"], cwd=folder, capture_output=True,
                             timeout=10, text=True, preexec_fn=limit_file_size)
@@ -110,4 +111,5 @@ def verify(folder):
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as directory:
         verify(Path(directory))
+    print(run(sys.executable, ROOT / "tests/macos/journal.py"))
     print("PASS")

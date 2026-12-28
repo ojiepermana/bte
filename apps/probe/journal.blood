@@ -1,0 +1,87 @@
+namespace probe
+
+// Fixture format 1 fixes grants, names and conditions at acceptance.
+// Replaying this observation grants no permission to perform new I/O.
+priv fn fixture(id: u64, group: u64, revision: u64, size: u64) -> Option<bte.Plan> {
+    let host = bte.Host { adapter: 7, versions: bte.supported() }
+    let volume: u64 = 1
+    let object: u64 = 1
+    let location = bte.Location { host, account: 1, endpoint: 1, volume, remote: false }
+    let source = bte.Source {
+        location, path: 1, kind: 1, object, revision, content: 1, size: .Some(size)
+    }
+    let routes: Vec<bte.Route> = []
+    let grants: Vec<bte.Grant> = []
+    for i in 2..4 {
+        let target = bte.Target {
+            location, profile: 1, version: 1, root: 1, parent: 1, name: i, existing: .Absent
+        }
+        let route = bte.Route { target, permission: 1, method: .Direct }
+        grants.push(bte.Grant {
+            source: source.clone(), route: route.clone(), checked: 1, expires: 3,
+            read: true, write: true, limit: .Some(100)
+        })
+        routes.push(route)
+    }
+    let request = bte.Request {
+        id, group, source, routes, mode: 1, retention: 1, schedule: 1, rule: 1
+    }
+    let env = bte.Conditions {
+        now: 2, connections: 0, staging: 0, margin: 0,
+        spaces: [bte.Capacity { volume, available: .Some(200) }]
+    }
+    let .Ok(plan) = bte.freeze(request, grants, env, .None) else { return .None }
+    .Some(plan)
+}
+
+priv fn replay(data: Vec<u64>) -> Option<str> {
+    if data.len() < 7 || (data.len() - 7) % 7 != 0 { return .None }
+    let .Some(plan) = fixture(data[0], data[1], data[2], data[3]) else { return .None }
+    let .Some(job) = bte.queued(plan, data[4], data[5], data[6], 2) else { return .None }
+    let key = job.binding()
+    let i: u64 = 7
+    while i < data.len() {
+        let write = bte.Write {
+            key, expected: data[i], owner: data[i+1], utc: data[i+2], rate: .None
+        }
+        let a = data[i+4]
+        let b = data[i+5]
+        let c = data[i+6]
+        let change: bte.Change = match data[i+3] {
+            1 => .Acquire,
+            2 => .Durable(bte.Receipt { start: a, end: b, proof: c }),
+            3 => .Publish(a),
+            4 => .Verify(bte.Outcome { intent: a, version: b, proof: c }),
+            5 => .Failed { cause: .Network, effect: .Absent, next: .Some(a) },
+            _ => return .None,
+        }
+        if !bte.advance(mut job, write, change) { return .None }
+        i = i + 7
+    }
+    let e = job.snapshot()
+    let intent = job.publication() ?? 0
+    let proof: u64 = 0
+    if job.outcome() is .Some(result) { proof = result.proof }
+    let next: u64 = 0
+    if e.failure is .Some(failure) { next = failure.next ?? 0 }
+    .Some("${e.sequence} ${e.unique} ${e.attempt} ${job.generation()} ${key.revision} ${key.temporary} ${key.session} $intent $proof $next")
+}
+
+// Only synthetic numeric references cross this private test pipe.
+pub fn journal() -> u8 needs { std.sys.Stdio } {
+    try {
+        let buf = std.bytes.Bytes.new()
+        while std.sys.Stdio.read_in(mut buf)? > 0 {}
+        let data: Vec<u64> = []
+        for token in buf.to_str()?.trim().split(" ") {
+            data.push(std.num.parse_u64(token)?)
+        }
+        let .Some(line) = replay(data) else { return 2 }
+        std.sys.Stdio.write_out("$line\n")?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
+}
