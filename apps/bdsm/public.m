@@ -16,13 +16,16 @@ static bool run(const char *format, ...) {
     return ok;
 }
 
-static sqlite3_stmt *query(const char *sql, Number id) {
+static sqlite3_stmt *lookup(const char *sql, Number id, Number offset) {
     sqlite3_stmt *s = NULL;
     if (!sqlite3_prepare_v2(store, sql, -1, &s, NULL) &&
-        !sqlite3_bind_int64(s, 1, id) && sqlite3_step(s) == SQLITE_ROW) return s;
+        !sqlite3_bind_int64(s, 1, id) && (sqlite3_bind_parameter_count(s) == 1 || !sqlite3_bind_int64(s, 2, offset)) &&
+        sqlite3_step(s) == SQLITE_ROW) return s;
     sqlite3_finalize(s);
     return NULL;
 }
+
+static sqlite3_stmt *query(const char *sql, Number id) { return lookup(sql, id, 0); }
 
 static NSString *field(sqlite3_stmt *s, int column) {
     const char *value = (const char *)sqlite3_column_text(s, column);
@@ -228,119 +231,7 @@ bool reveal_public(Number id) {
     }
 }
 
-@interface PublicStream : NSObject {
-@public
-    CURL *easy;
-    int fd;
-    Number identifier, bytes, saved, timestamp;
-    CC_SHA256_CTX hash;
-    NSString *publisher;
-    BOOL paused, verifying;
-    struct stat original;
-    Number offset;
-    NSString *expected;
-    CC_SHA256_CTX readback;
-    NSString *unregistered;
-}
-@end
-@implementation PublicStream
-- (void)dealloc {
-    if (easy) curl_easy_cleanup(easy);
-    if (fd >= 0 && unregistered) {
-        struct stat opened, path;
-        if (!fstat(fd, &opened) && !lstat(unregistered.fileSystemRepresentation, &path) &&
-            unchanged(&opened, &path) && !opened.st_size && opened.st_nlink == 1)
-            unlink(unregistered.fileSystemRepresentation);
-    }
-    if (fd >= 0) close(fd);
-}
-@end
-
-static CURLM *multi;
-static NSMutableArray<PublicStream *> *streams;
-
-static NSString *hexDigest(const unsigned char *digest) {
-    char hex[65];
-    for (int i = 0; i < 32; i++) snprintf(hex + i * 2, 3, "%02x", digest[i]);
-    return [NSString stringWithUTF8String:hex];
-}
-
-static Number now(void) { return clock_gettime_nsec_np(CLOCK_MONOTONIC) / 1000000; }
-
-static bool checkpoint(PublicStream *stream, bool complete) {
-    Number length = stream->bytes, id = stream->identifier;
-    unsigned char bytes[32];
-    CC_SHA256_CTX copy = stream->hash;
-    CC_SHA256_Final(bytes, &copy);
-    NSString *digest = hexDigest(bytes);
-    curl_off_t expected = -1;
-    curl_easy_getinfo(stream->easy, CURLINFO_CONTENT_LENGTH_DOWNLOAD_T, &expected);
-    if (fsync(stream->fd) || (complete && ((expected >= 0 && length != expected) ||
-        (stream->publisher && ![stream->publisher isEqual:digest])))) return false;
-    if (complete) {
-        stream->expected = digest;
-        char origin[128];
-        snprintf(origin, sizeof origin, "0081;%lx;BDSM;", (unsigned long)time(NULL));
-        if (fsetxattr(stream->fd, "com.apple.quarantine", origin, strlen(origin), 0, 0) && errno != ENOTSUP)
-            return false;
-        if (fsync(stream->fd)) return false;
-    }
-    bool ok = execute("BEGIN IMMEDIATE") &&
-        (!length || run("INSERT OR REPLACE INTO segments VALUES(%lld,0,%lld,%Q)", id, length, digest.UTF8String)) &&
-        run("UPDATE downloads SET length=%lld,progress=%lld,size=nullif(%lld,-1),version=version+1 WHERE id=%lld",
-            length, length, complete ? length : (Number)expected, id) &&
-        (!complete || run("UPDATE public_files SET digest=%Q,publisher=%Q WHERE download=%lld",
-                          digest.UTF8String, stream->publisher.UTF8String, id)) && execute("COMMIT");
-    if (!ok) execute("ROLLBACK");
-    stream->saved = length;
-    stream->timestamp = now();
-    return ok;
-}
-
-static size_t receive_bytes(char *data, size_t unit, size_t count, void *context) {
-    PublicStream *stream = (__bridge PublicStream *)context;
-    size_t n = unit * count;
-    long code = 0;
-    curl_easy_getinfo(stream->easy, CURLINFO_RESPONSE_CODE, &code);
-    if (code != 200 || (testing && getenv("BDSM_TEST_FULL")) ||
-        write(stream->fd, data, n) != (ssize_t)n) return 0;
-    stream->bytes += n;
-    CC_SHA256_Update(&stream->hash, data, (CC_LONG)n);
-    if ((stream->bytes - stream->saved >= 16777216 || now() - stream->timestamp >= 2000) &&
-        !checkpoint(stream, false)) return 0;
-    return n;
-}
-
-static size_t header(char *data, size_t unit, size_t count, void *context) {
-    PublicStream *stream = (__bridge PublicStream *)context;
-    size_t n = unit * count;
-    NSString *line = [[NSString alloc] initWithBytes:data length:n encoding:NSISOLatin1StringEncoding];
-    NSRange colon = [line rangeOfString:@":"];
-    if (colon.location == NSNotFound) return n;
-    NSString *key = [line substringToIndex:colon.location].lowercaseString;
-    NSString *value = [[line substringFromIndex:colon.location + 1]
-                       stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceAndNewlineCharacterSet];
-    if ([key isEqual:@"content-range"] ||
-        ([key isEqual:@"content-encoding"] && ![value.lowercaseString isEqual:@"identity"])) return 0;
-    if ([key isEqual:@"digest"] || [key isEqual:@"content-digest"]) {
-        BOOL found = NO;
-        for (NSString *item in [value componentsSeparatedByString:@","]) {
-            NSString *v = [item stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet];
-            if (![v.lowercaseString hasPrefix:@"sha-256="]) continue;
-            v = [v substringFromIndex:8];
-            if ([v hasPrefix:@":"] && [v hasSuffix:@":"] && v.length > 2)
-                v = [v substringWithRange:NSMakeRange(1, v.length - 2)];
-            NSData *digest = [[NSData alloc] initWithBase64EncodedString:v options:0];
-            if (digest.length != 32) return 0;
-            NSString *hex = hexDigest(digest.bytes);
-            if (stream->publisher && ![stream->publisher isEqual:hex]) return 0;
-            stream->publisher = hex;
-            found = YES;
-        }
-        if (!found) return 0;
-    }
-    return n;
-}
+#include "segments.inc"
 
 static const char *begin(NSDictionary *options, Number *id) {
     NSURL *url = public_url(options[@"url"]);
@@ -370,28 +261,11 @@ static const char *begin(NSDictionary *options, Number *id) {
     if (!folder || [folder hasPrefix:NSFileManager.defaultManager.currentDirectoryPath]) return "folder";
     NSString *owner = NSUUID.UUID.UUIDString, *part = [owner stringByAppendingString:@".part"];
     NSString *work = workPath(part), *final = [folder stringByAppendingPathComponent:name];
-    if (!multi) {
-        multi = curl_multi_init();
-        streams = [NSMutableArray new];
-    }
-    if (!multi || streams.count >= 16) return "unavailable";
+    if (!prepare()) return "unavailable";
     PublicStream *stream = [PublicStream new];
     stream->fd = open(work.fileSystemRepresentation, O_CREAT | O_EXCL | O_RDWR | O_NOFOLLOW_ANY, 0600);
     stream->unregistered = work;
     if (stream->fd < 0 || fstat(stream->fd, &file) || file.st_dev != parent.st_dev) return "folder";
-    stream->easy = curl_easy_init();
-    CURL *easy = stream->easy;
-    if (!easy || curl_easy_setopt(easy, CURLOPT_URL, url.absoluteString.UTF8String) ||
-        curl_easy_setopt(easy, CURLOPT_DISALLOW_USERNAME_IN_URL, 1L) ||
-        curl_easy_setopt(easy, CURLOPT_PROXY, "") ||
-        curl_easy_setopt(easy, CURLOPT_CONNECTTIMEOUT, 15L) ||
-        curl_easy_setopt(easy, CURLOPT_LOW_SPEED_LIMIT, 1L) ||
-        curl_easy_setopt(easy, CURLOPT_LOW_SPEED_TIME, 60L) ||
-        curl_easy_setopt(easy, CURLOPT_WRITEFUNCTION, receive_bytes) ||
-        curl_easy_setopt(easy, CURLOPT_WRITEDATA, (__bridge void *)stream) ||
-        curl_easy_setopt(easy, CURLOPT_HEADERFUNCTION, header) ||
-        curl_easy_setopt(easy, CURLOPT_HEADERDATA, (__bridge void *)stream) ||
-        curl_easy_setopt(easy, CURLOPT_PRIVATE, (__bridge void *)stream)) return "unavailable";
     sqlite3 *db = lock_registry(true);
     if (!db) return "occupied";
     struct stat current;
@@ -427,14 +301,7 @@ static const char *begin(NSDictionary *options, Number *id) {
     if (!receipt(*id, owner, public_rights(work, final, &file)) ||
         !run("UPDATE downloads SET state='active',reason=NULL WHERE id=%lld", *id)) return "save-failed";
     stream->identifier = *id;
-    CC_SHA256_Init(&stream->hash);
-    stream->timestamp = now();
-    [streams addObject:stream];
-    if (curl_multi_add_handle(multi, easy)) {
-        [streams removeObject:stream];
-        hold(*id, "network");
-        return "unavailable";
-    }
+    activate(stream, url, folder, work, parent, priority);
     return NULL;
 }
 
@@ -453,42 +320,51 @@ bool public_live(Number id) {
 
 bool pause_public(Number id, bool paused) {
     for (PublicStream *s in streams) {
-        if (s->identifier == id) {
-            if (!s->verifying && curl_easy_pause(s->easy, paused ? CURLPAUSE_RECV : CURLPAUSE_CONT)) return false;
-            s->paused = paused;
-        }
+        if (s->identifier != id) continue;
+        if (!paused && !writable(s)) return false;
+        s->paused = paused;
+        for (Request *r in s->active)
+            if (curl_easy_pause(r->easy, paused ? CURLPAUSE_RECV : CURLPAUSE_CONT)) return false;
+        if (paused && s->single && s->bytes != s->saved && !checkpoint(s, false)) return false;
+        s->sample = now();
+        s->measured = s->bytes;
+        s->baseline = 0;
     }
     return true;
 }
 
-// Yield to the local socket after each block. A completed curl handle is
-// detached while its descriptor remains pinned through the final check.
-static bool verify_step(PublicStream *s) {
-    unsigned char buffer[256 * 1024];
-    Number remaining = s->bytes - s->offset;
-    if (remaining) {
-        size_t limit = testing && getenv("BDSM_TEST_SLOW_VERIFY") ? 4096 : sizeof buffer;
-        ssize_t count = pread(s->fd, buffer, MIN((Number)limit, remaining), s->offset);
-        if (count <= 0) { hold(s->identifier, "read"); return false; }
-        CC_SHA256_Update(&s->readback, buffer, (CC_LONG)count);
-        s->offset += count;
-        if (s->offset < s->bytes) return true;
-    }
-    unsigned char digest[32];
-    CC_SHA256_Final(digest, &s->readback);
-    if (![s->expected isEqual:hexDigest(digest)] || !publish(s->identifier, &s->original))
-        hold(s->identifier, "slot");
-    return false;
+static bool completed(PublicStream *s, Request *r, long code) {
+    if (code == 200) {
+        if (s->validator || r->fields[@"content-range"]) return false;
+        s->publisher = r->digest;
+        if (!checkpoint(s, true)) return false;
+        test_stop("verified");
+    } else if (code == 206) {
+        if (!acceptRange(s, r)) return false;
+        if (!s->validator || s->bytes < s->total) return true;
+    } else if (code != 416 || !s->validator || s->bytes != s->total ||
+               ![s->validator isEqual:r->fields[@"etag"]] ||
+               ![r->fields[@"content-range"] isEqual:[NSString stringWithFormat:@"bytes */%lld", s->total]])
+        return false;
+    if (s->active.count || s->holes.count || fstat(s->fd, &s->original)) return false;
+    CC_SHA256_Init(&s->readback);
+    s->verifying = YES;
+    return true;
 }
 
 bool pump_public(void) {
     @autoreleasepool {
         if (!streams.count) return false;
         for (PublicStream *s in [streams copy]) {
-            if (s->verifying && !s->paused && !verify_step(s)) {
-                [streams removeObject:s];
-            }
+            if (s->paused) continue;
+            if (sleepTime() - s->slept >= 100) removeStream(s, "sleep");
+            else if (s->verifying) {
+                if (!verify_step(s)) removeStream(s, "read");
+            } else if (s->single && s->bytes > s->saved && now() - s->timestamp >= 2000 &&
+                       !checkpoint(s, false)) removeStream(s, "disk");
         }
+        for (NSInteger priority = 1; priority >= -1; priority--)
+            for (PublicStream *s in [streams copy]) if (s->priority == priority) schedule(s);
         int running, pending;
         CURLMcode result = curl_multi_perform(multi, &running);
         CURLMsg *msg;
@@ -496,19 +372,16 @@ bool pump_public(void) {
             if (msg->msg != CURLMSG_DONE) continue;
             void *context = NULL;
             curl_easy_getinfo(msg->easy_handle, CURLINFO_PRIVATE, &context);
-            PublicStream *s = (__bridge PublicStream *)context;
+            Request *r = (__bridge Request *)context;
+            PublicStream *s = r->job;
             long code = 0;
-            curl_easy_getinfo(s->easy, CURLINFO_RESPONSE_CODE, &code);
-            bool ready = msg->data.result == CURLE_OK && code == 200 && checkpoint(s, true);
-            curl_multi_remove_handle(multi, s->easy);
-            if (ready && !fstat(s->fd, &s->original)) {
-                test_stop("verified");
-                CC_SHA256_Init(&s->readback);
-                s->verifying = YES;
-            } else {
-                hold(s->identifier, "response");
-                [streams removeObject:s];
-            }
+            curl_easy_getinfo(r->easy, CURLINFO_RESPONSE_CODE, &code);
+            CURLcode status = msg->data.result;
+            curl_multi_remove_handle(multi, r->easy);
+            [s->active removeObject:r];
+            if (status != CURLE_OK || !completed(s, r, code))
+                removeStream(s, code == 401 ? "login" : code == 403 ? "denied" :
+                             code == 404 ? "missing" : code / 100 == 3 ? "redirect" : "response");
         }
         if (result != CURLM_OK) stop_public();
         return streams.count > 0;
@@ -516,14 +389,10 @@ bool pump_public(void) {
 }
 
 void stop_public(void) {
-    for (PublicStream *s in streams) {
-        if (!s->verifying) {
-            curl_multi_remove_handle(multi, s->easy);
-            checkpoint(s, false);
-        }
-        if (!s->paused) hold(s->identifier, "restart");
+    for (PublicStream *s in [streams copy]) {
+        if (s->single && !s->verifying && s->bytes > s->saved) checkpoint(s, false);
+        removeStream(s, s->paused ? NULL : "restart");
     }
-    [streams removeAllObjects];
     if (multi) curl_multi_cleanup(multi);
     multi = NULL;
 }

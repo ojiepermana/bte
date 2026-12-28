@@ -154,7 +154,7 @@ static bool respond(const char *body) {
 int32_t bdsm_receive(void) {
     if (pump_public()) {
         struct pollfd p = { .fd = listener, .events = POLLIN };
-        if (poll(&p, 1, 10) <= 0) return 0;
+        if (poll(&p, 1, 1) <= 0) return 0;
     }
     peer = accept(listener, NULL, NULL);
     if (peer < 0) return errno == EINTR ? 0 : -1;
