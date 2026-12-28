@@ -1,6 +1,6 @@
 # 004 · Pencatatan pekerjaan
 
-**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Fondasi · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** L karena pemulihan harus konsisten di antara efek eksternal dan catatan persisten.
 
@@ -24,13 +24,13 @@ Pengembang dapat memulihkan satu pekerjaan per tujuan dari penyimpanan host. BTE
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Model data pekerjaan dan bukti | Fondasi | planned |
-| 2 | Checkpoint transfer yang terbukti | Fondasi | planned |
-| 3 | Peristiwa dan alasan pemulihan | Fondasi | planned |
+| 1 | Model data pekerjaan dan bukti | Fondasi | in-progress |
+| 2 | Checkpoint transfer yang terbukti | Fondasi | in-progress |
+| 3 | Peristiwa dan alasan pemulihan | Fondasi | in-progress |
 
 ## Fondasi
 
-### 1. Model data pekerjaan dan bukti · planned
+### 1. Model data pekerjaan dan bukti · in-progress
 
 Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, bukti dan keputusan sumber tanpa skema aplikasi dalam inti.
 
@@ -44,7 +44,7 @@ Hubungkan permintaan, grup, rencana, pekerjaan, percobaan, versi keadaan, niat, 
 - [ ] /check review
 - [ ] /document
 
-### 2. Checkpoint transfer yang terbukti · planned
+### 2. Checkpoint transfer yang terbukti · in-progress
 
 Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan checkpoint transfer dari pemeliharaan WAL oleh host.
 
@@ -58,7 +58,7 @@ Batasi kemajuan tersimpan pada rentang 64 bit atau bagian yang diakui. Bedakan c
 - [ ] /check review
 - [ ] /document
 
-### 3. Peristiwa dan alasan pemulihan · planned
+### 3. Peristiwa dan alasan pemulihan · in-progress
 
 Konsumen dapat mengejar perubahan dari snapshot dan nomor urut tanpa menebak efek kegagalan.
 
