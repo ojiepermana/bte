@@ -76,7 +76,7 @@
     _make.enabled = complete && p[@"root"] && [p[@"writable"] boolValue];
     _status.stringValue = [NSString stringWithFormat:@"%@ · UID %@ · %@ · %@ · halaman %@ · %@ %@",
         badge(p),p[@"uid"] ?: @"?",_root,_scanning ? @"Rekursif" : @"Folder ini",reply[@"page"] ?: @"?",
-        complete ? @"Lengkap" : @"Parsial",reply[@"reason"] ?: reply[@"error"] ?: @""];
+        complete ? @"Lengkap" : [reply[@"checking"] boolValue] ? @"Parsial, memeriksa revisi" : @"Parsial",reply[@"reason"] ?: reply[@"error"] ?: @""];
     _status.toolTip = _status.stringValue;
     [self filter];
 }

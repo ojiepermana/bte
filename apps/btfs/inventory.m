@@ -9,7 +9,8 @@
 @interface Inventory : NSObject {
     DIR *stream;
     NSString *folder;
-    NSMutableArray *pending;
+    NSMutableArray *pending, *order;
+    NSUInteger checked;
     NSMutableDictionary *names;
     NSInteger page;
     NSString *problem;
@@ -98,25 +99,36 @@ static NSDictionary *record(struct stat s) {
     _recursive = [@YES isEqual:r[@"recursive"]];
     _records = [@{@"":record(st)} mutableCopy];
     _ancestors = [self ancestry:_root];
+    order = [NSMutableArray new];
     pending = [NSMutableArray arrayWithObject:@""];
     return YES;
 }
 
-- (BOOL)stable {
-    int root = [self openFolder:@""];
-    if (root < 0) return NO;
-    close(root);
-    for (NSString *path in _records) {
-        if (!path.length) continue;
-        int fd = directory_fd([_root stringByAppendingPathComponent:path.stringByDeletingLastPathComponent]);
-        if (fd < 0) return NO;
+// Discovery order groups siblings. Bound both metadata reads and parent walks.
+// No descriptor survives a verification turn.
+- (void)verifyPage {
+    int fd = -1, parents = 0;
+    NSString *parent = nil;
+    for (int i = 0; i < 256 && checked < order.count; i++) {
+        NSString *path = order[checked];
+        NSString *relative = path.stringByDeletingLastPathComponent;
+        if (![relative isEqual:parent]) {
+            if (++parents > 16) break;
+            if (fd >= 0) close(fd);
+            parent = relative;
+            fd = [self openFolder:parent];
+        }
         struct stat st;
-        BOOL same = !fstatat(fd,path.lastPathComponent.fileSystemRepresentation,&st,AT_SYMLINK_NOFOLLOW) &&
-            [record(st) isEqual:_records[path]];
-        close(fd);
-        if (!same) return NO;
+        if (fd < 0 || fstatat(fd,path.lastPathComponent.fileSystemRepresentation,&st,AT_SYMLINK_NOFOLLOW) ||
+            ![record(st) isEqual:_records[path]]) {
+            problem = @"Isi berubah";
+            finished = YES;
+            break;
+        }
+        checked++;
     }
-    return YES;
+    if (fd >= 0) close(fd);
+    if (checked == order.count) finished = YES;
 }
 
 - (NSDictionary *)next:(NSDictionary *)r {
@@ -137,8 +149,7 @@ static NSDictionary *record(struct stat s) {
     for (int i = 0; !finished && i < 16; i++) {
         if (!stream) {
             if (!pending.count) {
-                finished = YES;
-                if (![self stable]) problem = @"Isi berubah";
+                [self verifyPage];
                 break;
             }
             folder = pending.lastObject;
@@ -188,6 +199,7 @@ static NSDictionary *record(struct stat s) {
         if (!S_ISREG(st.st_mode) && !S_ISDIR(st.st_mode))
             row[@"issue"] = problem = @"Symlink atau file khusus dilewati";
         else if (S_ISDIR(st.st_mode) && _recursive) [pending addObject:path];
+        [order addObject:path];
         _records[path] = record(st);
         [row addEntriesFromDictionary:_records[path]];
     }
@@ -196,7 +208,7 @@ static NSDictionary *record(struct stat s) {
     _key = NSUUID.UUID.UUIDString;
     page++;
     return @{@"id":_key,@"page":@(page),@"rows":rows,@"more":@(!finished),
-        @"complete":@(finished && !problem),@"reason":problem ?: @"", @"profile":_profile,@"root":_root};
+        @"checking":@(!finished && checked > 0), @"complete":@(finished && !problem),@"reason":problem ?: @"", @"profile":_profile,@"root":_root};
 }
 
 - (NSDictionary *)detail:(NSString *)path {

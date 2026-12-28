@@ -178,6 +178,58 @@ def native(p):
         p.quit()
 
 
+def verifying(p):
+    source, _, _ = fixture(p)
+    root = source.parent
+    for i in range(530):
+        (root / str(i)).touch()
+    with p.worker():
+        action(p, root, 0, production=False)
+        action(p, root, 1, production=False, writable=True)
+        for op in ("cancel", "skip", "change"):
+            page = request(p, "scan", path=str(root), recursive=True, page=1)
+            while not page["checking"]:
+                if page["rows"]:
+                    last = page["rows"][-1]["path"]
+                require(page["more"], "verification ended early")
+                page = request(p, "page", id=page["id"], page=page["page"]+1)
+            require(not page["complete"], "premature completion")
+            denied(request(p, "prepareFile", id=page["id"], action="mkdir", path="", name="probe"))
+            if op == "change":
+                (root / last).write_bytes(b"changed")
+            while page["more"]:
+                page = request(p, "cancel" if op == "cancel" else "page", id=page["id"],
+                               page=page["page"] + (2 if op == "skip" else 1))
+            require(not page["complete"] and page["reason"], page)
+        p.quit()
+    print("AC-2 verification pages: cancel, skip and changed revision held")
+
+
+def deep(p):
+    from time import monotonic
+    source, _, _ = fixture(p)
+    root = source.parent
+    leaf = root
+    for _ in range(300):
+        leaf = leaf / "a"
+        leaf.mkdir()
+    for i in range(9000):
+        (leaf / str(i)).touch()
+    with p.worker():
+        sent = monotonic()
+        page = request(p, "scan", path=str(root), recursive=True, page=1)
+        maximum = monotonic() - sent
+        count = len(page["rows"])
+        while page["more"]:
+            sent = monotonic()
+            page = request(p, "page", id=page["id"], page=page["page"]+1)
+            maximum = max(maximum, monotonic()-sent)
+            count += len(page["rows"])
+        require(page["complete"] and count == 9301 and maximum < 3, (page["reason"], count, maximum))
+        p.quit()
+    print("AC-2 depth 300, 9301 entries, maximum IPC seconds", round(maximum, 3))
+
+
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory(dir="/private/tmp") as temp:
         folder = Path(temp)
@@ -187,3 +239,5 @@ if __name__ == "__main__":
         exceptions(Profile(folder, "exceptions"))
         contention(Profile(folder, "contention"))
         native(Profile(folder, "native"))
+        verifying(Profile(folder, "verifying"))
+        deep(Profile(folder, "deep"))
