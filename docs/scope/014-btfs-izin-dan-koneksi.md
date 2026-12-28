@@ -1,6 +1,6 @@
 # 014 · Izin dan koneksi
 
-**Pemilik** btfs · **Fase** Akses · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** btfs · **Fase** Akses · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** M karena izin harus berlaku untuk semua pintu masuk.
 
@@ -22,23 +22,39 @@ Pengguna dapat menyimpan profil koneksi dan menguji izin per operasi. Profil lok
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Koneksi berversi dan uji akses | Akses | planned |
-| 2 | Perlindungan produksi di worker | Akses | planned |
+| 1 | Koneksi berversi dan uji akses | Akses | in-progress |
+| 2 | Perlindungan produksi di worker | Akses | in-progress |
 
 ## Akses
 
-### 1. Koneksi berversi dan uji akses · planned · needs a decision
+### 1. Koneksi berversi dan uji akses · in-progress
 
 Pisahkan keterjangkauan, autentikasi, daftar, baca, tulis, resume, verifikasi dan pembersihan per alias, akun, lingkungan dan akar.
 
 **Done when:** Hasil bertanggal menyebut operasi yang diizinkan. Profil baca saja tetap dapat membaca. Uji tulis hanya dengan izin memakai item unik dan melaporkan sisa. Profil berubah membatalkan izin lama. Jika akses putus, pekerjaan menunggu akun yang sama.
 
-- [ ] Rancang (spec): `/architect Koneksi berversi dan uji akses`
+- [x] Rancang (spec): `/architect Koneksi berversi dan uji akses` · [0003](../specs/btfs/0003-izin-koneksi.md)
+- [ ] /develop Koneksi berversi dan uji akses
+    - [ ] Revisi dan uji baca (AC-1)
+    - [ ] Uji tulis dan akun (AC-2, AC-3)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
 
-### 2. Perlindungan produksi di worker · planned · needs a decision
+### 2. Perlindungan produksi di worker · in-progress
 
 Batasi operasi pada irisan hak profil dan server, termasuk saat berasal dari panel, seret, profil tersimpan atau antrean lama.
 
 **Done when:** Baca saja menolak setiap mutasi termasuk uji tulis. Produksi menolak FTP biasa, meminta pratinjau baru, konfirmasi alias dan jumlah, serta izin khusus untuk timpa atau hapus. Tidak ada hapus produksi tanpa pengguna. Perubahan hak membatalkan konfirmasi.
 
-- [ ] Rancang (spec): `/architect Perlindungan produksi di worker`
+- [x] Rancang (spec): `/architect Perlindungan produksi di worker` · [0003](../specs/btfs/0003-izin-koneksi.md)
+- [ ] /develop Perlindungan produksi di worker
+    - [ ] Hak efektif (AC-4)
+    - [ ] Persetujuan produksi (AC-5)
+- [ ] /check verify
+- [ ] /test
+- [ ] /check review
+- [ ] /document
+
+[Kode](../../apps/btfs/) · [Verifikasi](014-btfs-izin-dan-koneksi/development-report.md) · [Review](014-btfs-izin-dan-koneksi/review-report.md) · [Uji](014-btfs-izin-dan-koneksi/test-report.md) · [Laporan](014-btfs-izin-dan-koneksi/final-report.md)
