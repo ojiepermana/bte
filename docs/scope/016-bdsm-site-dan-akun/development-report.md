@@ -1,5 +1,18 @@
 # 016 · Verifikasi pengembangan
 
+## Integrasi pada main
+
+Sumber `21cf3670e0ccdc5edcc1094dd8785ba2ac2a1745`, macOS arm64 dan Blood 0.0.23. Lihat [pemetaan arsip](resume-report.md). Leader Astra menangani integrasi. Subagent Developer Astra high menemukan BUG-005, Debugger Sol high memperbaikinya dan Developer Astra high baru memverifikasi. Model dan effort integrasi diperiksa melalui metadata host. Desain yang dicentang diadopsi.
+
+| Uji privat | Hasil lokal |
+|---|---|
+| `python3 -Bu tests/macos/site.py` | AC-1, 2 dan 4. Panel asli, dua akun, satu login untuk sepuluh file, callback loopback, penolakan produksi, putus aktif, migrasi terputus dari v4. Setelah perbaikan isolasi Event, dua pengulangan Leader dan satu Developer lulus. [BUG-005](bugs/BUG-005.md) menahan revisi berubah tanpa mengambil isi saat antrean bergerak. |
+| `python3 -Bu tests/macos/site.py --100gb` | AC-3 dan 4 sebelum perubahan antrean BUG-005. Parsial sparse sintetis 78 GB, revisi berubah tanpa permintaan, kemudian tepat 22 GB dalam 20.981 rentang dan hash seperti di bawah. Ulangi pada tahap Tester. |
+| `python3 -Bu tests/macos/<nama>.py` untuk worker, download, segments, queue024 | Sebelum BUG-005, pemulihan skema 5, UI, TLS lokal, 4.294.967.313 byte dan lima retry lulus. |
+| `python3 -Bu tests/macos/workspace.py` dan `python3 -Bu tools/check.py` | Dua salinan HEAD, kegagalan sintaks disengaja tetap terisolasi, semua target lulus. |
+
+Semua perintah tabel selesai dengan kode 0. Dua percobaan sesudah penambahan kasus antrean sempat gagal pada first receipt sebelum isolasi Event. Gate lokal terpisah dari [kualifikasi resmi per AC](../016-bdsm-site-dan-akun.md#gate-pengembangan-lokal). Produksi terkunci. Hasil ini tidak mengesahkan Dropbox atau Keychain nyata.
+
 ## Arsip sebelum handoff
 
 **Status lama sebelum pemisahan kualifikasi**. Kedua fitur masih memerlukan akses Dropbox resmi. Inspeksi dan pengujian lokal tidak mengesahkan integrasi. Tidak ada akun pribadi, lingkungan produksi, Keychain pengguna atau login Dropbox nyata yang dipakai. Review independen, tahap Tester dan publikasi belum dibuka.
