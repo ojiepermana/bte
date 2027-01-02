@@ -199,10 +199,14 @@ struct Multipart {
                 previous = n
             }
             client.observe("page")
-            if try !page.truncated() { return tags }
+            if try !page.truncated() { break }
             try require(previous > begin)
             try require(try Int(page.value("NextPartNumberMarker")) == previous)
         }
+        for (number, part) in job.parts where part.tag != nil {
+            try require(tags[number] != nil)
+        }
+        return tags
     }
 
     private func transfer(_ job: inout Journal, from url: URL, existing: [Int: String]) throws {

@@ -66,6 +66,7 @@ struct Reply {
 
 struct Profile: Codable, Equatable {
     let account, revision, origin, region, bucket: String
+    let observed, expires: TimeInterval  // UTC seconds since the Unix epoch.
     let virtual, versioned, conditional, partSHA256, emptyPart: Bool
     let minimum, maximum, count: Int
     let prefix: String
@@ -99,16 +100,25 @@ struct ObjectStamp: Equatable {
 struct S3 {
     let profile: Profile
     let directory: URL
-    let credentials: () throws -> Grant
+    let borrowGrant: () throws -> Grant
+    var clock: () -> Date = Date.init
     var observe: (String) -> Void = { _ in }
+
+    func credentials() throws -> Grant {
+        let grant = try borrowGrant()
+        let now = clock()
+        guard profile.observed <= now.timeIntervalSince1970, now.timeIntervalSince1970 < profile.expires,
+              grant.checked <= now, now < grant.expires, !grant.access.isEmpty, !grant.secret.isEmpty
+        else { throw S3Error.denied }
+        return grant
+    }
 
     func request(_ method: String, _ key: String = "", query: [String: String] = [:],
                  fields: [String: String] = [:], data: Data = Data(),
                  to file: URL? = nil, limit: Int = 4 << 20) throws -> Reply {
         let p = profile
         let g = try credentials()
-        guard g.checked <= Date(), Date() < g.expires, !g.access.isEmpty, !g.secret.isEmpty,
-              !p.account.isEmpty, !p.revision.isEmpty, !p.prefix.isEmpty,
+        guard !p.account.isEmpty, !p.revision.isEmpty, !p.prefix.isEmpty,
               let origin = URLComponents(string: p.origin), let host = origin.host,
               !host.isEmpty, origin.user == nil, origin.password == nil, origin.path.isEmpty,
               origin.query == nil, origin.fragment == nil,

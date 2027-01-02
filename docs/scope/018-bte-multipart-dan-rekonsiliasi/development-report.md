@@ -48,3 +48,9 @@ Leader Astra menulis spesifikasi, implementasi dan tes secara inline. Peran insp
 | 1d8e4d0 | Konsistensi bukti terminal, BUG-002 |
 | 57a4a65 | Pemulihan pengakuan bagian, BUG-003 |
 | a9ce250 | Hitungan referensi probe yang diperiksa verify.py |
+
+## Perbaikan review lokal
+
+Terra high meminta perubahan pada a1d5482. [BUG-004](bugs/BUG-004.md) menahan bagian berpengakuan yang menghilang dari halaman berikutnya. [BUG-005](bugs/BUG-005.md) mengikat waktu observasi kemampuan endpoint ke jurnal. Profil sandbox juga wajib menyediakan observed dan expires sebagai detik Unix bulat yang masih berlaku. Kedua perbaikan oleh Sol high lulus pengulangan MinIO privat oleh Leader. Tidak ada PUT atau finalisasi untuk inventaris yang kehilangan pengakuan. Tidak ada permintaan dengan profil masa depan atau kedaluwarsa walau kredensial masih berlaku.
+
+Regresi tambahan lokal di basis integrasi keluar 0 untuk verify_dependencies, reservations, volumes, volume_operator, volume_network dengan WebDAV loopback, worker, file_worker, connections, inventory, panels, download, segments, queue024 dan site melalui python3 tests/macos/<nama>.py. Percobaan volumes pertama saat WebDAV aktif melewati 45 detik. Pengulangan terpisah lulus tanpa mengubah timeout atau kode. Citra APFS dan WebDAV sintetis tidak membuktikan perangkat eksternal.

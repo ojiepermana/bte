@@ -22,12 +22,21 @@ struct S3Probe {
         do {
             let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
             let profile = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: root.appendingPathComponent("profile")))
+            let clock: () -> Date
+            #if S3_QUALIFICATION
+            clock = Date.init
+            #else
+            if let seconds = env["TEST_NOW"].flatMap(TimeInterval.init) {
+                clock = { Date(timeIntervalSince1970: seconds) }
+            } else { clock = Date.init }
+            #endif
             var client = S3(profile: profile, directory: root) {
-                Grant(checked: Date().addingTimeInterval(-1), expires: Date().addingTimeInterval(300),
+                Grant(checked: clock().addingTimeInterval(-1), expires: clock().addingTimeInterval(300),
                       list: true, read: env["DENY"] == nil, write: true, resume: true,
                       readBack: env["WEAK"] == nil, access: env["S3_TEST_ACCESS"] ?? "",
                       secret: env["S3_TEST_SECRET"] ?? "", token: env["S3_TEST_TOKEN"])
             }
+            client.clock = clock
             let command = CommandLine.arguments[1]
             let key = profile.prefix + "sample"
             switch command {

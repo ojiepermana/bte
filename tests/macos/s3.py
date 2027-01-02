@@ -34,7 +34,9 @@ def build(root, qualification=False):
 
 def exercise(root, origin, env):
     bucket = "scope-" + uuid.uuid4().hex
-    profile = dict(account="synthetic", revision="1", origin=origin, bucket=bucket, region="us-east-1",
+    observed = int(time.time())
+    profile = dict(observed=observed, expires=observed+3600,
+                   account="synthetic", revision="1", origin=origin, bucket=bucket, region="us-east-1",
                    virtual=False, versioned=True, conditional=True, partSHA256=False, emptyPart=True,
                    minimum=5*MIB, maximum=5*1024*MIB, count=10000, prefix="test/")
     (root / "profile").write_text(json.dumps(profile))
@@ -189,8 +191,11 @@ def exercise(root, origin, env):
             pass
 
         def forward(self):
+            self.server.requests += 1
             self.close_connection = True
             data = self.rfile.read(int(self.headers.get("Content-Length", "0")))
+            if self.command == "PUT":
+                self.server.puts += 1
             complete = self.command == "POST" and "uploadId=" in self.path
             if complete:
                 self.server.completions += 1
@@ -209,6 +214,13 @@ def exercise(root, origin, env):
                         body = b"<Error><Code>InternalError</Code></Error>"
                     if fault == "short":
                         body = b"<CompleteMultipartUploadResult>"
+                if fault == "missing" and self.command == "GET" and "uploadId=" in self.path and not self.server.hidden:
+                    page = ET.fromstring(body)
+                    for part in page.findall("{*}Part"):
+                        if part.findtext("{*}PartNumber") == "2":
+                            page.remove(part)
+                            body = ET.tostring(page)
+                            self.server.hidden = True
                 if fault == "corrupt" and self.command == "GET" and "versionId=" in self.path:
                     body = bytes([body[0] ^ 1]) + body[1:]
                 self.send_response_only(response.status)
@@ -225,14 +237,47 @@ def exercise(root, origin, env):
 
         do_GET = do_HEAD = do_PUT = do_POST = forward
 
-    for fault in ("drop", "error", "short", "race", "corrupt"):
+    for fault in ("expiry", "missing", "drop", "error", "short", "race", "corrupt"):
         with http.server.HTTPServer(("127.0.0.1", 0), Relay) as relay:
+            relay.requests = 0
+            relay.hidden = False
+            relay.puts = 0
             relay.completions = 0
             relay.status = None
             listener = threading.Thread(target=relay.serve_forever, args=(.03,), daemon=True)
             listener.start()
             try:
-                case = job(fault, 12345, origin="http://127.0.0.1:" + str(relay.server_port))
+                address = "http://127.0.0.1:" + str(relay.server_port)
+                if fault == "expiry":
+                    case = job(fault, 8*MIB+1, origin=address)
+                    path = case / "upload.json"
+                    run("upload", "denied", 2, folder=case, TEST_NOW=str(observed-1))
+                    if relay.requests or path.exists():
+                        raise AssertionError("future profile used")
+                    run("upload", "", -signal.SIGKILL, folder=case, STOP="part1", TEST_NOW=str(observed))
+                    saved = path.read_bytes()
+                    recorded = json.loads(saved)["profile"]
+                    if recorded["observed"] != observed or recorded["expires"] != profile["expires"]:
+                        raise AssertionError("profile validity missing from journal")
+                    requests = relay.requests
+                    run("upload", "denied", 2, folder=case, TEST_NOW=str(profile["expires"]))
+                    if relay.requests != requests or path.read_bytes() != saved:
+                        raise AssertionError("expired profile caused an effect on restart")
+                    print("MinIO future and expired profiles denied before network, unchanged journal OK", flush=True)
+                    continue
+                if fault == "missing":
+                    case = job(fault, 8*MIB+1, origin=address)
+                    run("upload", "", -signal.SIGKILL, folder=case, STOP="part2")
+                    path = case / "upload.json"
+                    saved = path.read_bytes()
+                    if not json.loads(saved)["parts"]["2"].get("tag") or relay.puts != 2:
+                        raise AssertionError("second part not acknowledged")
+                    run("upload", "held", 2, folder=case)
+                    if not relay.hidden or relay.puts != 2 or relay.completions or path.read_bytes() != saved:
+                        raise AssertionError("missing acknowledged part caused a mutation")
+                    print("MinIO missing acknowledged part held, no PUT or completion OK", flush=True)
+                    continue
+                case = job(fault, 12345, origin=address)
                 if fault == "race":
                     run("upload", "conflict", 2, folder=case)
                     if relay.status != 412 or setup("/race/result", method="GET") != b"another writer":
@@ -329,6 +374,9 @@ def external(root, provider):
             or not re.fullmatch("scope018/[a-f0-9]{32}/", p["prefix"])
             or not re.fullmatch("[a-f0-9]{64}", p["sampleSHA256"])):
         raise ValueError("dedicated synthetic profile required")
+    if (type(p.get("observed")) is not int or type(p.get("expires")) is not int
+            or not p["observed"] <= time.time() < p["expires"]):
+        raise ValueError("current capability timestamps required in Unix seconds")
     aws = provider == "aws"
     if aws and not re.fullmatch("[a-z0-9-]+", p["region"]):
         raise ValueError("invalid region")
@@ -336,7 +384,8 @@ def external(root, provider):
         raise ValueError("invalid R2 sandbox")
     origin = ("https://s3." + p["region"] + ".amazonaws.com" if aws
               else "https://" + p["account"] + ".r2.cloudflarestorage.com")
-    profile = dict(account=p["account"], revision="1", origin=origin, bucket=p["bucket"],
+    profile = dict(observed=p["observed"], expires=p["expires"],
+                   account=p["account"], revision="1", origin=origin, bucket=p["bucket"],
                    region=p["region"] if aws else "auto", virtual=aws, versioned=aws,
                    conditional=aws, partSHA256=aws, emptyPart=False, minimum=5*MIB,
                    maximum=5*1024*MIB, count=10000, prefix=p["prefix"])
