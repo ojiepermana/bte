@@ -54,9 +54,9 @@ Laporkan kemampuan baca dan tulis terpisah untuk mode biner. FTP membutuhkan per
 - [x] /develop Transfer FTP dan FTPS
     - [x] FTP biner dan izin (AC-2)
     - [x] Proteksi FTPS dan transfer besar (AC-3, AC-5)
-- [ ] /check verify
-- [ ] /test
-- [ ] /check review
+- [x] /check verify
+- [x] /test
+- [x] /check review
 - [ ] /document
 
 ### 3. Transfer SFTP terverifikasi · in-progress
@@ -69,9 +69,9 @@ Pertahankan identitas host dan sumber, termasuk saat endpoint tidak menyediakan 
 - [x] /develop Transfer SFTP terverifikasi
     - [x] Kunci dan bukti revisi (AC-4)
     - [x] Putus sambung dan transfer besar (AC-4, AC-5)
-- [ ] /check verify
-- [ ] /test
-- [ ] /check review
+- [x] /check verify
+- [x] /test
+- [x] /check review
 - [ ] /document
 
 ## Pengembangan lokal dan kualifikasi akhir
