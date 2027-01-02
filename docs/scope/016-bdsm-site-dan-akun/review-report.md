@@ -1,22 +1,16 @@
 # Review, main, 2027-01-02
 
 **Reviewed by**: Terra high (author: Astra dan Sol)
-**Scope**: 35 file, scope 016 terhadap 9a62e8138b6756a6502f88faa8265d8e4664277e
-**Verdict**: Changes requested
+**Scope**: 35 file, scope 016 terhadap 9a62e8138b6756a6502f88faa8265d8e4664277e, HEAD 26f52981ec43fd460e509825c1cb3c256fa15040
+**Verdict**: Approve
 
 ## Summary
-Perubahan menambahkan Site Dropbox, pemulihan berdasarkan identitas dan revisi, serta pemisahan pengembangan lokal dari kualifikasi resmi. Kedua temuan cakupan review sebelumnya telah ditangani melalui fixture respons 206 salah dan navigasi folder serta halaman lanjutan. Satu cabang file kosong yang dapat diuji secara lokal masih belum dibuktikan.
-
-## Major
-### 🟠 Jalur file kosong belum diuji, `apps/bdsm/segments.inc:392`
-**Problem**: File Dropbox berukuran nol melewati permintaan rentang dan langsung memasuki verifikasi khusus melalui `completeProbe`. Spesifikasi 0005 mensyaratkan pemeriksaan metadata dan content hash tanpa Range, tetapi fixture `tests/macos/site.py:35` hanya menghasilkan file berukuran nonnol, termasuk mode 100 GB. Tidak ada pengujian yang membuktikan cabang ini atau penolakan hash kosong yang salah.
-**Why it matters**: Berkas kosong merupakan masukan sah yang mengambil jalur berbeda dari seluruh kasus transfer yang telah diuji. Kesalahan di penanganan hash atau publikasi akan luput dari gate lokal, walaupun perilakunya dapat diuji dengan server sintetis tanpa Dropbox resmi.
-**Suggested fix**: Tambahkan fixture file kosong dengan hash Dropbox yang dihitung secara independen. Periksa metadata, tidak adanya permintaan isi atau Range, dan publikasi file kosong; tambahkan kasus hash tidak cocok yang tidak boleh dipublikasikan.
+Perubahan menambahkan Site Manager Dropbox, validasi identitas dan revisi sebelum pemulihan, serta penguncian akses resmi pada build biasa. Tidak ditemukan blocker atau major untuk gate pengembangan lokal. Kualifikasi layanan Dropbox dan Keychain nyata tetap tertunda dan review ini tidak menyatakannya lulus.
 
 ## Strengths
-- Build biasa menolak host dan kunci Dropbox; hanya build kualifikasi yang membuka host resmi.
-- Respons 206 dengan rentang, metadata dan encoding salah kini diuji terhadap parsial persisten; pengujian folder dan cursor juga memeriksa pilihan lintas akun dan halaman lama.
-- Uji lokal mencakup putus aktif, revisi berubah tanpa permintaan isi, pemulihan sepuluh pekerjaan dan migrasi v4 yang terinterupsi.
+- Build biasa menolak kunci dan host Dropbox resmi; profil uji tetap menggunakan loopback.
+- Pemulihan mengikat akun dan snapshot file, memeriksa metadata dan rentang sebelum menulis, lalu memverifikasi hash sebelum publikasi.
+- Uji sintetis mencakup pemulihan sepuluh pekerjaan, putus aktif, migrasi terinterupsi dan parsial persisten.
 
 ## Test coverage
-Review ini memeriksa diff 35 file dan inventaris untracked yang kosong; suite tidak dijalankan ulang dalam review ini. Dua temuan review sebelumnya telah ditangani pada `tests/macos/site.py` dan hasilnya tercatat dalam laporan pengembangan. File kosong masih memerlukan bukti lokal. Kualifikasi Dropbox resmi dan Keychain nyata tetap tertunda dan tidak dinyatakan lulus.
+Inventaris untracked kosong. Temuan review sebelumnya telah ditangani: navigasi folder dan cursor memeriksa pilihan lama serta lintas akun; respons 206 yang salah mempertahankan parsial dan catatan segmen; dua file kosong memeriksa metadata tanpa permintaan isi, publikasi hash benar dan penolakan hash salah. Bukti eksekusi dicatat dalam laporan pengembangan; suite tidak dijalankan ulang dalam review ini. Pengujian layanan resmi per AC masih diperlukan sebelum aktivasi produksi.
