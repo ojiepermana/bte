@@ -41,7 +41,12 @@ class Fixture:
 
     def run(self, *args, code=0, **flags):
         child = self.launch(*args, **flags)
-        output = child.communicate(timeout=30)[0].strip()
+        try:
+            output = child.communicate(timeout=30)[0].strip()
+        except subprocess.TimeoutExpired:
+            child.kill()
+            child.wait()
+            raise
         assert child.returncode == code, (args, output, child.returncode)
         return output
 
@@ -129,6 +134,46 @@ def exercise(directory):
         assert "held" in out or "hold" in out
         assert f.source.read_bytes() == before
     print("AC4 reader, replacement, missing or changed target, revoked permission, lost control, late change held")
+
+    for point in ("before", "failed", "after"):
+        for action in ("cancel", "keep", "pause"):
+            f = Fixture(directory)
+            f.ready([plan(mode=3, duration=100)])
+            if point == "failed":
+                f.run("clean", 2, 110, code=2, FAIL="1")
+                assert "failed" in f.run("status")
+            else:
+                f.run("clean", 2, 110, code=-signal.SIGKILL, CRASH=point)
+                assert "intent" in f.run("status")
+            journal = f.root / "private.sqlite"
+            backup = f.root / "backup"
+            shutil.copyfile(journal, backup)
+            state = "uncertain" if point == "after" else ("kept" if action == "keep" else "open")
+            assert f.run(action, 3, 111).split()[:2] == ["4", state]
+            assert f.run("retry", 3, 112).split()[:2] == ["4", state]
+            if point == "after":
+                assert not f.source.exists() and f.target.exists()
+                continue
+            assert f.run("status") == "4 " + state
+            expected = "4 kept" if action == "keep" else "5 open keep 1 1 110"
+            assert f.run("clean", 4, 112) == expected
+            assert f.source.read_bytes() == f.target.read_bytes()
+            assert not (f.root / "effect").exists()
+            shutil.copyfile(backup, journal)
+            assert f.run("retry", 3, 112, code=2) == "held reconcile"
+            assert f.source.read_bytes() == f.target.read_bytes()
+    print("AC3/5 cancel, keep and pause after crash or failure, stale retry held, missing receipt uncertain", flush=True)
+
+    f = Fixture(directory)
+    f.ready()
+    f.run("clean", 2, 10, code=-signal.SIGKILL, CRASH="before")
+    f.source.unlink()
+    shutil.copyfile(f.target, f.source)
+    replacement = f.source.stat().st_ino
+    f.run("cancel", 3, 11, code=2)
+    f.run("retry", 3, 12, code=2)
+    assert f.source.stat().st_ino == replacement and f.source.read_bytes() == f.target.read_bytes()
+    print("AC4 replacement with matching bytes held during recovery")
 
     for point in ("before", "after", "failed"):
         f = Fixture(directory)

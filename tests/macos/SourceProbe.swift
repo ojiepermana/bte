@@ -55,10 +55,7 @@ struct SourceProbe {
                         return route.versioned ? (nil, response) : (response, nil)
                     }
                     let path = root + "/target" + String(route.id)
-                    if route.versioned {
-                        // A fresh version stamp from the private loopback service.
-                        return (nil, try String(contentsOfFile: path + ".version", encoding: .utf8))
-                    }
+                    guard !route.versioned else { throw ReservationError.unsafe }
                     return (try sourceDigest(path), nil)
                 }, policy: { values in
                     let child = Process()

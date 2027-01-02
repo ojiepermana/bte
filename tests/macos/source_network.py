@@ -64,14 +64,18 @@ def transfer(base, origin, env, fixture, port, auth, command):
         assert len(versions) == 1 and not history.findall("{*}DeleteMarker")
         return versions[0].findtext("{*}VersionId")
 
-    def clean(sequence, expected):
+    def clean(sequence, expected, unavailable=None):
         child = fixture.launch("clean", sequence, 100, LOOPBACK="1")
         try:
             for line in child.stdout:
                 if not line.startswith("observe "):
                     assert line.strip() == expected, line
                     break
-                reply = sftp(ssh.COMPARE) if line.strip() == "observe 1" else version()
+                route = int(line.split()[1])
+                if unavailable == route:
+                    reply = ""
+                else:
+                    reply = sftp(ssh.COMPARE) if route == 1 else version()
                 print(reply, file=child.stdin, flush=True)
             else:
                 raise AssertionError("missing decision")
@@ -114,7 +118,12 @@ def transfer(base, origin, env, fixture, port, auth, command):
             fixture.run("resume", 6, 100)
             clean(7, "8 deleted delete 2 2 20")
     else:
-        clean(4, "5 deleted delete 2 2 20")
+        # An earlier valid proof cannot authorize deletion without fresh
+        # readback permission or access to the current version.
+        clean(4, "5 open hold 2 2 20", unavailable=1)
+        clean(5, "6 open hold 2 2 20", unavailable=2)
+        assert fixture.source.exists()
+        clean(6, "7 deleted delete 2 2 20")
         assert not fixture.source.exists()
     events = (root / "events").read_text().splitlines()
     assert [e for e in events if e.startswith("part")] == [

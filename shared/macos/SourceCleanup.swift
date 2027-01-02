@@ -185,6 +185,28 @@ final class SourceCleanup {
             if row.sequence != expected || ["deleted", "kept", "uncertain"].contains(row.state) { return row }
             row.commands[id] = token
             row.sequence += 1
+            func sameSource() throws -> Bool {
+                guard controlled(), authorized(), row.source.links == 1,
+                      try LocalPath(root: root, relative: name) == row.source,
+                      try sourceDigest(row.source.path) == row.hash else { return false }
+                return try LocalPath(root: root, relative: name) == row.source
+            }
+            let protecting = command == .keep || command == .pause || command == .cancel
+            if row.state == "intent" && (protecting || command == .retry) {
+                var info = stat()
+                if lstat(row.source.path, &info) != 0 && errno == ENOENT {
+                    row.state = "uncertain"
+                    try saveProtection(&row)
+                    return row
+                }
+            }
+            // Retire the prior deletion decision under the writer lock. An
+            // interrupted unlink needs proof that the frozen revision survived.
+            if protecting && (row.state == "intent" || row.state == "failed") {
+                if row.state == "intent" { try requireSource(try sameSource()) }
+                row.state = "open"
+                row.decision = ""
+            }
             if command == .pause || command == .resume || command == .cancel {
                 try requireSource(row.state == "open" && !row.cancelled)
                 row.cancelled = command == .cancel
@@ -193,7 +215,6 @@ final class SourceCleanup {
                 return row
             }
             if command == .keep {
-                try requireSource(row.state != "intent")
                 row.state = "kept"
                 try saveProtection(&row)
                 return row
@@ -207,20 +228,6 @@ final class SourceCleanup {
             }
             try requireSource((command == .clean && row.state == "open") ||
                               (command == .retry && ["intent", "failed"].contains(row.state)))
-            if row.state == "intent" {
-                var info = stat()
-                if lstat(row.source.path, &info) != 0 && errno == ENOENT {
-                    row.state = "uncertain"
-                    try save(row)
-                    return row
-                }
-            }
-            func sameSource() throws -> Bool {
-                guard controlled(), authorized(), row.source.links == 1,
-                      try LocalPath(root: root, relative: name) == row.source,
-                      try sourceDigest(row.source.path) == row.hash else { return false }
-                return try LocalPath(root: root, relative: name) == row.source
-            }
             func evaluate() throws -> String {
                 var values: [UInt64] = [now, controlled() ? 1 : 0, 1]
                 for plan in row.plans {
