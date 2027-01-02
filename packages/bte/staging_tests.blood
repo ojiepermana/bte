@@ -1,0 +1,72 @@
+namespace bte
+
+priv fn stage_route(object: u64, bytes: u64) -> StageRoute {
+    let input = StageInput {
+        endpoint: 1, account: 2, object, revision: 3, authority: 4, share: true,
+        size: .Some(bytes), approved: .None, reread: false
+    }
+    StageRoute { input, destination: object, readBack: false }
+}
+
+test "025 AC1 12 files, top slots, one margin, insufficient space retains estimates" {
+    let sizes: Vec<u64> = [1, 18, 6, 6, 6, 6, 6, 6, 6, 12, 13, 14]
+    let gb: u64 = 1000000000
+    let routes: Vec<StageRoute> = []
+    for i in 0..sizes.len() { routes.push(stage_route(i + 1, sizes[i] * gb)) }
+    let .Ok(cost) = stage_preview(routes, [], 1, 2 * gb, .Some(15 * gb)) else { assert false; return }
+    assert cost.incoming == 100 * gb && cost.outgoing == 100 * gb && !cost.estimated
+    assert cost.space.peak == 20 * gb && cost.space.required == 20 * gb && cost.space.reason == .Space
+    let .Ok(two) = stage_preview(routes, [], 2, 2 * gb, .Some(34 * gb)) else { assert false; return }
+    assert two.space.peak == 34 * gb && two.space.reason == .Ready
+}
+
+test "025 AC1 sharing, verification and authority are explicit" {
+    let a = stage_route(1, 9)
+    a.input.reread = true
+    let b = a.clone()
+    b.destination = 2
+    b.readBack = true
+    let .Ok(shared) = stage_preview([a.clone(), b.clone()], [], 2, 1, .Some(10)) else { assert false; return }
+    assert shared.incoming == 9 && shared.outgoing == 18 && shared.space.peak == 10
+    assert shared.reread == 9 && shared.readBack == 9
+    b.input.share = false
+    let .Ok(separate) = stage_preview([a.clone(), b.clone()], [], 2, 1, .Some(10)) else { assert false; return }
+    assert separate.incoming == 18 && separate.reread == 18 && separate.space.peak == 19
+    b.input.share = true
+    b.input.authority = 7
+    let .Ok(other) = stage_preview([a.clone(), b.clone()], [], 2, 1, .None) else { assert false; return }
+    assert other.incoming == 18 && other.space.reason == .Unknown
+    b.input.size = .Some(10)
+    assert stage_preview([a.clone(), b.clone()], [], 1, 0, .None) is .Err(.Invalid)
+    assert stage_preview([a.clone(), a], [], 1, 0, .None) is .Err(.Duplicate)
+}
+
+test "025 AC2 retained allocations reduce only new space and reject impossible evidence" {
+    let held = StageClaim { reserved: 18, allocated: 6 }
+    let .Ok(first) = stage_space([held], [], 1, 2, .Some(14)) else { assert false; return }
+    assert first.peak == 20 && first.required == 14 && first.reason == .Ready
+    let .Ok(next) = stage_space([held], [3,9], 1, 2, .Some(22)) else { assert false; return }
+    assert next.peak == 29 && next.required == 23 && next.reason == .Space
+    held.allocated = 19
+    assert stage_space([held], [], 1, 2, .None) is .Err(.Invalid)
+    assert stage_space([], [1], 0, 0, .None) is .Err(.Invalid)
+    assert stage_space([], [std.u64.MAX], 1, 1, .None) is .Err(.Overflow)
+}
+
+test "025 AC2 unknown requires positive ceiling, zero is distinct and overflow holds" {
+    let row = stage_route(1, 0)
+    let .Ok(empty) = stage_preview([row.clone()], [], 1, 0, .Some(0)) else { assert false; return }
+    assert empty.incoming == 0 && !empty.estimated && empty.space.reason == .Ready
+    row.input.size = .None
+    assert stage_preview([row.clone()], [], 1, 0, .None) is .Err(.Unknown)
+    row.input.approved = .Some(0)
+    assert stage_preview([row.clone()], [], 1, 0, .None) is .Err(.Unknown)
+    row.input.approved = .Some(12)
+    let .Ok(maximum) = stage_preview([row.clone()], [], 1, 0, .Some(11)) else { assert false; return }
+    assert maximum.estimated && maximum.incoming == 12 && maximum.space.reason == .Space
+    row.input.size = .Some(13)
+    assert stage_preview([row.clone()], [], 1, 0, .None) is .Err(.Limit)
+    let big = stage_route(2, std.u64.MAX)
+    let small = stage_route(3, 1)
+    assert stage_preview([big,small], [], 1, 0, .None) is .Err(.Overflow)
+}

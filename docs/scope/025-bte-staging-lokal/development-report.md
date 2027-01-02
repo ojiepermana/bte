@@ -9,3 +9,9 @@ Pada main setelah 7678d97, dev025 (Astra 6.3 high terkonfirmasi melalui metadata
 ## Kontrak host
 
 Panggil stage_preview dengan ID sumber dan tujuan yang dipetakan tanpa tabrakan. Tujuan mengidentifikasi objek penuh. Masukkan penghuni yang masih tertahan sekali dan gunakan slot untuk grup baru. Bekukan satu StagePlan per grup yang boleh dibagi. Host menyediakan satu direktori privat stabil per volume, UUID volume tepercaya, margin tetap, pemilik unik dan direktori jurnal terpisah per penulis. Panggil provision sekali, run untuk mulai atau pulih, lalu cleanup setelah semua bukti tersimpan. Kunci eksklusif meliputi I/O sehingga pemanggil lain perlu mencoba lagi. Pembaca bertanggung jawab membatasi tulis dan memeriksa revisi. Penyedia bertanggung jawab atas jurnal protokol. Pertahankan semua jurnal sampai pembersihan berhasil.
+
+## Integrasi pada 12e5d4d
+
+Leader Astra memasukkan kode 4312ea9 dan 5bfd31b dari arsip 4f2a84e. Verifikator baru Astra 6.3 high memeriksa sembilan berkas identik dan satu penyesuaian pada apps/probe/main.blood yang mempertahankan executor 052 bersama stage. Adapter 053 tetap utuh. Penomoran 0013 mempertahankan seluruh kriteria. Ringkasan cocok dengan 62 baris indeks, termasuk 1/13 P2.
+
+Pada sumber gabungan, python3 tools/check.py keluar 0 untuk empat target dengan 53/53 tes inti serta lint bersih. python3 -Bu tests/macos/staging.py keluar 0 untuk delapan kelompok pemeriksaan integrasi, termasuk pemulihan reservasi, unggahan dan bukti terminal. Leader menjalankan executor.py dan p2.py pada fixture privat dan memeriksa diff terhadap basis serta arsip.

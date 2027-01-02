@@ -1,0 +1,104 @@
+namespace bte
+
+// Occupants include every retained copy, even when no worker is active.
+// "allocated" is measured disk usage capped at logical length, never EOF alone.
+@derive(Copy, Eq)
+pub struct StageClaim { reserved: u64, allocated: u64 }
+
+@derive(Copy, Eq)
+pub struct StageSpace { peak: u64, required: u64, reason: Reason }
+
+pub fn stage_space(existing: Vec<StageClaim>, upcoming: Vec<u64>, slots: u64,
+                   margin: u64, free: Option<u64>) -> Result<StageSpace, Reason> {
+    if slots == 0 { return .Err(.Invalid) }
+    let peak = margin
+    let required = margin
+    for row in existing {
+        if row.allocated > row.reserved { return .Err(.Invalid) }
+        if row.reserved > std.u64.MAX - peak { return .Err(.Overflow) }
+        peak = peak + row.reserved
+        required = required + (row.reserved - row.allocated)
+    }
+    let sizes = upcoming.clone()
+    sizes.sort_by { a, b => Ord.cmp(b, a) }
+    for i in 0..sizes.len() {
+        if i >= slots { break }
+        if sizes[i] > std.u64.MAX - peak { return .Err(.Overflow) }
+        peak = peak + sizes[i]
+        required = required + sizes[i]
+    }
+    let reason: Reason = .Unknown
+    if free is .Some(bytes) { reason = if bytes >= required { .Ready } else { .Space } }
+    .Ok(StageSpace { peak, required, reason })
+}
+
+// The host interns exact endpoint/account/object/revision and authority IDs.
+// Only routes explicitly allowing sharing may reuse another read.
+@derive(Eq)
+pub struct StageInput {
+    endpoint: u64, account: u64, object: u64, revision: u64, authority: u64,
+    share: bool, size: Option<u64>, approved: Option<u64>, reread: bool
+}
+
+@derive(Eq)
+pub struct StageRoute { input: StageInput, destination: u64, readBack: bool }
+
+// Byte counts are upper bounds whenever estimated is true. An unbounded
+// unknown has no numeric preview and returns Unknown, never zero.
+@derive(Copy, Eq)
+pub struct StageCost {
+    estimated: bool, incoming: u64, outgoing: u64,
+    reread: u64, readBack: u64, space: StageSpace
+}
+
+pub fn stage_preview(routes: Vec<StageRoute>, existing: Vec<StageClaim>, slots: u64,
+                     margin: u64, free: Option<u64>) -> Result<StageCost, Reason> {
+    if routes.is_empty() { return .Err(.Invalid) }
+    let estimated = false
+    let incoming: u64 = 0
+    let outgoing: u64 = 0
+    let reread: u64 = 0
+    let readBack: u64 = 0
+    let sizes: Vec<u64> = []
+    for i in 0..routes.len() {
+        let row = routes[i].clone()
+        let src = row.input
+        if src.endpoint == 0 || src.account == 0 || src.object == 0 || src.revision == 0 ||
+            src.authority == 0 || row.destination == 0 { return .Err(.Invalid) }
+        let bytes: u64 = 0
+        if src.size is .Some(known) {
+            if known > (src.approved ?? std.u64.MAX) { return .Err(.Limit) }
+            bytes = known
+        } else {
+            bytes = src.approved ?? 0
+            if bytes == 0 { return .Err(.Unknown) }
+            estimated = true
+        }
+        let shared = false
+        for j in 0..i {
+            let previous = routes[j].clone()
+            if previous.destination == row.destination { return .Err(.Duplicate) }
+            let other = previous.input
+            if src.endpoint == other.endpoint && src.account == other.account &&
+                src.object == other.object && src.revision == other.revision {
+                if src.size != other.size { return .Err(.Invalid) }
+                if src.share && other.share && src.authority == other.authority {
+                    if src != other { return .Err(.Invalid) }
+                    shared = true
+                }
+            }
+        }
+        if bytes > std.u64.MAX - outgoing { return .Err(.Overflow) }
+        outgoing = outgoing + bytes
+        if row.readBack { readBack = readBack + bytes }
+        if !shared {
+            sizes.push(bytes)
+            incoming = incoming + bytes
+            if src.reread { reread = reread + bytes }
+        }
+    }
+    match stage_space(existing, sizes, slots, margin, free) {
+        .Err(reason) => .Err(reason),
+        .Ok(space) => .Ok(StageCost { estimated, incoming, outgoing, reread, readBack, space }),
+    }
+}

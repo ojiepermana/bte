@@ -138,7 +138,7 @@ extension GCS {
         return result
     }
 
-    func upload(_ key: String, from source: URL) throws -> String {
+    func upload(_ key: String, from source: URL, operation: UUID? = nil, sha: Data? = nil) throws -> String {
         let store = try UploadStore(directory)
         return try store.exclusive {
             _ = try permit(.write, key)
@@ -146,12 +146,14 @@ extension GCS {
             if let bytes = try store.read("upload.json") {
                 job = try JSONDecoder().decode(Upload.self, from: bytes)
                 try job.validate(profile, key)
-                try require(job.phase != .creating)
+                try require(job.phase != .creating && (operation == nil || operation?.uuidString == job.operation))
             } else {
                 try store.checkpoint()
                 try require(try store.read("session") == nil)
                 job = Upload(profile: profile, key: key, source: try Source(source))
+                if let operation { job.operation = operation.uuidString }
             }
+            if let sha { try require(job.source.digest.sha == sha.base64EncodedString()) }
             do {
                 return try transfer(&job, store, source)
             } catch TransferError.conflict {

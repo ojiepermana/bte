@@ -1,0 +1,27 @@
+namespace probe
+
+// One admission at a time under the shared volume lock.
+priv fn stage(args: Vec<str>) -> u8 needs { std.sys.Stdio } {
+    if args.len() < 4 || args.len() % 2 != 0 { return 2 }
+    try {
+        let free = std.num.parse_u64(args[1])?
+        let margin = std.num.parse_u64(args[2])?
+        let next = std.num.parse_u64(args[3])?
+        let claims: Vec<bte.StageClaim> = []
+        let i: u64 = 4
+        while i < args.len() {
+            claims.push(bte.StageClaim {
+                reserved: std.num.parse_u64(args[i])?, allocated: std.num.parse_u64(args[i+1])?
+            })
+            i = i + 2
+        }
+        let .Ok(space) = bte.stage_space(claims, [next], 1, margin, .Some(free)) else { return 2 }
+        let result = if space.reason == .Ready { "ready" } else { "space" }
+        std.sys.Stdio.write_out(result)?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
+}

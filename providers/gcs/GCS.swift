@@ -136,7 +136,7 @@ struct GCS {
 
     func request(_ access: Access, _ name: String, query: [String: String] = [:],
                  session: String? = nil, headers: [String] = [], body: Data = Data(),
-                 output: URL? = nil, limit: Int = 4 << 20) throws -> Reply {
+                 output: URL? = nil, borrowed: Int32? = nil, limit: Int = 4 << 20) throws -> Reply {
         let url, method: String
         let params = query.sorted { $0.key < $1.key }.map { encoded($0.key) + "=" + encoded($0.value) }
         let suffix = params.isEmpty ? "" : "?" + params.joined(separator: "&")
@@ -163,11 +163,14 @@ struct GCS {
         try require(headers.allSatisfy { $0.utf8.allSatisfy { (32...126).contains($0) } })
         let fields = (["Authorization: Bearer " + token, "Expect:"] + headers).joined(separator: "\n")
         let path = output ?? directory.appendingPathComponent(UUID().uuidString)
-        let fd = open(path.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+        try require(limit >= 0 && (borrowed == nil || output == nil))
+        let fd = borrowed ?? open(path.path, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
         try require(fd >= 0)
         defer {
-            close(fd)
-            if output == nil { unlink(path.path) }
+            if borrowed == nil {
+                close(fd)
+                if output == nil { unlink(path.path) }
+            }
         }
         var raw = [CChar](repeating: 0, count: 65536)
         let status = body.withUnsafeBytes {
@@ -189,7 +192,7 @@ struct GCS {
             }
         }
         if access != .write { try require(response["location"] == nil) }
-        return Reply(status: status, headers: response, body: output == nil ? try Data(contentsOf: path) : Data())
+        return Reply(status: status, headers: response, body: output == nil && borrowed == nil ? try Data(contentsOf: path) : Data())
     }
 
     func assess(_ version: String, _ expected: Int, _ observed: Int, _ matches: Bool) throws -> String {
