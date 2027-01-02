@@ -15,6 +15,7 @@ priv const CLOSE: i32 = 13
 priv const NEXT: i32 = 14
 priv const NEW: i32 = 15
 priv const MANAGE: i32 = 17
+priv const SITE: i32 = 18
 priv const REVEAL: i32 = 16
 priv const UNAVAILABLE: i32 = 1
 priv const RESTORING: i32 = 11
@@ -129,7 +130,7 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
                             else if s.proof == 10 { "Pulihkan akses lalu coba lagi" }
                             else if s.proof == 8 { "Dibatalkan · pembersihan tertunda" }
                             else if s.proof == 7 { "Dibatalkan" }
-                            else if s.proof == 2 { "Selesai · SHA256 penerbit cocok" }
+                            else if s.proof == 2 { "Selesai · Hash penerbit cocok" }
                             else if s.proof == 1 { "Selesai · transport lengkap" }
                             else { status(s.state) }
                 v.text_box("job", "Unduhan $id   ·   $label   ·   $progress byte   ·   Versi $version", .Fill, .Fixed { pt: 36.0 }, line)
@@ -164,6 +165,7 @@ priv fn draw(s: Screen, mut v: ui.View<Msg>) {
             if s.error == 8 {
                 action(mut v, "cancel", "Batal", button, .Cancel)
             } else {
+                if !s.recovery { action(mut v, "site", "Site Manager", button, .Request(SITE, -1)) }
                 if count > 0 && !s.recovery { action(mut v, "manage", "Kelola", button, .Request(MANAGE, -1)) }
                 action(mut v, "theme", if s.dark { "Tema terang" } else { "Tema gelap" }, button, .Theme)
                 action(mut v, "size", if s.large { "Teks biasa" } else { "Perbesar teks" }, button, .Size)
@@ -218,7 +220,7 @@ pub fn window() -> u8 needs { Mac, ui.WindowHost } {
         let command = s.pending
         if command == 0 { continue }
         s.pending = 0
-        let result = if command == NEW { Mac.panel() } else if command == MANAGE { Mac.controls() } else { Mac.client(command, s.argument) }
+        let result = if command == NEW { Mac.panel() } else if command == SITE { Mac.site() } else if command == MANAGE { Mac.controls() } else { Mac.client(command, s.argument) }
         if result == STOPPED { break }
         if s.pid > 0 && (result == UNAVAILABLE || result == RESTORING) {
             s.offline = true

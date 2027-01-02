@@ -31,7 +31,7 @@
 // (transaction = before COMMIT of pause/resume). Version 1 lacks events.
 enum action {
     INVALID, STATUS, PAUSE_JOB, RESUME_JOB, BACKGROUND, LOGIN, PREVIEW,
-    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB, FETCH, REVEAL, CONTROL
+    CLEAR, SAVE, ACCESS, DISCONNECT, QUIT, OPEN_WINDOW, CLOSE_WINDOW, NEXT_JOB, FETCH, REVEAL, CONTROL, SITE
 };
 typedef long long Number;
 extern bool testing;
@@ -64,4 +64,7 @@ const char *job_command(enum action command, Number id);
 void stop_public(void);
 bool reveal_public(Number id);
 int send_public(const void *payload, size_t size);
+bool pump_site(void);
+void site_command(const void *data, size_t size, char *reply, size_t capacity);
+const char *send_site(const void *data, size_t size);
 #endif

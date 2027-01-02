@@ -29,6 +29,7 @@ static OSStatus addItem(CFDictionaryRef query, CFTypeRef *item) {
 }
 static OSStatus readItem(CFDictionaryRef query, CFTypeRef *item) {
     inspect(query, 4);
+    *item = CFBridgingRetain([@"test" dataUsingEncoding:NSUTF8StringEncoding]);
     return errSecSuccess;
 }
 static OSStatus deleteItem(CFDictionaryRef query) {
@@ -63,6 +64,7 @@ int main(void) {
             [added isEqual:old] || key_available(7)) return 7;
         if (!execute("DROP TRIGGER reject_save") || account_action(SAVE, 7, "test", 4) ||
             !key_available(7) || ![added isEqual:reference(7)]) return 8;
+        if (![refreshSecret(7) isEqual:@"test"]) return 10;
         refuseDeletion = true;
         if (!account_action(DISCONNECT, 7, NULL, 0) || key_available(7)) return 9;
         sqlite3_close(store);

@@ -41,7 +41,8 @@ static bool compatible(sqlite3 *db, int version) {
     if (sqlite3_open(":memory:", &model) || sqlite3_exec(model, schema1, NULL, NULL, NULL) ||
         (version >= 2 && sqlite3_exec(model, schema2, NULL, NULL, NULL)) ||
         (version >= 3 && sqlite3_exec(model, schema3, NULL, NULL, NULL)) ||
-        (version == 4 && sqlite3_exec(model, schema4, NULL, NULL, NULL)) ||
+        (version >= 4 && sqlite3_exec(model, schema4, NULL, NULL, NULL)) ||
+        (version == 5 && sqlite3_exec(model, schema5, NULL, NULL, NULL)) ||
         sqlite3_prepare_v2(model, catalog, -1, &expected, NULL) ||
         sqlite3_prepare_v2(db, catalog, -1, &source, NULL)) goto out;
     int rc;
@@ -130,6 +131,7 @@ int start_store(bool login) {
     const char *files[] = { "bdsm.sqlite", "bdsm.sqlite-wal", "bdsm.sqlite-shm",
         "bdsm.sqlite-journal", pending, backup, "bdsm.v2.sqlite", "upgrade.pending", "bdsm.v2.sqlite-wal",
         "bdsm.v2.sqlite-shm", "bdsm.v2.sqlite-journal", "bdsm.v1.sqlite-wal", "bdsm.v1.sqlite-shm", "bdsm.v1.sqlite-journal",
+        "site.pending", "bdsm.v4.sqlite", "bdsm.v4.sqlite-wal", "bdsm.v4.sqlite-shm", "bdsm.v4.sqlite-journal",
         "queue.pending", "bdsm.v3.sqlite", "bdsm.v3.sqlite-wal", "bdsm.v3.sqlite-shm", "bdsm.v3.sqlite-journal",
         "migration.tmp-wal", "migration.tmp-shm", "migration.tmp-journal", NULL };
     for (int i = 0; files[i]; i++) if (!private_file(files[i])) return 0;
@@ -137,13 +139,15 @@ int start_store(bool login) {
     bool fresh = access("bdsm.sqlite", F_OK) != 0;
     bool upgrading = access("upgrade.pending", F_OK) == 0;
     bool scheduling = access("queue.pending", F_OK) == 0;
-    if (fresh && (scheduling || !access("bdsm.v3.sqlite", F_OK) || upgrading || !access("bdsm.v2.sqlite", F_OK) || login || guarded || !access(backup, F_OK))) return login ? -1 : 0;
+    bool site = access("site.pending", F_OK) == 0;
+    if (fresh && (site || !access("bdsm.v4.sqlite", F_OK) || scheduling || !access("bdsm.v3.sqlite", F_OK) || upgrading || !access("bdsm.v2.sqlite", F_OK) || login || guarded || !access(backup, F_OK))) return login ? -1 : 0;
     int flags = SQLITE_OPEN_NOFOLLOW | SQLITE_OPEN_READWRITE | (fresh ? SQLITE_OPEN_CREATE : 0);
     if (sqlite3_open_v2("bdsm.sqlite", &store, flags, NULL) ||
         !execute("PRAGMA trusted_schema=OFF; PRAGMA temp_store=MEMORY; PRAGMA foreign_keys=ON;")) return 0;
     Number version = scalar("PRAGMA user_version");
-    if (!fresh && ((version < 1 || version > 4) || !compatible(store, (int)version))) return 0;
-    if ((version == 4 && !scheduling && (guarded || upgrading)) || (version < 3 && scheduling)) return 0;
+    if (!fresh && ((version < 1 || version > 5) || !compatible(store, (int)version))) return 0;
+    if ((site && version < 4) || (version == 5 && !site && (scheduling || upgrading || guarded))) return 0;
+    if ((version >= 4 && !scheduling && (guarded || upgrading)) || (version < 3 && scheduling)) return 0;
     if (login && scalar("SELECT login FROM settings") != 1) return -1;
     struct stat st;
     if ((mkdir("work", 0700) && errno != EEXIST) || lstat("work", &st) ||
@@ -156,7 +160,7 @@ int start_store(bool login) {
         scalar("PRAGMA journal_size_limit") != 1048576) return 0;
     if (fresh) {
         if (!execute("BEGIN IMMEDIATE") || !execute(schema1) || !execute(schema2) || !execute(schema3) ||
-            !execute(schema4) || !execute("COMMIT"))
+            !execute(schema4) || !execute(schema5) || !execute("COMMIT"))
             return 0;
     } else if (version == 1 || guarded) {
         if ((version >= 3 && !upgrading) || (version == 1 && upgrading) || !protect_version(1, guarded)) return 0;
@@ -187,10 +191,20 @@ int start_store(bool login) {
         test_stop("queue");
         if (version < 4 && (!execute("BEGIN IMMEDIATE") || !execute(schema4) || !execute("COMMIT"))) return 0;
     }
-    if (!compatible(store, 4) || !reconcile()) return 0;
+    pending = "site.pending";
+    backup = "bdsm.v4.sqlite";
+    if (!fresh && (version < 5 || site)) {
+        if ((version < 5 && !compatible(store, 4)) || !protect_version(4, site)) return 0;
+        site = true;
+        test_stop("site-marker");
+        if (version < 5 && (!execute("BEGIN IMMEDIATE") || !execute(schema5) || !execute("COMMIT"))) return 0;
+        test_stop("site-commit");
+    }
+    if (!compatible(store, 5) || !reconcile()) return 0;
     if (guarded && (unlink("recovery.pending") || !sync_item("."))) return 0;
     if (upgrading && (unlink("upgrade.pending") || !sync_item("."))) return 0;
-    if (scheduling && (unlink(pending) || !sync_item("."))) return 0;
+    if (scheduling && (unlink("queue.pending") || !sync_item("."))) return 0;
+    if (site && (unlink(pending) || !sync_item("."))) return 0;
     return 1;
 }
 

@@ -263,19 +263,20 @@ bool reveal_public(Number id) {
     }
 }
 
+#include "dropbox.inc"
 #include "segments.inc"
 
-static const char *begin(NSDictionary *options, Number *id) {
-    NSURL *url = public_url(options[@"url"]);
+static const char *begin(NSDictionary *options, Number *id, NSDictionary *site) {
+    NSURL *url = site ? contentURL() : public_url(options[@"url"]);
     NSString *folder = options[@"folder"], *name = options[@"name"], *tag = options[@"tag"];
     NSString *category = options[@"category"], *priority = options[@"priority"];
     if (!url || !slot(name) || !clean(folder) || !folder.isAbsolutePath || !clean(category) ||
         !clean(tag) || ![@[@"Normal",@"Tinggi",@"Rendah"] containsObject:priority]) return "invalid";
-    if ([url.scheme isEqual:@"http"] && ![@YES isEqual:options[@"http"]]) return "insecure";
-    NSString *revision = opaque(url.absoluteString);
+    if (!site && [url.scheme isEqual:@"http"] && ![@YES isEqual:options[@"http"]]) return "insecure";
+    NSString *revision = site ? site[@"rev"] : opaque(url.absoluteString);
     char sql[256];
-    snprintf(sql, sizeof sql, "SELECT coalesce(max(id),0) FROM downloads WHERE revision='%s'", revision.UTF8String);
-    Number previous = scalar(sql);
+    snprintf(sql, sizeof sql, "SELECT coalesce(max(id),0) FROM downloads WHERE account IS NULL AND revision='%s'", revision.UTF8String);
+    Number previous = site ? 0 : scalar(sql);
     if (previous < 0) return "save-failed";
     if (previous && ![@(previous) isEqual:options[@"duplicate"]]) {
         *id = previous;
@@ -312,10 +313,14 @@ static const char *begin(NSDictionary *options, Number *id) {
             " VALUES(%Q,'identity',%Q,%lld,%lld,0,'waiting','registering')", revision.UTF8String, part.UTF8String,
             (Number)file.st_dev, (Number)file.st_ino);
     *id = sqlite3_last_insert_rowid(store);
+    if (ok && site) ok = run("UPDATE downloads SET account=%lld,size=%lld WHERE id=%lld",
+        [site[@"account"] longLongValue], [site[@"size"] longLongValue], *id);
     ok = ok && run("INSERT INTO public_files(download,folder,device,inode,filename,category,tag,priority,owner)"
                    " VALUES(%lld,%Q,%lld,%lld,%Q,%Q,%Q,%Q,%Q)", *id, folder.UTF8String,
                    (Number)parent.st_dev, (Number)parent.st_ino, name.UTF8String, category.UTF8String,
                    tag.UTF8String, priority.UTF8String, owner.UTF8String) &&
+        (!site || run("INSERT INTO dropbox_files VALUES(%lld,%Q,%Q)", *id,
+                       [site[@"id"] UTF8String], [site[@"content_hash"] UTF8String])) &&
         run("INSERT INTO http_queue(download) VALUES(%lld)", *id) &&
         apply_rights(db, *id, owner, public_rights(work, final, &file)) &&
         execute("COMMIT");
@@ -336,6 +341,11 @@ static const char *begin(NSDictionary *options, Number *id) {
     if (!receipt(*id, owner, public_rights(work, final, &file)) ||
         !run("UPDATE downloads SET state='queued',reason=NULL WHERE id=%lld", *id)) return "save-failed";
     stream->identifier = *id;
+    if (site) {
+        bindSite(stream, site);
+        gap(stream, 0, stream->total);
+        stream->completeProbe = !stream->total;
+    }
     activate(stream, url, folder, work, parent, priority);
     return NULL;
 }
@@ -344,7 +354,7 @@ const char *start_public(const void *payload, size_t size, Number *id) {
     @autoreleasepool {
         NSData *data = [NSData dataWithBytes:payload length:size];
         NSObject *obj = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
-        return [obj isKindOfClass:NSDictionary.class] ? begin((NSDictionary *)obj, id) : "invalid";
+        return [obj isKindOfClass:NSDictionary.class] ? begin((NSDictionary *)obj, id, nil) : "invalid";
     }
 }
 
@@ -358,6 +368,7 @@ bool public_live(Number id) {
 static NSMutableDictionary<NSNumber *, NSURL *> *pausedSources;
 
 static bool completed(PublicStream *s, Request *r, long code) {
+    if (s->site && code != 206) return false;
     if (code == 200) {
         if (s->validator || r->fields[@"content-range"]) return false;
         s->publisher = r->digest;
@@ -375,6 +386,8 @@ static bool completed(PublicStream *s, Request *r, long code) {
     s->verifying = YES;
     return true;
 }
+
+static void expiredAccess(NSDictionary *snapshot);
 
 int pump_public(void) {
     @autoreleasepool {
@@ -405,6 +418,7 @@ int pump_public(void) {
             CURLcode status = msg->data.result;
             curl_multi_remove_handle(multi, r->easy);
             [s->active removeObject:r];
+            if (code == 401 && s->site) expiredAccess(s->site);
             bool transient = code == 429 || code == 503 ||
                 ((code == 0 || code == 200 || code == 206) &&
                  (status == CURLE_OPERATION_TIMEDOUT || status == CURLE_RECV_ERROR ||
@@ -436,3 +450,6 @@ void stop_public(void) {
 }
 
 #include "controls.inc"
+
+#include "oauth.inc"
+#include "site.inc"

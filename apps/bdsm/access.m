@@ -55,7 +55,7 @@ static NSString *reference(Number account) {
     return key;
 }
 
-static OSStatus keychain(enum action op, NSString *key, NSData *secret) {
+static OSStatus itemAction(enum action op, NSString *key, NSData *secret, NSData **result) {
     if (testing) return errSecNotAvailable;
     LAContext *context = [LAContext new];
     context.interactionNotAllowed = YES;
@@ -72,7 +72,8 @@ static OSStatus keychain(enum action op, NSString *key, NSData *secret) {
         read[(__bridge id)kSecReturnData] = @YES;
         CFTypeRef item = NULL;
         status = SecItemCopyMatching((__bridge CFDictionaryRef)read, &item);
-        if (item) CFRelease(item);
+        if (item && result) *result = CFBridgingRelease(item);
+        else if (item) CFRelease(item);
     } else {
         NSDictionary *values = @{ (__bridge id)kSecValueData: secret };
         status = SecItemUpdate((__bridge CFDictionaryRef)query, (__bridge CFDictionaryRef)values);
@@ -85,7 +86,21 @@ static OSStatus keychain(enum action op, NSString *key, NSData *secret) {
     return status;
 }
 
+static OSStatus keychain(enum action op, NSString *key, NSData *secret) {
+    return itemAction(op, key, secret, NULL);
+}
+
 static NSMutableDictionary *session;
+
+NSString *refreshSecret(Number account) {
+    NSString *key = reference(account);
+    if (!key) return nil;
+    NSData *data = session[key];
+    char sql[128];
+    snprintf(sql, sizeof sql, "SELECT connected FROM accounts WHERE id=%lld", account);
+    if (!data && scalar(sql) == 1) itemAction(ACCESS, key, nil, &data);
+    return data ? [[NSString alloc] initWithData:data encoding:NSUTF8StringEncoding] : nil;
+}
 
 bool key_available(Number account) {
     @autoreleasepool {
@@ -108,10 +123,15 @@ static bool connected(Number account, bool enabled, NSString *replacement) {
         sqlite3_changes(store) == 1;
     sqlite3_finalize(s);
     char sql[300];
+    bool official = false;
+    if (enabled && scalar("PRAGMA user_version") >= 5) {
+        snprintf(sql, sizeof sql, "SELECT count(*) FROM dropbox_accounts WHERE account=%lld", account);
+        official = scalar(sql) != 0;
+    }
     snprintf(sql, sizeof sql,
         "UPDATE downloads SET version=version+1,state='%s',reason=%s WHERE account=%lld AND %s; COMMIT;",
         enabled ? "queued" : "waiting", enabled ? "NULL" : "'login'", account,
-        enabled ? "state='waiting' AND reason='login'" : "state IN ('queued','active')");
+        official ? "0" : enabled ? "state='waiting' AND reason='login'" : "state IN ('queued','active')");
     if (ok && execute(sql)) return true;
     if (!sqlite3_get_autocommit(store)) execute("ROLLBACK");
     return false;

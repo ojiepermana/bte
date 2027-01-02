@@ -291,7 +291,7 @@ def migration(root):
     with p.worker():
         p.quit()
     with closing(sqlite3.connect(p.db)) as db, db:
-        for table in ('job_windows', 'host_limits', 'http_queue', 'queue_policy'):
+        for table in ('dropbox_files', 'dropbox_accounts', 'job_windows', 'host_limits', 'http_queue', 'queue_policy'):
             db.execute(f'DROP TABLE {table}')
         db.execute('PRAGMA user_version=3')
     with p.worker(stop='queue', wait=False) as child:
@@ -301,7 +301,7 @@ def migration(root):
     with closing(sqlite3.connect((p.root / 'bdsm.v3.sqlite').as_uri() + '?mode=ro', uri=True)) as db:
         require(db.execute('PRAGMA user_version').fetchone() == (3,), 'backup')
     with p.worker():
-        require(not marker.exists() and p.query('PRAGMA user_version') == [(4,)], 'upgrade')
+        require(not marker.exists() and p.query('PRAGMA user_version') == [(5,)], 'upgrade')
         p.integrity()
         p.quit()
     print('PASS interrupted migration 3 to 4')

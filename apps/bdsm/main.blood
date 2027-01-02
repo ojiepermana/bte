@@ -10,6 +10,7 @@ pub extern service Mac {
     fn client(command: i32, id: i64) -> i32 = "bdsm_client"
     fn controls() -> i32 = "bdsm_controls"
     fn panel() -> i32 = "bdsm_panel"
+    fn site() -> i32 = "bdsm_site"
     fn field(index: i32) -> i64 = "bdsm_field"
 }
 

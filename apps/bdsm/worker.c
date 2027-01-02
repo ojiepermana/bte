@@ -74,7 +74,7 @@ int32_t bdsm_listen(void) {
 
 static const char *const verbs[] = {
     "", "status", "pause", "resume", "background", "login", "preview",
-    "clear", "save", "access", "disconnect", "quit", "open", "close", "next", "fetch", "reveal", "control"
+    "clear", "save", "access", "disconnect", "quit", "open", "close", "next", "fetch", "reveal", "control", "site"
 };
 static struct {
     char frame[16448];
@@ -127,8 +127,8 @@ static enum action parse(int n) {
     char *arg = strchr(frame + 2, ' ');
     if (arg) *arg++ = 0;
     enum action op = STATUS;
-    while (op <= CONTROL && strcmp(frame + 2, verbs[op])) op++;
-    if (op > CONTROL || request.size > (op == FETCH || op == CONTROL ? 16384 : 1024) || (op == SAVE || op == FETCH || op == CONTROL) != (request.size != 0)) return INVALID;
+    while (op <= SITE && strcmp(frame + 2, verbs[op])) op++;
+    if (op > SITE || request.size > (op == FETCH || op == CONTROL || op == SITE ? 16384 : 1024) || (op == SAVE || op == FETCH || op == CONTROL || op == SITE) != (request.size != 0)) return INVALID;
     bool option = op == BACKGROUND || op == LOGIN;
     bool required = option || op == PAUSE_JOB || op == RESUME_JOB || op == SAVE ||
                     op == ACCESS || op == DISCONNECT || op == NEXT_JOB || op == REVEAL || op == CONTROL;
@@ -152,7 +152,9 @@ static bool respond(const char *body) {
 }
 
 int32_t bdsm_receive(void) {
+    bool pending = pump_site();
     int delay = pump_public();
+    if (pending && (!delay || delay > 10)) delay = 10;
     if (delay) {
         struct pollfd p = { .fd = listener, .events = POLLIN };
         if (poll(&p, 1, delay) <= 0) return 0;
@@ -248,8 +250,10 @@ static const char *const access_replies[] = {
     "1 ok access=temporary\n", "1 ok access=keychain\n", "1 ok access=revoked\n"
 };
 
+static char site_result[32768];
+
 static int exchange(int n, bool cli, int command) {
-    char reply[512];
+    char reply[32768];
     if (!cli && fields[0] && quit_requested()) return 12;
     int fd = connect_worker(command == OPEN_WINDOW || (cli && command != QUIT),
                             !cli && command == OPEN_WINDOW);
@@ -265,6 +269,11 @@ static int exchange(int n, bool cli, int command) {
     if (size < 3) strcpy(reply, "1 error unavailable\n");
     else if (reply[0] != '1' || reply[1] != ' ') strcpy(reply, "1 error incompatible\n");
     else if ((int)strlen(reply) != size) strcpy(reply, "1 error invalid\n");
+    if (command == SITE && !strncmp(reply, "1 ok {", 6)) {
+        if (cli) fputs(reply, stdout);
+        else strcpy(site_result, reply + 5);
+        return 0;
+    }
     if (command == SAVE || command == ACCESS || command == DISCONNECT) {
         for (int i = 0; i < 3; i++) {
             if ((i == 2) != (command == DISCONNECT) || strcmp(reply, access_replies[i])) continue;
@@ -312,6 +321,13 @@ static int exchange(int n, bool cli, int command) {
     return 3;
 }
 
+const char *send_site(const void *data, size_t size) {
+    if (!size || size > 16384) return NULL;
+    memcpy(request.frame, "1 site\n", 7);
+    memcpy(request.frame + 7, data, size);
+    return exchange(7 + size, false, SITE) ? NULL : site_result;
+}
+
 int send_control(Number id, const void *payload, size_t size) {
     if (!size || size > 16384) return 3;
     int n = snprintf(request.frame, 64, "1 control %lld\n", id);
@@ -336,7 +352,7 @@ int32_t bdsm_client(int32_t command, int64_t id) {
             (argc == 3 && strpbrk(argv[2], " \n"))) goto invalid;
         n = snprintf(request.frame, 64, "1 %s%s%s\n", argv[1] + 2, argc == 3 ? " " : "", argc == 3 ? argv[2] : "");
         if (n < 0 || n >= 64) goto invalid;
-        if (!strcmp(argv[1], "--save") || !strcmp(argv[1], "--fetch") || !strcmp(argv[1], "--control")) {
+        if (!strcmp(argv[1], "--save") || !strcmp(argv[1], "--fetch") || !strcmp(argv[1], "--control") || !strcmp(argv[1], "--site")) {
             size_t limit = !strcmp(argv[1], "--save") ? 1024 : 16384;
             if (isatty(0)) goto invalid;
             size_t size = fread(request.frame + n, 1, limit + 1, stdin);
@@ -420,7 +436,7 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
         if (id <= 0 && downloads) id = scalar("SELECT min(id) FROM downloads");
         if (id) {
             sqlite3_stmt *s = NULL;
-            const char *query = "SELECT version,progress,state,coalesce((SELECT 1+(publisher IS NOT NULL) "
+            const char *query = "SELECT version,progress,state,coalesce((SELECT 1+(publisher IS NOT NULL OR EXISTS(SELECT 1 FROM dropbox_files WHERE download=p.download)) "
                 "FROM public_files p JOIN artifacts a ON a.download=p.download JOIN history h ON h.path=a.path "
                 "WHERE p.download=downloads.id),0),reason,EXISTS(SELECT 1 FROM public_files WHERE download=downloads.id) "
                 "FROM downloads WHERE id=?";
@@ -460,12 +476,16 @@ static const char *snapshot(enum action op, bool ready, char *reply, size_t capa
 }
 
 int32_t bdsm_reply(int32_t command, int32_t ready) {
-    char reply[512];
+    char reply[32768];
     const char *error = NULL;
     if (command != STATUS && command != NEXT_JOB && command != PREVIEW && command != QUIT &&
         command != OPEN_WINDOW && command != CLOSE_WINDOW) {
         if (!ready) error = "recovery";
-        else if (command == FETCH) {
+        else if (command == SITE) {
+            site_command(request.secret, request.size, reply, sizeof reply);
+            respond(reply);
+            return 0;
+        } else if (command == FETCH) {
             error = start_public(request.secret, request.size, &request.id);
             if (error && !strcmp(error, "duplicate")) {
                 snprintf(reply, sizeof reply, "1 error duplicate %lld\n", request.id);
@@ -479,7 +499,12 @@ int32_t bdsm_reply(int32_t command, int32_t ready) {
         } else if (command == PAUSE_JOB || command == RESUME_JOB) {
             error = job_command(command, request.id);
         } else {
-            error = change(command, request.id, request.secret, request.size);
+            if (command == SAVE || command == DISCONNECT || command == ACCESS) {
+                char sql[128];
+                snprintf(sql, sizeof sql, "SELECT count(*) FROM dropbox_accounts WHERE account=%lld", request.id);
+                if (scalar(sql) != 0) error = "invalid";
+            }
+            if (!error) error = change(command, request.id, request.secret, request.size);
         }
     }
     if (!error && ready && command == QUIT &&

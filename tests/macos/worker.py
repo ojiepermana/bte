@@ -147,9 +147,9 @@ def concurrent_launch(p):
     p.integrity()
     tables = {row[0] for row in p.query("SELECT name FROM sqlite_schema WHERE type='table'")}
     required = set("settings sites accounts destinations downloads segments artifacts rules evaluations "
-                   "plans jobs parts intents proofs reservations cleanup history events public_files".split())
+                   "plans jobs parts intents proofs reservations cleanup history events public_files http_queue dropbox_accounts dropbox_files".split())
     require(required <= tables, ("missing tables", required - tables))
-    print("AC-3 schema v3 tables", len(tables))
+    print("AC-3 schema v5 tables", len(tables))
 
 
 def wait_stopped(child):
@@ -193,7 +193,7 @@ def seed(p, legacy=False):
                         for key, access in claim["rights"].items()])
         db.execute("INSERT INTO history VALUES(1,1,'masked',100,'local','result',1,NULL)")
         if legacy:
-            for table in ("job_windows", "host_limits", "http_queue", "queue_policy", "public_files"):
+            for table in ("dropbox_files", "dropbox_accounts", "job_windows", "host_limits", "http_queue", "queue_policy", "public_files"):
                 db.execute(f"DROP TABLE {table}")
             db.execute("DROP TRIGGER record_download")
             db.execute("DROP TABLE events")
@@ -277,10 +277,10 @@ def migration(p, stage):
         status = fields(p.client("--status", "7"))
         require(status["mode"] == "ready" and not marker.exists(), status)
         p.quit()
-    require(p.query("PRAGMA user_version") == [(4,)], "wrong schema")
+    require(p.query("PRAGMA user_version") == [(5,)], "wrong schema")
     require(p.query("SELECT count(*) FROM history") == [(1,)], "lost history")
     p.integrity()
-    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v4")
+    print("AC-4", stage, "backup valid, blocked changed file and missing registry, restored v5")
 
 
 def failed_upgrade(p):

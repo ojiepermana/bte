@@ -191,3 +191,5 @@ int32_t bdsm_controls(void) {
         return bdsm_client(STATUS, selected);
     }
 }
+
+#include "site_panel.inc"

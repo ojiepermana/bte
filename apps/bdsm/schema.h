@@ -97,3 +97,11 @@ static const char schema4[] =
     "CREATE TABLE job_windows(job INTEGER PRIMARY KEY REFERENCES jobs, opens INTEGER NOT NULL,"
     " closes INTEGER NOT NULL CHECK(closes>opens)) STRICT;"
     "PRAGMA user_version=4;";
+
+static const char schema5[] =
+    "CREATE TABLE dropbox_accounts(account INTEGER PRIMARY KEY REFERENCES accounts,"
+    " provider_id TEXT UNIQUE NOT NULL CHECK(length(provider_id)>0)) STRICT;"
+    "CREATE TABLE dropbox_files(download INTEGER PRIMARY KEY REFERENCES public_files(download),"
+    " file_id TEXT NOT NULL CHECK(length(file_id)>0),"
+    " content_hash TEXT NOT NULL CHECK(length(content_hash)=64)) STRICT;"
+    "PRAGMA user_version=5;";

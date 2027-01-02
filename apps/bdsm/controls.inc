@@ -22,12 +22,12 @@ static bool restoreGaps(PublicStream *s) {
     return rc == SQLITE_DONE && sum == s->bytes;
 }
 
-static const char *control(Number id, NSDictionary *opts) {
+static const char *control(Number id, NSDictionary *opts, NSDictionary *site) {
     NSString *action = opts[@"action"];
     if (!clean(action) || ![opts[@"version"] isKindOfClass:NSNumber.class]) return "invalid";
     sqlite3_stmt *row = query("SELECT d.state,d.reason,d.version,d.revision,d.validator,d.size,d.progress,"
-        "d.name,d.device,d.inode,p.folder,p.device,p.inode,p.filename,p.owner,p.priority,p.digest "
-        "FROM downloads d JOIN public_files p ON p.download=d.id WHERE d.id=? AND d.account IS NULL "
+        "d.name,d.device,d.inode,p.folder,p.device,p.inode,p.filename,p.owner,p.priority,p.digest,d.account "
+        "FROM downloads d JOIN public_files p ON p.download=d.id WHERE d.id=? AND (d.account IS NULL OR EXISTS(SELECT 1 FROM dropbox_files WHERE download=d.id)) "
         "AND d.representation='identity' AND p.released=0 AND d.state!='done'", id);
     if (!row) return "missing";
     NSString *state = field(row, 0), *reason = field(row, 1), *source = field(row, 3);
@@ -36,6 +36,7 @@ static const char *control(Number id, NSDictionary *opts) {
     Number version = sqlite3_column_int64(row, 2), total = sqlite3_column_int64(row, 5);
     Number progress = sqlite3_column_int64(row, 6), dev = sqlite3_column_int64(row, 8);
     ino_t ino = sqlite3_column_int64(row, 9), parent = sqlite3_column_int64(row, 12);
+    Number account = sqlite3_column_int64(row, 17);
     Number volume = sqlite3_column_int64(row, 11);
     sqlite3_finalize(row);
     if ([reason isEqual:@"cancelled"] || !slot(part) || !slot(name) || !folder.isAbsolutePath) return "missing";
@@ -58,7 +59,7 @@ static const char *control(Number id, NSDictionary *opts) {
         const char *error = change(PAUSE_JOB, id, NULL, 0);
         if (error) return error;
         if (!pausedSources) pausedSources = [NSMutableDictionary new];
-        pausedSources[@(id)] = live->url;
+        if (!account) pausedSources[@(id)] = live->url;
         removeStream(live, NULL);
         return NULL;
     }
@@ -84,8 +85,9 @@ static const char *control(Number id, NSDictionary *opts) {
         return release_rights(id, owner) ? NULL : "save-failed";
     } else {
         bool resume = [action isEqual:@"resume"] && [state isEqual:@"paused"];
-        bool retry = [action isEqual:@"retry"] && [state isEqual:@"waiting"];
+        bool retry = [action isEqual:@"retry"] && ([state isEqual:@"waiting"] || (site && [state isEqual:@"queued"]));
         if ((!resume && !retry) || live) return "state";
+        if (account != [site[@"account"] longLongValue]) return "login-required";
         if (digest) {
             if (retry && ![reason isEqual:@"slot"]) return "fresh";
             bool occupied = false;
@@ -105,11 +107,17 @@ static const char *control(Number id, NSDictionary *opts) {
         !S_ISDIR(dir.st_mode) || access(folder.fileSystemRepresentation, W_OK | X_OK) ||
         !receipt(id, owner, public_rights(work, final, &file))) return "folder";
     bool supplied = opts[@"url"] && ![opts[@"url"] isEqual:@""];
-    NSURL *url = supplied ? public_url(opts[@"url"]) : pausedSources[@(id)];
-    if (!url || ![source isEqual:opaque(url.absoluteString)]) return "fresh";
+    NSURL *url = site ? contentURL() : supplied ? public_url(opts[@"url"]) : pausedSources[@(id)];
+    if (!url || (!site && ![source isEqual:opaque(url.absoluteString)])) return "fresh";
     if (supplied && [url.scheme isEqual:@"http"] && ![@YES isEqual:opts[@"http"]]) return "insecure";
     if (!prepare()) return "unavailable";
-    if (progress || tag) {
+    if (site) {
+        if (![source isEqual:site[@"rev"]] || total != [site[@"size"] longLongValue] ||
+            file.st_size > total || (tag && ![tag isEqual:source])) return "fresh";
+        bindSite(s, site);
+        s->bytes = s->rate.measured = progress;
+        if (!restoreGaps(s)) return "fresh";
+    } else if (progress || tag) {
         if (!strong(tag) || total <= 0 || file.st_size > total) return "fresh";
         s->validator = tag;
         s->total = total;
@@ -136,7 +144,7 @@ const char *control_public(Number id, const void *payload, size_t size) {
         NSData *data = [NSData dataWithBytes:payload length:size];
         NSDictionary *opts = [NSJSONSerialization JSONObjectWithData:data options:0 error:nil];
         if (![opts isKindOfClass:NSDictionary.class]) return "invalid";
-        if (id) return control(id, opts);
+        if (id) return control(id, opts, nil);
         return streams.count ? "state" : configure_queue(opts);
     }
 }
@@ -148,6 +156,6 @@ const char *job_command(enum action command, Number id) {
         if (!row) return change(command, id, NULL, 0);
         Number version = sqlite3_column_int64(row, 0);
         sqlite3_finalize(row);
-        return control(id, @{@"action":command == PAUSE_JOB ? @"pause" : @"resume", @"version":@(version)});
+        return control(id, @{@"action":command == PAUSE_JOB ? @"pause" : @"resume", @"version":@(version)}, nil);
     }
 }

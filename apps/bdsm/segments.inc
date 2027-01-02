@@ -15,6 +15,8 @@ static const Number blockSize = 1024 * 1024;
     CC_SHA256_CTX hash, readback;
     NSString *publisher, *expected, *unregistered, *work, *folder, *validator;
     NSURL *url;
+    NSDictionary *site;
+    ContentHash content;
     BOOL verifying, single, fallback, completeProbe, idleFlush;
     struct stat original, parent;
     NSMutableArray<Request *> *active;
@@ -65,6 +67,13 @@ static const Number blockSize = 1024 * 1024;
     curl_slist_free_all(headers);
 }
 @end
+
+static void bindSite(PublicStream *s, NSDictionary *snapshot) {
+    s->site = snapshot;
+    s->total = [snapshot[@"size"] longLongValue];
+    s->validator = snapshot[@"rev"];
+    startHash(&s->content);
+}
 
 static CURLM *multi;
 static NSMutableArray<PublicStream *> *streams;
@@ -166,7 +175,7 @@ static size_t header(char *data, size_t unit, size_t count, void *context) {
         return n;
     }
     if (!clean(value)) return 0;
-    if ([@[@"content-range",@"content-length",@"content-encoding",@"content-type",@"etag"] containsObject:key]) {
+    if ([@[@"content-range",@"content-length",@"content-encoding",@"content-type",@"etag",@"dropbox-api-result"] containsObject:key]) {
         if (r->fields[key]) return 0;
         r->fields[key] = value;
     }
@@ -267,14 +276,21 @@ static bool launch(PublicStream *s, Number start, Number end, bool retryBatch) {
     r->fields = [NSMutableDictionary new];
     CURL *easy = r->easy = curl_easy_init();
     if (!easy) return false;
-    if (s->validator) {
+    if (s->site) {
+        NSString *arg = [NSString stringWithFormat:@"Dropbox-API-Arg: {\"path\":\"%@\"}", s->site[@"id"]];
+        if (!addHeader(&r->headers, [@"Authorization: Bearer " stringByAppendingString:s->site[@"token"]]) ||
+            !addHeader(&r->headers, arg) || !addHeader(&r->headers, @"Content-Type:") ||
+            !addHeader(&r->headers, [NSString stringWithFormat:@"Range: bytes=%lld-%lld", start, end - 1]) ||
+            curl_easy_setopt(easy, CURLOPT_POSTFIELDS, "") ||
+            curl_easy_setopt(easy, CURLOPT_HTTPHEADER, r->headers)) return false;
+    } else if (s->validator) {
         NSString *line = [@"If-Range: " stringByAppendingString:s->validator];
         r->headers = curl_slist_append(NULL, line.UTF8String);
         if (!r->headers || curl_easy_setopt(easy, CURLOPT_HTTPHEADER, r->headers)) return false;
     }
     NSString *range = start == end ? [NSString stringWithFormat:@"%lld-", start] :
         [NSString stringWithFormat:@"%lld-%lld", start, end - 1];
-    if ((!s->fallback && curl_easy_setopt(easy, CURLOPT_RANGE, range.UTF8String)) ||
+    if ((!s->site && !s->fallback && curl_easy_setopt(easy, CURLOPT_RANGE, range.UTF8String)) ||
         curl_easy_setopt(easy, CURLOPT_URL, s->url.absoluteString.UTF8String) ||
         curl_easy_setopt(easy, CURLOPT_ACCEPT_ENCODING, "identity") ||
         curl_easy_setopt(easy, CURLOPT_HTTP_CONTENT_DECODING, 0L) ||
@@ -300,11 +316,16 @@ static void gap(PublicStream *s, Number start, Number end) {
 static bool acceptRange(PublicStream *s, Request *r) {
     NSString *tag = r->fields[@"etag"], *range = r->fields[@"content-range"];
     Number total, length;
+    if (s->site) {
+        NSData *data = [r->fields[@"dropbox-api-result"] dataUsingEncoding:NSISOLatin1StringEncoding];
+        if (!fileMatches(s->site, jsonObject(data))) return false;
+        tag = s->validator;
+    }
     if (s->fallback || !parseLength([range componentsSeparatedByString:@"/"].lastObject, &total) ||
         total <= r->start || !parseLength(r->fields[@"content-length"], &length) ||
         length != MIN(total, r->end) - r->start || length != (Number)r->body.length ||
         ![range isEqual:[NSString stringWithFormat:@"bytes %lld-%lld/%lld", r->start,
-                        r->start + length - 1, total]] || loginPage(r->body)) return false;
+                        r->start + length - 1, total]] || (!s->site && loginPage(r->body))) return false;
     unsigned char hash[32];
     CC_SHA256(r->body.bytes, (CC_LONG)length, hash);
     NSString *digest = hexDigest(hash);
@@ -368,6 +389,12 @@ static Number connectionsLeft(PublicStream *s) {
 
 static void schedule(PublicStream *s) {
     if (!s->admitted || s->verifying) return;
+    if (s->site && s->completeProbe) {
+        if (fstat(s->fd, &s->original)) { removeStream(s, "disk"); return; }
+        CC_SHA256_Init(&s->readback);
+        s->verifying = YES;
+        return;
+    }
     for (Request *r in s->active) {
         if (r->pausedUntil && now() / 1000 >= r->pausedUntil) {
             r->pausedUntil = 0;
@@ -442,6 +469,7 @@ static bool verify_step(PublicStream *s) {
             CC_SHA256(buffer, (CC_LONG)count, hash);
             if (![expected isEqual:hexDigest(hash)]) return false;
         }
+        if (s->site) appendHash(&s->content, buffer, (unsigned)count);
         CC_SHA256_Update(&s->readback, buffer, (CC_LONG)count);
         s->offset += count;
         if (s->offset < s->bytes) return true;
@@ -449,6 +477,10 @@ static bool verify_step(PublicStream *s) {
     struct stat file;
     if (fstat(s->fd, &file) || !unchanged(&file, &s->original) || file.st_size != s->bytes) return false;
     if (s->validator) {
+        if (s->site) {
+            if (s->content.used) endBlock(&s->content);
+            if (![finishHash(s->content.joined) isEqual:s->site[@"content_hash"]]) return false;
+        }
         s->hash = s->readback;
         if (!checkpoint(s, true) || fstat(s->fd, &s->original)) return false;
         test_stop("verified");
