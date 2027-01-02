@@ -1,0 +1,48 @@
+namespace bte
+
+// The adapter binds each observation to the same intent and frozen route.
+// Absent includes history, not just absence of a current object.
+@derive(Copy, Eq)
+pub enum Witness { Unknown, Absent, Same, Other }
+
+@derive(Copy, Eq)
+pub enum Mutation { Complete, Rename, Delete }
+
+@derive(Copy, Eq)
+pub enum Resolution { Proven, NotApplied, Conflict, Uncertain }
+
+@derive(Copy, Eq)
+pub struct EffectEvidence { stopped: bool, receipt: bool }
+
+pub fn resolve_effect(action: Mutation, source: Witness, target: Witness,
+                      evidence: EffectEvidence) -> Resolution {
+    let stopped = evidence.stopped
+    let receipt = evidence.receipt
+    if source == .Other || (action != .Delete && target == .Other) { return .Conflict }
+    if action == .Delete {
+        if receipt && source == .Absent { return .Proven }
+        if !receipt && stopped && source == .Same { return .NotApplied }
+        return .Uncertain
+    }
+    if action == .Rename {
+        if source == .Absent && target == .Same { return .Proven }
+        if source != .Same { return .Uncertain }
+    }
+    if action == .Complete && target == .Same && receipt { return .Proven }
+    if stopped && target == .Absent && !receipt { return .NotApplied }
+    .Uncertain
+}
+
+@derive(Copy, Eq)
+pub enum UploadStep { Adopt, CompareParts, Replace, Conflict, Hold }
+
+pub fn upload_step(target: Witness, session: Witness,
+                   evidence: EffectEvidence, permitted: bool) -> UploadStep {
+    let result = resolve_effect(.Complete, .Unknown, target, evidence)
+    if result == .Proven { return .Adopt }
+    if result == .Conflict { return .Conflict }
+    if result != .NotApplied || !permitted { return .Hold }
+    if session == .Same { return .CompareParts }
+    if session == .Absent { return .Replace }
+    .Hold
+}

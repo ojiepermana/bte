@@ -1,0 +1,28 @@
+namespace probe
+
+priv fn witness(value: str) -> bte.Witness {
+    match value {
+        "same" => .Same,
+        "absent" => .Absent,
+        "other" => .Other,
+        _ => .Unknown,
+    }
+}
+
+priv fn multipart(target: bte.Witness, session: bte.Witness, evidence: bte.EffectEvidence,
+                  permitted: bool) -> u8 needs { std.sys.Stdio } {
+    let step = bte.upload_step(target, session, evidence, permitted)
+    let result = match step {
+        .Adopt => "adopt",
+        .CompareParts => "compare",
+        .Replace => "replace",
+        .Conflict => "conflict",
+        .Hold => "hold",
+    }
+    try {
+        std.sys.Stdio.write_out(result)?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+    }
+}

@@ -1,0 +1,30 @@
+namespace bte
+
+test "AC-4 adoption needs the exact version and full evidence even after cancellation" {
+    assert upload_step(.Same, .Absent, EffectEvidence { stopped: false, receipt: true }, false) == .Adopt
+    assert upload_step(.Same, .Absent, EffectEvidence { stopped: true, receipt: false }, true) == .Hold
+    assert upload_step(.Other, .Same, EffectEvidence { stopped: true, receipt: true }, true) == .Conflict
+    assert upload_step(.Unknown, .Absent, EffectEvidence { stopped: true, receipt: true }, true) == .Hold
+}
+
+test "AC-5 only affirmative absence and a stopped operation allow recovery" {
+    for session in [Witness.Same, Witness.Absent, Witness.Unknown, Witness.Other] {
+        assert upload_step(.Absent, session, EffectEvidence { stopped: false, receipt: false }, true) == .Hold
+        assert upload_step(.Absent, session, EffectEvidence { stopped: true, receipt: false }, false) == .Hold
+        assert upload_step(.Unknown, session, EffectEvidence { stopped: true, receipt: false }, true) == .Hold
+    }
+    assert upload_step(.Absent, .Same, EffectEvidence { stopped: true, receipt: false }, true) == .CompareParts
+    assert upload_step(.Absent, .Absent, EffectEvidence { stopped: true, receipt: false }, true) == .Replace
+    assert upload_step(.Absent, .Unknown, EffectEvidence { stopped: true, receipt: false }, true) == .Hold
+}
+
+test "AC-5 rename and delete distinguish replacement from loss of evidence" {
+    assert resolve_effect(.Rename, .Same, .Same, EffectEvidence { stopped: true, receipt: true }) == .Uncertain
+    assert resolve_effect(.Rename, .Absent, .Same, EffectEvidence { stopped: true, receipt: false }) == .Proven
+    assert resolve_effect(.Rename, .Same, .Absent, EffectEvidence { stopped: true, receipt: false }) == .NotApplied
+    assert resolve_effect(.Rename, .Same, .Other, EffectEvidence { stopped: true, receipt: false }) == .Conflict
+    assert resolve_effect(.Delete, .Absent, .Unknown, EffectEvidence { stopped: true, receipt: false }) == .Uncertain
+    assert resolve_effect(.Delete, .Absent, .Unknown, EffectEvidence { stopped: true, receipt: true }) == .Proven
+    assert resolve_effect(.Delete, .Other, .Unknown, EffectEvidence { stopped: true, receipt: true }) == .Conflict
+    assert resolve_effect(.Delete, .Same, .Unknown, EffectEvidence { stopped: true, receipt: false }) == .NotApplied
+}

@@ -1,0 +1,74 @@
+import Foundation
+
+@main
+struct S3Probe {
+    static func decide(_ arguments: [String]) throws -> String {
+        let process = Process()
+        let pipe = Pipe()
+        process.executableURL = URL(fileURLWithPath: CommandLine.arguments[0])
+            .deletingLastPathComponent().appendingPathComponent("policy")
+        process.environment = [:]
+        process.arguments = arguments
+        process.standardOutput = pipe
+        try process.run()
+        let result = pipe.fileHandleForReading.readDataToEndOfFile()
+        process.waitUntilExit()
+        try require(process.terminationStatus == 0)
+        return String(decoding: result, as: UTF8.self)
+    }
+
+    static func main() {
+        let env = ProcessInfo.processInfo.environment
+        do {
+            let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
+            let profile = try JSONDecoder().decode(Profile.self, from: Data(contentsOf: root.appendingPathComponent("profile")))
+            var client = S3(profile: profile, directory: root) {
+                Grant(checked: Date().addingTimeInterval(-1), expires: Date().addingTimeInterval(300),
+                      list: true, read: env["DENY"] == nil, write: true, resume: true,
+                      readBack: env["WEAK"] == nil, access: env["S3_TEST_ACCESS"] ?? "",
+                      secret: env["S3_TEST_SECRET"] ?? "", token: env["S3_TEST_TOKEN"])
+            }
+            let command = CommandLine.arguments[1]
+            let key = profile.prefix + "sample"
+            switch command {
+            case "read":
+                var found = false
+                try client.list { if $0 == key { found = true } }
+                try require(found)
+                try client.download(key, to: root.appendingPathComponent("copy"))
+                print("read")
+            case "abortFixture":
+                try require(profile.origin.hasPrefix("http://127.0.0.1:"))
+                let journal = try Data(contentsOf: root.appendingPathComponent("upload.json"))
+                guard let job = try JSONSerialization.jsonObject(with: journal) as? [String: Any],
+                      let session = job["session"] as? String else { throw S3Error.held }
+                let url = profile.origin + "/" + profile.bucket + "/" + profile.prefix + "result?uploadId=" + encoded(session)
+                let grant = try client.credentials()
+                var response = [CChar](repeating: 0, count: 16384)
+                let status = s3_request(url, profile.region, grant.access, grant.secret,
+                    "DELETE", "x-amz-content-sha256: " + digest(Data()), nil, 0, -1, 0, &response, 16384)
+                try require(status == 204)
+                print("aborted")
+            case "upload":
+                client.observe = { event in
+                    let log = root.appendingPathComponent("events")
+                    let file = try! FileHandle(forWritingTo: log)
+                    file.seekToEndOfFile()
+                    file.write(Data((event + "\n").utf8))
+                    try! file.close()
+                    if env["STOP"] == event { kill(getpid(), SIGKILL) }
+                }
+                let upload = Multipart(client: client, pageSize: Int(env["PAGE"] ?? "1") ?? 1,
+                    policy: { target, session, stopped, verified, allowed in
+                        try decide(["multipart", target, session] + [stopped, verified, allowed].map { $0 ? "yes" : "no" })
+                    }, assess: { bytes, comparison in
+                        try decide(["integrity", String(bytes), String(UInt64(Date().timeIntervalSince1970)), comparison])
+                    }, cancelled: { env["CANCEL"] != nil })
+                let proof = try upload.run(source: root.appendingPathComponent("source"), key: profile.prefix + "result")
+                print(proof.result)
+            default: throw S3Error.held
+            }
+        } catch let error as S3Error { print(error); exit(2) }
+        catch { print("held"); exit(2) }
+    }
+}
