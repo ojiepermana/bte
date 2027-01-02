@@ -1,5 +1,29 @@
 # 037 · Uji lokal
 
+## Integrasi pada main 407ef69
+
+macOS arm64, Blood 0.0.23, data sintetis, SQLite privat dan port dinamis. Semua perintah berikut keluar 0. Kode inti sama dengan b3fb440. Tester Sol 6.2 medium memeriksa gabungan sesudah review.
+
+* BLOOD_NO_VERDICT_CACHE=1 python3 tools/check.py meluluskan keempat target dan lint. Inti 66/66 mencakup 11 uji AC1 sampai AC4 pada relay dan dua uji salin server 036.
+* python3 -Bu tests/macos/workspace.py memeriksa dua salinan HEAD bersih. Isolasi kedua host, inti mandiri dan tiga penolakan sintaks disengaja sesuai harapan.
+* git diff --check 462b057..407ef69 bersih.
+
+### Regresi Leader pada kode gabungan
+
+Rangkaian dimulai setelah pencocokan blob sebelum commit kode dan selesai setelah review. Runner memakai python3 -Bu tests/macos dengan BLOOD_NO_VERDICT_CACHE=1 dan MINIO_BIN dari .blood/053/minio.
+
+| Skrip | Hasil |
+|---|---|
+| verify_dependencies.py dan verify.py | Tiga tes dependensi, 72/72 uji workspace, 108 referensi probe ke inti, restart 101 dan 202, dua AX complete |
+| control.py, journal.py, reservations.py, source.py dan executor.py | Kendali, posisi 72/100, konflik pemilik, proteksi sumber dan rute eksklusif setelah restart |
+| p2.py, staging.py dan local_copy.py | Empat adapter lokal, satu GET staging lalu PUT pada 0 dan 8.388.608, penolakan revisi berubah |
+| server_copy.py | GCS tanpa GET media, S3 sintetis tanpa isi objek. Kombinasi CRC32C yang tidak didukung MinIO tertahan sebelum publikasi |
+| gcs.py, s3.py dan locations.py --minio | Pemulihan unggah, konflik versi, verifikasi SHA256, benturan prefix BTFS dan penolakan generasi basi |
+
+Dengan .blood/022/deps/bin/python -Bu, source_network.py memulihkan 9 dari 13 bagian, satu unggahan SFTP dan satu versi S3. servers/loopback.py --btfs memulihkan aliran FTP, FTPS dan SFTP. Ini regresi adapter lama. Bukti 037 berasal dari adapter byte sintetis dalam memori. Kualifikasi eksternal tetap terbuka.
+
+## Riwayat arsip 8d0d10e
+
 macOS 27.3.1 arm64, Blood 0.0.23, fixture sintetis, SQLite privat dan port loopback dinamis. Revisi yang disetujui adalah 527ec8072c06a4045a47a9a56fcbb045c0c299cf.
 
 ## Kriteria penerimaan
