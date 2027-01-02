@@ -1,5 +1,29 @@
 # Review, main, 2027-01-02
 
+**Reviewed by**: gpt-6.1-terra (penulis gpt-6.3-astra dan gpt-6.2-sol)
+**Scope**: 21 berkas, main terhadap 2eaed5b hingga 0d7b110
+**Verdict**: Approve
+
+## Ringkasan
+
+Review independen mencakup kontrak 0004–0006, perubahan integrasi scope 015 dan tiga temuan review sebelumnya. Ketiganya telah ditangani dan tidak ditemukan blocker atau major untuk gerbang pengembangan lokal. Verdict ini tidak mengesahkan disk fisik atau NAS. Kualifikasi AC-1 serta aktivasi produksi tetap tertunda.
+
+## Kekuatan
+
+- `shared/macos/servers/Server.c:86` membedakan kemampuan restart menurut arah dan `:89` membatasi izin uji tulis ke unggahan. `tests/macos/servers/loopback.py:244` membuktikan profil hanya baca dapat mengukur unduhan dan unggahan ditolak sebelum kontak.
+- `tests/macos/volume_network.py:49` mempertahankan checkpoint 1 MiB kedua arah melewati pelepasan, lalu memeriksa jurnal, isi dan ketiadaan mutasi di `:59`. Koneksi ulang memakai receipt lama atau menahan perubahan identitas pada `:66`.
+- `tests/macos/servers/loopback.py:273` menguji server yang berhenti mengirim, mempertahankan bagian untuk rekonsiliasi dan memastikan pekerjaan paralel selesai. `tests/macos/volumes.py:181` memvalidasi identitas sebelum membuat direktori operator, dan `:240` membatasi pembersihan pada objek yang diperiksa.
+
+## Cakupan uji
+
+Review statis memeriksa diff 21 berkas, adapter, kebijakan inti, fixture, spesifikasi dan instruksi repositori. `git diff --check` bersih. Bukti pelaksanaan dan pengulangan yang dicatat tim mencakup layanan loopback, transfer lebih dari 4 GiB, citra APFS, WebDAV serta regresi workspace. Review ini tidak menjalankan ulang seluruh rangkaian tersebut. Uji operator pada disk fisik dan NAS terisolasi masih diwajibkan sesuai `resume-report.md`. Fixture lokal bukan bukti kelulusan perangkat tersebut.
+
+---
+
+## Review sebelumnya (riwayat)
+
+# Review, main, 2027-01-02
+
 **Reviewed by**: gpt-6.2-sol (penulis memakai gpt-6.3-astra)
 **Scope**: 18 berkas, main dari 2eaed5b hingga 6ee4a40
 **Verdict**: Changes requested
