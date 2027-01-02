@@ -130,6 +130,15 @@ final class Reservations {
         guard remaining.isEmpty else { throw ReservationError.reconcile }
     }
 
+    // A terminal private receipt can outlive a rolled-back registry transaction.
+    // Only finish that exact owner's release, including its generation.
+    func finishRelease(_ claim: Claim) throws {
+        try requireTransaction()
+        var present = false
+        try execute("SELECT 1 FROM marker WHERE owner='\(claim.owner.uuidString)' LIMIT 1") { _ in present = true }
+        if present { try release(claim) }
+    }
+
     func release(_ claim: Claim) throws {
         try verify(claim)
         try execute("DELETE FROM marker WHERE owner='\(claim.owner.uuidString)'")

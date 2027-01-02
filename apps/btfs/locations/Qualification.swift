@@ -80,7 +80,17 @@ final class QualificationStore: LocationAdapter {
         if loseReply { throw LocationError.reconcile }
     }
 
+    #if BTFS_TRANSFER && BTE_LOCAL_QUALIFICATION
+    func transferPart(_ target: TransferTarget, lease: Lease) throws -> PrivatePart {
+        guard target.location == location, let part = try stage(target.key, lease: lease) as? Part
+            else { throw LocationError.stale }
+        part.operation = target.operation
+        return part
+    }
+    #endif
+
     private final class Part: PrivatePart {
+        var operation: UUID?
         let owner: QualificationStore
         let lease: Lease
         let key: Name
@@ -120,8 +130,9 @@ final class QualificationStore: LocationAdapter {
                   !owner.entries.keys.contains(where: { $0.key == key }) else { throw LocationError.stale }
             let id = Entry.ID(key: key, kind: owner.location.account.provider.cloud ? .object : .file,
                               version: Name(UUID().uuidString))
-            let row = Entry(id: id, bytes: try handle.offset(), checksum: "SHA256 " + proof.base64EncodedString(),
+            var row = Entry(id: id, bytes: try handle.offset(), checksum: "SHA256 " + proof.base64EncodedString(),
                             impact: .permanent)
+            if let operation { row.metadata["operation"] = operation.uuidString }
             try handle.close()
             owner.entries[id] = Blob(entry: row, url: url)
             if owner.loseReply { throw LocationError.reconcile }

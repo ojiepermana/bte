@@ -1,6 +1,6 @@
 # 029 · Transfer per file
 
-**Pemilik** btfs · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** btfs · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** L karena keputusan harus benar per file, per tujuan dan per revisi.
 
@@ -22,12 +22,12 @@ Pengguna bisa mengirim pilihan file dan folder ke beberapa lokasi serta memilih 
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Transfer pilihan dan hasil parsial BTFS | Pengiriman | planned |
-| 2 | Pemeriksaan hasil dan sumber BTFS | Pengiriman | planned |
+| 1 | Transfer pilihan dan hasil parsial BTFS | Pengiriman | in-progress |
+| 2 | Pemeriksaan hasil dan sumber BTFS | Pengiriman | in-progress |
 
 ## Pengiriman
 
-### 1. Transfer pilihan dan hasil parsial BTFS · planned
+### 1. Transfer pilihan dan hasil parsial BTFS · in-progress
 
 Bekukan inventaris yang disetujui, tujuan unik dan nama per file. Periksa kembali izin serta kapasitas saat eksekusi.
 
@@ -35,10 +35,14 @@ Bekukan inventaris yang disetujui, tujuan unik dan nama per file. Periksa kembal
 
 - [ ] Kembangkan: `/develop Transfer pilihan dan hasil parsial BTFS`
 
-### 2. Pemeriksaan hasil dan sumber BTFS · planned
+### 2. Pemeriksaan hasil dan sumber BTFS · in-progress
 
 Tawarkan Periksa hasil sebelum retry. Bedakan Salin bawaan, Pindahkan dan retensi dari hapus manual.
 
 **Done when:** Respons akhir hilang pada AWS, MinIO dan R2 tidak menggandakan objek. Generasi GCS basi tertahan. Tanpa kontrol eksklusif hanya Salin tersedia. Reservasi aktif menahan pindah, timpa, hapus dan rename. Batal retensi menyimpan file dan ulangi hapus tidak mengirim ulang.
 
 - [ ] Kembangkan: `/develop Pemeriksaan hasil dan sumber BTFS`
+
+## Gerbang lokal
+
+[Rancangan 0006](../specs/btfs/0006-transfer-per-file.md) dan [bukti lokal](029-btfs-transfer-per-file/test-report.md). Kedua fitur menunggu kualifikasi endpoint dan perangkat. Produksi tetap nonaktif.

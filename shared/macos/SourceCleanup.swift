@@ -99,7 +99,13 @@ final class SourceCleanup {
         else { throw ReservationError.storage }
         let data = Data(bytes: bytes, count: Int(sqlite3_column_bytes(statement, 0)))
         let row = try JSONDecoder().decode(SourceRecord.self, from: data)
-        if row.state != "deleted" { try rights.verify(row.claim) }
+        if row.state == "released" {
+            try requireSource(!row.plans.isEmpty && row.plans.allSatisfy { plan in
+                plan.mode == .copy && plan.released && !plan.routes.isEmpty &&
+                    plan.routes.allSatisfy { $0.verified > 0 && !$0.veto }
+            })
+            try rights.finishRelease(row.claim)
+        } else if row.state != "deleted" { try rights.verify(row.claim) }
         return row
     }
 
@@ -120,27 +126,35 @@ final class SourceCleanup {
 
     func accept(_ plans: [SourcePlan], controlled: Bool) throws {
         try rights.transaction {
-            var statement: OpaquePointer?
-            try requireSource(sqlite3_prepare_v2(db, "SELECT 1 FROM history LIMIT 1", -1, &statement, nil) == SQLITE_OK)
-            defer { sqlite3_finalize(statement) }
-            try requireSource(sqlite3_step(statement) == SQLITE_DONE)
-            let source = try LocalPath(root: root, relative: name)
-            let routes = plans.flatMap(\.routes)
-            try requireSource(!source.directory && !plans.isEmpty && Set(plans.map(\.id)).count == plans.count &&
-                Set(routes.map(\.id)).count == routes.count && routes.allSatisfy {
-                    $0.id > 0 && $0.verified == 0 && $0.version == nil && !$0.veto
-                } && plans.allSatisfy {
-                    $0.id > 0 && !$0.routes.isEmpty && !$0.released &&
-                    ($0.mode == .copy || (controlled && source.links == 1)) &&
-                    (($0.mode == .retain) == ($0.duration > 0))
-                })
-            var claim = Claim(owner: UUID(), generation: 1)
-            source.protect(.read, in: &claim)
-            try rights.register(claim)
-            let hash = try sourceDigest(source.path)
-            try requireSource(try LocalPath(root: root, relative: name) == source)
-            try save(SourceRecord(source: source, hash: hash, claim: claim, plans: plans))
+            let row = try prepare(plans, controlled: controlled)
+            try rights.register(row.claim)
         }
+    }
+
+    // A prepared journal is unusable until its exact claim is registered.
+    // Batch owners may prepare many journals before the short writer transaction.
+    func prepare(_ plans: [SourcePlan], controlled: Bool) throws -> SourceRecord {
+        var statement: OpaquePointer?
+        try requireSource(sqlite3_prepare_v2(db, "SELECT 1 FROM history LIMIT 1", -1, &statement, nil) == SQLITE_OK)
+        defer { sqlite3_finalize(statement) }
+        try requireSource(sqlite3_step(statement) == SQLITE_DONE)
+        let source = try LocalPath(root: root, relative: name)
+        let routes = plans.flatMap(\.routes)
+        try requireSource(!source.directory && !plans.isEmpty && Set(plans.map(\.id)).count == plans.count &&
+            Set(routes.map(\.id)).count == routes.count && routes.allSatisfy {
+                $0.id > 0 && $0.verified == 0 && $0.version == nil && !$0.veto
+            } && plans.allSatisfy {
+                $0.id > 0 && !$0.routes.isEmpty && !$0.released &&
+                ($0.mode == .copy || (controlled && source.links == 1)) &&
+                (($0.mode == .retain) == ($0.duration > 0))
+            })
+        var claim = Claim(owner: UUID(), generation: 1)
+        source.protect(.read, in: &claim)
+        let hash = try sourceDigest(source.path)
+        try requireSource(try LocalPath(root: root, relative: name) == source)
+        let row = SourceRecord(source: source, hash: hash, claim: claim, plans: plans)
+        try save(row)
+        return row
     }
 
     // Route IDs are unique within this batch and identify immutable host
@@ -182,7 +196,7 @@ final class SourceCleanup {
                 try requireSource(prior == token)
                 return row
             }
-            if row.sequence != expected || ["deleted", "kept", "uncertain"].contains(row.state) { return row }
+            if row.sequence != expected || ["deleted", "kept", "uncertain", "released"].contains(row.state) { return row }
             row.commands[id] = token
             row.sequence += 1
             func sameSource() throws -> Bool {
@@ -223,6 +237,12 @@ final class SourceCleanup {
                 guard row.state == "open", let i = row.plans.firstIndex(where: { $0.id == plan && $0.mode == .copy })
                 else { throw ReservationError.unsafe }
                 row.plans[i].released = true
+                if row.plans.count == 1 && row.plans[i].routes.allSatisfy({ $0.verified > 0 && !$0.veto }) {
+                    row.state = "released"
+                    try save(row)
+                    try rights.release(row.claim)
+                    return row
+                }
                 try saveProtection(&row)
                 return row
             }
