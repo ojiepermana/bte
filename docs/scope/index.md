@@ -8,7 +8,7 @@
 
 **Langkah pertama yang belum dicentang** `/develop Volume eksternal dan NAS terpasang` di [015](015-bte-volume-dan-server-file.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 72 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Dua fitur 038 dalam pengembangan lokal. Sisa 70 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -66,7 +66,7 @@ Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan w
 | 035 | [Isolasi lintas aplikasi](035-root-isolasi-lintas-aplikasi.md) | root | Validasi | P0 | macOS Apple Silicon | [033](033-bdsm-rilis-macos-bdsm.md)†, [034](034-btfs-rilis-macos-btfs.md)† | L | planned | 0/3 | `/develop Isolasi instalasi dua arah` |
 | 036 | [Salin di server](036-bte-salin-di-server.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [018](018-bte-multipart-dan-rekonsiliasi.md), [020](020-bte-transfer-gcs.md) | L | planned | 0/1 | `/architect Salinan di ruang provider` |
 | 037 | [Aliran antarremote](037-bte-aliran-antarremote.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [025](025-bte-staging-lokal.md) | L | planned | 0/1 | `/architect Streaming dengan buffer terbatas` |
-| 038 | [Adapter tambahan](038-bte-adapter-tambahan.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | L | planned | 0/2 | `/architect WebDAV dan SMB langsung` |
+| 038 | [Adapter tambahan](038-bte-adapter-tambahan.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | L | in-progress | 0/2 | [Pengembangan lokal](038-bte-adapter-tambahan.md#kualifikasi-akhir) |
 | 039 | [Site tambahan](039-bdsm-site-tambahan.md) | bdsm | Lanjutan | P1 | macOS Apple Silicon | [016](016-bdsm-site-dan-akun.md), [033](033-bdsm-rilis-macos-bdsm.md) | L | planned | 0/1 | `/architect Sumber MEGA, Google Drive dan OneDrive` |
 | 040 | [Pilihan salin server](040-btfs-pilihan-salin-server.md) | btfs | Lanjutan | P1 | macOS Apple Silicon | [034](034-btfs-rilis-macos-btfs.md), [036](036-bte-salin-di-server.md) | M | planned | 0/1 | `/develop Pratinjau salin server BTFS` |
 | 041 | [Tujuan GCS](041-bdsm-tujuan-gcs.md) | bdsm | Lanjutan | P1 | macOS Apple Silicon | [020](020-bte-transfer-gcs.md), [033](033-bdsm-rilis-macos-bdsm.md) | M | planned | 0/1 | `/develop Pengiriman hasil web ke GCS` |
