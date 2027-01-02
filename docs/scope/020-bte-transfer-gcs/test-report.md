@@ -1,4 +1,26 @@
-# 020 · Pengujian lokal pada 5f6d6e3
+# 020 · Tes integrasi pada c0a5f0c
+
+Kode ece6da9 tidak berubah sesudah review. Tester Sol medium memeriksa 23 berkas terhadap f5655c2, indeks, berkas baru dan git diff --check. Leader menjalankan pengujian runtime pada macOS arm64 dengan fixture sintetis privat. Semua perintah berikut keluar 0.
+
+| Perintah atau runner | Hasil pada sumber gabungan |
+|---|---|
+| python3 tools/check.py dan BLOOD_NO_VERDICT_CACHE=1 blood test | Empat target, 47 tes inti dan 53/53 tes workspace |
+| python3 -B tests/macos/workspace.py | Dua klon bersih. Tiga kegagalan sintaks sengaja terdeteksi. Host saudara dan inti tetap mandiri |
+| python3 tests/macos/gcs.py --large | Lulus sebelum dan sesudah review. AC-1 daftar berhalaman, UTF8, CRC dan baca bersyarat. AC-2 dua syarat PATCH, slot kosong dan tiga balapan. AC-3 posisi parsial, SIGKILL pada 4 GiB dan sisa 9 byte, satu PUT untuk pemulihan kosong. AC-4 adopsi tunggal dan isolasi. AC-5 izin, veto, kunci dan sesi privat |
+| BLOOD_NO_VERDICT_CACHE=1 python3 -Bu tests/macos/verify.py | 53/53 dijalankan, 90 referensi probe, SQLite pulih pada 101 dan 202, jurnal 72/100 dan dua AX complete |
+
+Regresi lain memakai python3 -Bu di tests/macos, dependensi privat 015 untuk server, WsgiDAV dan libcurl, MinIO lokal dari .blood/038/minio dan lingkungan Python privat 038 untuk matrix.py.
+
+* source.py dan source_network.py memulihkan keputusan 023 setelah 9/13 bagian dari 100 MiB dengan satu kiriman SFTP dan satu versi S3. control.py, reservations.py, journal.py dan verify_dependencies.py memeriksa veto, reservasi, jurnal 72/100 dan tiga uji dependensi.
+* PYTHONPATH=. .blood/038/venv/bin/python -Bu tests/macos/p1/matrix.py meluluskan 7/7 kasus 038 termasuk Azurite. servers/loopback.py memeriksa FTP, FTPS, SFTP dan pembatalan termasuk koneksi diam.
+* volumes.py, volume_operator.py dan volume_network.py memeriksa citra APFS dan WebDAV privat. Saat koneksi putus kedua arah berhenti pada 1 MiB. Setelah identitas berubah, operasi ditahan tanpa mutasi. Dua pelepasan volume berhasil.
+* BTE_LARGE=1 local_copy.py membandingkan 4.294.967.299 byte dengan RSS 12.926.976. S3_LARGE=1 s3.py memverifikasi 4.294.967.297 byte, 513 bagian unik, satu finalisasi dan SHA256 cocok.
+
+[Prasyarat, cara uji dan batas per AC](../020-bte-transfer-gcs.md#pengembangan-lokal-dan-kualifikasi-akhir) serta [prosedur operator](development-report.md#kualifikasi-akhir-yang-belum-dijalankan) tetap berlaku. Bukti layanan resmi belum tersedia. Angka pada arsip di bawah hanya untuk basis lama.
+
+---
+
+## Arsip 020 · Pengujian lokal pada 5f6d6e3
 
 **Lulus lokal, kualifikasi GCS tertunda.** Kode 06cac7c tidak berubah saat pencatatan review. Tester Sol medium yang dikonfirmasi metadata host memeriksa diff dari 0dc2b69, indeks dan berkas baru. Direktori kerja bersih, git diff --check keluar 0. Pengujian memakai macOS 27.3.1 arm64, Blood 0.0.23, Python 3.9.6, Swift 6.4.4, Apple Clang 21 dan data sintetis privat.
 
