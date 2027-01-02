@@ -1,6 +1,6 @@
 # 037 · Aliran antarremote
 
-**Pemilik** bte · **Fase** Lanjutan · **Prioritas** P1 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Lanjutan · **Prioritas** P1 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** L karena laju dan bukti offset harus cocok pada dua koneksi.
 
@@ -24,14 +24,22 @@ BTE dapat mengalirkan isi melalui host tanpa staging penuh. Aktivasi BTFS terpis
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Streaming dengan buffer terbatas | Lanjutan | planned |
+| 1 | Streaming dengan buffer terbatas | Lanjutan | done |
 
 ## Lanjutan
 
-### 1. Streaming dengan buffer terbatas · planned · needs a decision
+### 1. Streaming dengan buffer terbatas · done · [spec 0015](../specs/bte/0015-aliran-antarremote.md)
 
 Batasi pembacaan menurut kemampuan penerima dan bedakan lalu lintas masuk dari keluar.
 
 **Done when:** Tujuan lambat menahan pembacaan tanpa pertumbuhan buffer tak terbatas. Setelah putus hanya offset yang dibuktikan kedua sisi boleh dilanjutkan. Jika gagal, tawarkan staging atau mulai baru dengan persetujuan.
 
-- [ ] Rancang (spec): `/architect Streaming dengan buffer terbatas`
+- [x] Rancang (spec): `/architect Streaming dengan buffer terbatas`
+
+## Verifikasi lokal
+
+- [x] [Implementasi AC1 sampai AC4](037-bte-aliran-antarremote/development-report.md)
+- [x] [Review independen dan perbaikan BUG-001](037-bte-aliran-antarremote/review-report.md)
+- [x] [Pengujian dan regresi](037-bte-aliran-antarremote/test-report.md)
+
+[Hasil akhir](037-bte-aliran-antarremote/final-report.md) mencakup inti luring. Aktivasi BTFS tetap di 042 dan kualifikasi layanan berada pada masing-masing adapter.

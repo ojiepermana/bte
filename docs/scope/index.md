@@ -8,7 +8,7 @@
 
 **Langkah pertama yang belum dicentang** `/develop Volume eksternal dan NAS terpasang` di [015](015-bte-volume-dan-server-file.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 mencapai 1/13 fitur (7,69%, 11 scope). Dua fitur 038 dalam pengembangan lokal. Sisa 63 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 mencapai 1/24 fitur (4,17%, 16 scope). [037](037-bte-aliran-antarremote/final-report.md) selesai di inti luring. P2 mencapai 1/13 fitur (7,69%, 11 scope). Dua fitur 038 dalam pengembangan lokal. Sisa 62 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -65,7 +65,7 @@ Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan w
 | 034 | [Rilis macOS BTFS](034-btfs-rilis-macos-btfs.md) | btfs | Kandidat | P0 | macOS Apple Silicon | [009](009-btfs-worker-file.md), [022](022-btfs-lokasi-dan-objek.md), [027](027-btfs-transfer-antarremote.md), [029](029-btfs-transfer-per-file.md), [031](031-btfs-antrean-dan-pemantauan.md), [032](032-btfs-profil-dan-perbandingan.md) | L | planned | 0/4 | `/architect Distribusi mandiri BTFS` |
 | 035 | [Isolasi lintas aplikasi](035-root-isolasi-lintas-aplikasi.md) | root | Validasi | P0 | macOS Apple Silicon | [033](033-bdsm-rilis-macos-bdsm.md)†, [034](034-btfs-rilis-macos-btfs.md)† | L | planned | 0/3 | `/develop Isolasi instalasi dua arah` |
 | 036 | [Salin di server](036-bte-salin-di-server.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [018](018-bte-multipart-dan-rekonsiliasi.md), [020](020-bte-transfer-gcs.md) | L | in-progress | 0/1 | [Kualifikasi AC5](036-bte-salin-di-server.md) |
-| 037 | [Aliran antarremote](037-bte-aliran-antarremote.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [025](025-bte-staging-lokal.md) | L | planned | 0/1 | `/architect Streaming dengan buffer terbatas` |
+| 037 | [Aliran antarremote](037-bte-aliran-antarremote.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [025](025-bte-staging-lokal.md) | L | done | 1/1 | [Bukti](037-bte-aliran-antarremote/final-report.md) |
 | 038 | [Adapter tambahan](038-bte-adapter-tambahan.md) | bte | Lanjutan | P1 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | L | in-progress | 0/2 | [Pengembangan lokal](038-bte-adapter-tambahan.md#kualifikasi-akhir) |
 | 039 | [Site tambahan](039-bdsm-site-tambahan.md) | bdsm | Lanjutan | P1 | macOS Apple Silicon | [016](016-bdsm-site-dan-akun.md), [033](033-bdsm-rilis-macos-bdsm.md) | L | planned | 0/1 | `/architect Sumber MEGA, Google Drive dan OneDrive` |
 | 040 | [Pilihan salin server](040-btfs-pilihan-salin-server.md) | btfs | Lanjutan | P1 | macOS Apple Silicon | [034](034-btfs-rilis-macos-btfs.md), [036](036-bte-salin-di-server.md) | M | planned | 0/1 | `/develop Pratinjau salin server BTFS` |
@@ -99,10 +99,10 @@ Setiap sel prioritas memuat jumlah file scope, lalu fitur selesai dibanding tota
 | Pemilik | P0 macOS | P1 | P2 | Total scope | Total fitur selesai/aktif |
 |---|---|---|---|---|---|
 | root | 4 · 5/8 | 0 · tidak ada fitur | 0 · tidak ada fitur | 4 | 5/8 |
-| bte | 10 · 15/23 | 3 · 0/4 | 2 · 1/2 | 15 | 16/29 |
+| bte | 10 · 15/23 | 3 · 1/4 | 2 · 1/2 | 15 | 17/29 |
 | bdsm | 11 · 10/27 | 5 · 0/7 | 5 · 0/6 | 21 | 10/40 |
 | btfs | 10 · 9/23 | 8 · 0/13 | 4 · 0/5 | 22 | 9/41 |
-| Total | 35 · 39/81 | 16 · 0/24 | 11 · 1/13 | 62 | 40/118 |
+| Total | 35 · 39/81 | 16 · 1/24 | 11 · 1/13 | 62 | 41/118 |
 
 ## Kesiapan rilis macOS
 
