@@ -13,6 +13,10 @@ Sumber `21cf3670e0ccdc5edcc1094dd8785ba2ac2a1745`, macOS arm64 dan Blood 0.0.23.
 
 Semua perintah tabel selesai dengan kode 0. Dua percobaan sesudah penambahan kasus antrean sempat gagal pada first receipt sebelum isolasi Event. Gate lokal terpisah dari [kualifikasi resmi per AC](../016-bdsm-site-dan-akun.md#gate-pengembangan-lokal). Produksi terkunci. Hasil ini tidak mengesahkan Dropbox atau Keychain nyata.
 
+## Tindak lanjut review pertama
+
+Pada sumber aplikasi yang sama, Leader menambah cakupan di tests/macos/site.py. Perintah `python3 -Bu tests/macos/site.py` keluar 0. Worker membuka folder lewat ID dan meneruskan cursor, menolak halaman lama dan pilihan lintas akun, lalu menerbitkan isi halaman kedua untuk akun yang sesuai. Respons 206 dengan rentang salah, encoding gzip atau revisi metadata berbeda masing-masing mempertahankan 1.048.576 byte, seluruh isi parsial dan catatan segmen tanpa publikasi. Respons yang benar kemudian menyelesaikan transfer. Laporan review pertama tersedia di commit pengujian ini.
+
 ## Arsip sebelum handoff
 
 **Status lama sebelum pemisahan kualifikasi**. Kedua fitur masih memerlukan akses Dropbox resmi. Inspeksi dan pengujian lokal tidak mengesahkan integrasi. Tidak ada akun pribadi, lingkungan produksi, Keychain pengguna atau login Dropbox nyata yang dipakai. Review independen, tahap Tester dan publikasi belum dibuka.

@@ -85,7 +85,17 @@ class Service(BaseHTTPRequestHandler):
         if self.path == "/2/auth/token/revoke":
             server.revoked.append(token.split("-")[-1])
             return self.send({})
+        if self.path == "/2/files/list_folder/continue":
+            require(json.loads(body) == {"cursor": "next-A"}, "cursor")
+            return self.send({"entries": [file(9)], "has_more": False})
         if self.path == "/2/files/list_folder":
+            if server.nested:
+                path = json.loads(body)["path"]
+                if not path:
+                    entry = {".tag": "folder", "id": "id:folder", "name": "Folder"}
+                    return self.send({"entries": [entry], "has_more": False})
+                require(path == "id:folder", "folder identity")
+                return self.send({"entries": [file(8)], "has_more": True, "cursor": "next-A"})
             return self.send({"entries": [file(i) for i in range(12)], "has_more": False})
         if self.path == "/2/files/get_metadata":
             key = json.loads(body)["path"]
@@ -111,8 +121,15 @@ class Service(BaseHTTPRequestHandler):
             data = bytes([data[0] ^ 1]) + data[1:]
         self.send_response(200 if server.ignore else 206)
         self.send_header("Content-Length", str(len(data)))
+        result = file(int(key.split(":")[1]))
+        if server.invalid == "metadata":
+            result["rev"] = "v2"
+        elif server.invalid == "encoding":
+            self.send_header("Content-Encoding", "gzip")
+        elif server.invalid == "range":
+            start += 1
         self.send_header("Content-Range", f"bytes {start}-{end}/{TOTAL if LARGE else len(BODY)}")
-        self.send_header("Dropbox-API-Result", json.dumps(file(int(key.split(":")[1]))))
+        self.send_header("Dropbox-API-Result", json.dumps(result))
         self.end_headers()
         try:
             self.wfile.write(data)
@@ -276,6 +293,36 @@ def recheck_queue(p, server, action):
     print("local:", action, "queued revision changed, zero ranges, matched file published")
 
 
+def navigation(p, server):
+    p.env["BDSM_TEST_SITE_PORT"] = str(server.server_port)
+    server.account = "A"
+    server.ignore = False
+    with p.worker():
+        site(p, "login", alias="A")
+        server.account = "B"
+        site(p, "login", alias="B")
+        server.account = "A"
+        server.nested = True
+        root = site(p, "list", account=1)
+        require(root["entries"] == [{"name": "Folder", "folder": True}], root)
+        first = site(p, "list", account=1, page=root["page"], index=0)
+        require(first["more"] and first["entries"][0]["name"] == "sample8.bin", first)
+        last = site(p, "list", account=1, page=first["page"])
+        require(not last["more"] and last["entries"][0]["name"] == "sample9.bin", last)
+        require(site(p, "get", account=1, indices=[0], page=first["page"],
+                     folder=str(p.folder)).get("error") == "stale", "stale selection")
+        for account, expected in ((2, "stale"), (1, None)):
+            result = site(p, "get", account=account, indices=[0], page=last["page"], folder=str(p.folder))
+            require(result.get("error") == expected, result)
+        target = p.folder / "sample9.bin"
+        until(target.exists, "continued file")
+        require(target.read_bytes() == BODY and p.query("SELECT account FROM downloads") == [(1,)],
+                "continued file or account")
+        server.nested = False
+        p.quit()
+    print("local: folder by ID, cursor, stale and cross-account selections rejected, bytes verified")
+
+
 def interrupted(p, server):
     p.env["BDSM_TEST_SITE_PORT"] = str(server.server_port)
     server.ignore = False
@@ -305,6 +352,22 @@ def interrupted(p, server):
         require(statuses == ["denied", "unavailable", "unavailable"], statuses)
         print("local: get_metadata 403, 429, 503", statuses, "zero ranges, prefix retained")
         server.metadata_error = None
+        part = p.root / "work" / p.query("SELECT name FROM downloads")[0][0]
+        prefix = part.read_bytes()
+        receipts = p.query("SELECT * FROM segments")
+        require(prefix == BODY[:1048576] and receipts, "first receipt bytes")
+        for fault in ("range", "encoding", "metadata"):
+            server.invalid = fault
+            server.calls.clear()
+            result = site(p, "resume", account=1)
+            until(lambda: server.calls and p.query("SELECT state,progress FROM downloads")
+                  == [("waiting", 1048576)], (fault, result))
+            require(part.read_bytes() == prefix and p.query("SELECT * FROM segments") == receipts,
+                    (fault, "partial changed"))
+            require(not (p.folder / "sample0.bin").exists(), "bad 206 published")
+            print("local: rejected 206", fault, "prefix and receipts retained")
+        server.invalid = None
+        server.calls.clear()
         site(p, "resume", account=1)
         until(lambda: (p.folder / "sample0.bin").exists(), "reconnected")
         require((p.folder / "sample0.bin").read_bytes() == BODY, "bad resume")
@@ -410,6 +473,8 @@ def main():
         server.account = "A"
         server.changed, server.expired = set(), set()
         server.metadata_error = server.refresh_error = None
+        server.nested = False
+        server.invalid = None
         server.logins = 0
         server.revoked = []
         server.calls, server.checks = [], []
@@ -431,6 +496,7 @@ def main():
                 rejected_refresh(Profile(folder, "refresh"), server)
                 for action in ("login", "resume"):
                     recheck_queue(Profile(folder, "queue-" + action), server, action)
+                navigation(Profile(folder, "navigation"), server)
                 interrupted(Profile(folder, "interrupted"), server)
         finally:
             server.shutdown()
