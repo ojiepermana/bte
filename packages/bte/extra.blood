@@ -1,0 +1,34 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum ExtraService { WebDav, SmbDirect, Drive, OneDrive, Dropbox, B2, AzureBlob }
+
+// Intern the exact account, root and profile revision in the host. Reprobe
+// after reconnect. A Site session may never stand in for a destination.
+@derive(Copy, Eq)
+pub struct ExtraBinding {
+    service: ExtraService, account: u64, root: u64, revision: u64, session: u64,
+    site: bool, production: bool
+}
+
+@derive(Copy, Eq)
+pub struct ExtraProof {
+    binding: ExtraBinding, action: FileAction, checked: u64, expires: u64,
+    allowed: bool, exclusive: bool
+}
+
+pub fn extraAccess(current: ExtraBinding, action: FileAction, now: u64, proof: ExtraProof) -> Reason {
+    if current.account == 0 || current.root == 0 || current.revision == 0 ||
+        current.session == 0 { return .Invalid }
+    if current.production || !proof.allowed { return .Denied }
+    if proof.binding != current || proof.action != action || proof.checked == 0 ||
+        proof.checked > now || now >= proof.expires { return .Renew }
+    if action == .Write || action == .Cleanup || action == .RestartWrite {
+        if current.site || !proof.exclusive { return .Denied }
+        if action == .Cleanup &&
+            current.service != .WebDav && current.service != .SmbDirect { return .Denied }
+        if action == .RestartWrite &&
+            (current.service == .WebDav || current.service == .B2) { return .Denied }
+    }
+    .Ready
+}

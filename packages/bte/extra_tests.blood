@@ -1,0 +1,28 @@
+namespace bte
+
+test "038 AC1 individual local grants cannot cross providers, sessions or directions" {
+    for service in [ExtraService.WebDav, ExtraService.SmbDirect, ExtraService.Drive,
+        ExtraService.OneDrive, ExtraService.Dropbox, ExtraService.B2, ExtraService.AzureBlob] {
+        let key = ExtraBinding { service, account: 1, root: 2, revision: 3, session: 4,
+            site: false, production: false }
+        let proof = ExtraProof { binding: key, action: .Write, checked: 5, expires: 9,
+            allowed: true, exclusive: true }
+        assert extraAccess(key, .Write, 5, proof) == .Ready
+        assert extraAccess(key, .Read, 5, proof) == .Renew
+        assert extraAccess(key, .Write, 9, proof) == .Renew
+        assert extraAccess(ExtraBinding { root: 3, ..key }, .Write, 5, proof) == .Renew
+        assert extraAccess(ExtraBinding { account: 2, ..key }, .Write, 5, proof) == .Renew
+        assert extraAccess(ExtraBinding { session: 6, ..key }, .Write, 5, proof) == .Renew
+        assert extraAccess(ExtraBinding { production: true, ..key }, .Write, 5, proof) == .Denied
+        let site = ExtraBinding { site: true, ..key }
+        assert extraAccess(site, .Write, 5, ExtraProof { binding: site, ..proof }) == .Denied
+        let cleanup = ExtraProof { action: .Cleanup, ..proof }
+        let resume = ExtraProof { action: .RestartWrite, ..proof }
+        assert (extraAccess(key, .Cleanup, 5, cleanup) == .Ready) ==
+            (service == .WebDav || service == .SmbDirect)
+        assert (extraAccess(key, .RestartWrite, 5, resume) == .Ready) ==
+            (service != .WebDav && service != .B2)
+        assert extraAccess(key, .Cleanup, 5, ExtraProof { action: .Cleanup,
+            exclusive: false, ..proof }) == .Denied
+    }
+}

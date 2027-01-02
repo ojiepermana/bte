@@ -1,0 +1,5 @@
+azure-storage-blob==12.31.1
+defusedxml==0.7.1
+impacket==0.13.1
+smbprotocol==1.18.0
+WsgiDAV==4.4.1
