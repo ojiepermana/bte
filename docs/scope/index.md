@@ -178,7 +178,7 @@ Sumber resmi ialah [BTE 1.0](../bte.md), [BDSM 1.1](../bdsm.md) dan [BTFS 1.0](.
 | P1 | BDSM-018 | [039 Site tambahan](039-bdsm-site-tambahan.md) | [041](041-bdsm-tujuan-gcs.md) [049](049-bdsm-tujuan-tambahan.md) |
 | P1 | BDSM-017 | [048 Browser tambahan](048-bdsm-browser-tambahan.md) | [050](050-bdsm-platform-tambahan-bdsm.md) |
 | P1 | BTE-021 | [036 Salin di server](036-bte-salin-di-server.md) | [040](040-btfs-pilihan-salin-server.md) |
-| P1 | BTE-022 | [037 Aliran antarremote](037-bte-aliran-antarremote.md) | [042](042-btfs-pilihan-streaming.md) |
+| P1 | BTE-022 | [037 Aliran antarremote](037-bte-aliran-antarremote.md) · [Spec](../specs/bte/0015-aliran-antarremote.md) · [Kode](../../packages/bte/relay.blood) · [Uji](037-bte-aliran-antarremote/test-report.md) | [042](042-btfs-pilihan-streaming.md) |
 | P1 | BTE-023 | [038 Adapter tambahan](038-bte-adapter-tambahan.md) | [043](043-btfs-koneksi-tambahan.md) [049](049-bdsm-tujuan-tambahan.md) [060](060-bdsm-tujuan-azure-blob.md) |
 | P1 | BTFS-017 | [040 Pilihan salin server](040-btfs-pilihan-salin-server.md) | Di scope utama |
 | P1 | BTFS-018 | [042 Pilihan streaming](042-btfs-pilihan-streaming.md) | Di scope utama |
