@@ -48,7 +48,7 @@ pub struct Target {
 }
 
 @derive(Copy, Eq)
-pub enum Method { Direct, Staging }
+pub enum Method { Direct, Staging, Streaming }
 
 @derive(Eq)
 pub struct Route {
@@ -140,19 +140,23 @@ pub fn preview(source: Source, route: Route, grant: Grant, env: Conditions) -> P
         (false, true) => .Upload,
         (false, false) => .Local,
     }
-    let staging = read && write
+    let method: Method = match (direction, route.method) {
+        (.Relay, .Streaming) => .Streaming,
+        (.Relay, _) => .Staging,
+        _ => .Direct,
+    }
     let temporary: Option<u64> = .Some(0)
-    if staging {
+    if method == .Staging {
         temporary = .None
         if source.size is .Some(size) && size <= std.u64.MAX - env.margin {
             temporary = .Some(size + env.margin)
         }
     }
     let cost = Preview {
-        direction, method: if staging { .Staging } else { .Direct },
+        direction, method,
         bytes: source.size, incoming: if read { source.size } else { .Some(0) },
         outgoing: if write { source.size } else { .Some(0) }, temporary,
-        connections: if staging { 2 } else if read || write { 1 } else { 0 },
+        connections: if direction == .Relay { 2 } else if read || write { 1 } else { 0 },
         limit: grant.limit, conflict: route.target.existing, reason: .Ready
     }
     cost.reason = inspect(source, route, grant, env, cost)

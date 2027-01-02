@@ -16,3 +16,7 @@ Sol 6.2 high mereproduksi dua kegagalan pada versi awal. Di b7510f5, disconnect 
 ## Perbaikan BUG-002
 
 Pada 527ec80, Sol 6.2 high menambah pemeriksaan langsung open_relay, penolakan bukti tanpa waktu, pembacaan nol yang dapat dicoba kembali dan pilihan pemulihan dalam empat fase. Hanya pengujian berubah. Perintah python3 tools/check.py bte lulus 64/64 tanpa temuan lint.
+
+## Integrasi pada main 462b057
+
+Sol 6.2 high menerapkan diff kode dari 4fede55..8d0d10e sesudah commit desain b712fea. Leader dan pengembang mencocokkan git hash-object dengan blob arsip untuk packages/bte/contract.blood, relay.blood dan relay_tests.blood. Ketiganya identik. Tidak ada perubahan pada salin server 036 atau host 022. Method.Streaming tetap memerlukan pilihan eksplisit. python3 tools/check.py bte keluar 0 dengan lint bersih dan 66/66 uji termasuk 11 uji relay dan dua uji salin server.

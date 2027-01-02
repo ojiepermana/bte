@@ -1,0 +1,164 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum RelayPhase { Active, Held, Sent, Fault }
+
+// Unique counts only a durable contiguous prefix. Sent makes no claim
+// about final verification, publication or permission to release a source.
+@derive(Copy, Eq)
+pub struct RelayStatus {
+    phase: RelayPhase, epoch: u64, incoming: u64, outgoing: u64,
+    unique: u64, offset: u64, buffered: u64
+}
+
+pub struct Relay {
+    priv key: Binding, priv source: Source, priv route: Route, priv size: u64,
+    priv state: RelayStatus, priv block: std.bytes.Bytes, priv cursor: u64
+}
+
+// The worker owns one serialized relay per fresh temporary session. A worker
+// restarting with an existing session must first reconcile its journal.
+pub fn open_relay(key: Binding, grant: Grant, env: Conditions) -> Result<Relay, Reason> {
+    if key.request == 0 || key.session == 0 || key.temporary == 0 ||
+        key.revision != grant.source.revision { return .Err(.Invalid) }
+    if grant.route.method != .Streaming { return .Err(.WrongMethod) }
+    let cost = preview(grant.source, grant.route, grant, env)
+    if cost.reason != .Ready { return .Err(cost.reason) }
+    let .Some(size) = cost.bytes else { return .Err(.Unknown) }
+    let state = RelayStatus {
+        phase: if size == 0 { .Sent } else { .Active }, epoch: 0,
+        incoming: 0, outgoing: 0, unique: 0, offset: 0, buffered: 0
+    }
+    .Ok(Relay {
+        key, source: grant.source.clone(), route: grant.route.clone(), size,
+        state, block: std.bytes.Bytes.new(), cursor: 0
+    })
+}
+
+pub fn Relay.status(r: Relay) -> RelayStatus { r.state }
+
+priv fn stop_relay(mut r: Relay, phase: RelayPhase) {
+    r.block.clear()
+    r.cursor = 0
+    r.state.buffered = 0
+    r.state.phase = phase
+}
+
+pub fn Relay.disconnect(mut r: Relay) {
+    // A second interruption invalidates observations collected while held.
+    if r.state.phase != .Active && r.state.phase != .Held { return }
+    if r.state.epoch == std.u64.MAX {
+        stop_relay(mut r, .Fault)
+        return
+    }
+    r.state.epoch = r.state.epoch + 1
+    stop_relay(mut r, .Held)
+}
+
+@derive(Copy)
+pub struct RelayCredit { incoming: u64, outgoing: u64 }
+
+// Counts include actual traffic before disconnect. A connected write
+// acknowledges the entire prefix through count. A lost reply leaves those
+// bytes tentative until the receiver proves its durable prefix.
+@derive(Copy)
+pub struct RelayIO { count: u64, disconnected: bool = false }
+
+pub fn Relay.pump(mut r: Relay, credit: RelayCredit,
+                  read: (u64, mut [u8]) -> RelayIO from { read },
+                  write: (u64, [u8]) -> RelayIO from { write }) {
+    if r.state.phase != .Active || credit.outgoing == 0 { return }
+    if r.state.buffered == 0 {
+        if credit.incoming == 0 { return }
+        let budget = smaller(credit.incoming, credit.outgoing)
+        let count = smaller(smaller(budget, 16777216), r.size - r.state.offset)
+        if count > std.u64.MAX - r.state.incoming {
+            stop_relay(mut r, .Fault)
+            return
+        }
+        r.block.resize(count, 0)
+        let got = read(r.state.offset, mut r.block.slice_mut(0, count))
+        if got.count > count {
+            stop_relay(mut r, .Fault)
+            return
+        }
+        r.state.incoming = r.state.incoming + got.count
+        if got.disconnected {
+            r.disconnect()
+            return
+        }
+        r.state.buffered = got.count
+        if got.count == 0 {
+            r.block.clear()
+            return
+        }
+    }
+    let count = smaller(r.state.buffered, credit.outgoing)
+    if count > std.u64.MAX - r.state.outgoing {
+        stop_relay(mut r, .Fault)
+        return
+    }
+    let sent = write(r.state.offset, r.block.view_range(r.cursor, r.cursor + count))
+    if sent.count > count {
+        stop_relay(mut r, .Fault)
+        return
+    }
+    r.state.offset = r.state.offset + sent.count
+    r.state.outgoing = r.state.outgoing + sent.count
+    if sent.disconnected {
+        r.disconnect()
+        return
+    }
+    r.state.unique = r.state.offset
+    r.cursor = r.cursor + sent.count
+    r.state.buffered = r.state.buffered - sent.count
+    if r.state.buffered == 0 {
+        r.block.clear()
+        r.cursor = 0
+        if r.state.offset == r.size { r.state.phase = .Sent }
+    }
+}
+
+// The adapter obtains both observations after this disconnect, under the
+// same authority. IDs identify exact observations, not length-only guesses.
+pub struct RelayPoint {
+    key: Binding, epoch: u64, offset: u64, checked: u64, expires: u64
+}
+
+pub struct RelayReader { point: RelayPoint, source: Source, permission: u64, readable: bool }
+pub struct RelayReceiver { point: RelayPoint, route: Route, durable: bool }
+
+priv fn fresh_point(r: Relay, point: RelayPoint, now: u64) -> bool {
+    point.key == r.key && point.epoch == r.state.epoch &&
+        point.checked > 0 && point.checked <= now && now < point.expires
+}
+
+pub fn Relay.resume(mut r: Relay, reader: Option<RelayReader>,
+                    receiver: Option<RelayReceiver>, now: u64) -> bool {
+    if r.state.phase != .Held { return false }
+    let .Some(a) = reader else { return false }
+    let .Some(b) = receiver else { return false }
+    let offset = a.point.offset
+    if !fresh_point(r, a.point, now) || !fresh_point(r, b.point, now) ||
+        !a.readable || !b.durable || a.source != r.source ||
+        a.permission != r.route.permission || b.route != r.route ||
+        offset != b.point.offset || offset < r.state.unique || offset > r.state.offset {
+        return false
+    }
+    r.state.offset = offset
+    r.state.unique = offset
+    r.state.phase = if offset == r.size { .Sent } else { .Active }
+    true
+}
+
+@derive(Copy, Eq)
+pub enum RelayChoice { Staging, Restart }
+
+// A choice authorizes only re-planning. The existing session remains held.
+pub fn Relay.replan(r: Relay, choice: RelayChoice, approved: bool) -> Option<Method> {
+    if !approved || (r.state.phase != .Held && r.state.phase != .Fault) { return .None }
+    match choice {
+        .Staging => .Some(.Staging),
+        .Restart => .Some(.Streaming),
+    }
+}

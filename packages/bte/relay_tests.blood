@@ -1,0 +1,387 @@
+namespace bte
+
+priv fn streaming(size: u64) -> Grant {
+    let grant = sample()
+    grant.source.location.remote = true
+    grant.source.size = .Some(size)
+    grant.route.target.location.remote = true
+    grant.route.method = .Streaming
+    grant
+}
+
+priv fn session_key() -> Binding {
+    Binding { request: 42, destination: 0, revision: 6, temporary: 11, session: 12 }
+}
+
+test "037 AC1 opening requires a bound request, temporary object, session and revision" {
+    let key = session_key()
+    let g = streaming(60)
+    for bad in [Binding { request: 0, ..key }, Binding { temporary: 0, ..key },
+                Binding { session: 0, ..key }, Binding { revision: 7, ..key }] {
+        assert open_relay(bad, g, conditions()) is .Err(.Invalid)
+    }
+}
+
+priv fn rejected_relay(g: Grant, env: Conditions, reason: Reason) {
+    assert assess(g, env).reason == reason
+    let .Err(actual) = open_relay(session_key(), g, env) else { assert false; return }
+    assert actual == reason
+}
+
+test "037 AC1 explicit streaming preserves validation and needs no staging pool" {
+    let g = streaming(60)
+    let env = conditions()
+    env.staging = 0
+    env.margin = std.u64.MAX
+    let cost = assess(g, env)
+    assert cost.reason == .Ready && cost.method == .Streaming && cost.direction == .Relay
+    assert cost.incoming == .Some(60) && cost.outgoing == .Some(60)
+    assert cost.temporary == .Some(0) && cost.connections == 2
+    env.connections = 1
+    rejected_relay(g, env, .Limit)
+    env.connections = 2
+    env.spaces = [Capacity { volume: 3, available: .Some(59) }]
+    rejected_relay(g, env, .Space)
+    env = conditions()
+    env.now = g.expires
+    rejected_relay(g, env, .Renew)
+    env = conditions()
+    g.read = false
+    rejected_relay(g, env, .Denied)
+    g.read = true
+    g.write = false
+    rejected_relay(g, env, .Denied)
+    g.write = true
+    g.limit = .Some(59)
+    rejected_relay(g, env, .Limit)
+    g.limit = .Some(60)
+    g.route.target.existing = .Present(99)
+    rejected_relay(g, env, .Conflict)
+    g.route.target.existing = .Absent
+    g.source.size = .None
+    rejected_relay(g, env, .Unknown)
+    g.source.size = .Some(60)
+    g.source.location.remote = false
+    rejected_relay(g, env, .WrongMethod)
+    g.route.target.location.remote = false
+    rejected_relay(g, env, .WrongMethod)
+    g.source.location.remote = true
+    rejected_relay(g, env, .WrongMethod)
+    g.route.target.location.remote = true
+    g.route.method = .Staging
+    assert assess(g, env).reason == .Ready
+    assert open_relay(session_key(), g, env) is .Err(.WrongMethod)
+}
+
+priv struct FakeReader { bytes: Vec<u8>, calls: u64 = 0, lost: bool = false }
+priv struct FakeReceiver { bytes: Vec<u8>, cap: u64, calls: u64 = 0, lost: bool = false }
+
+priv fn FakeReader.take(mut s: FakeReader, offset: u64, mut block: [u8]) -> RelayIO {
+    s.calls = s.calls + 1
+    for i in 0..block.len() { block[i] = s.bytes[offset + i] }
+    RelayIO { count: block.len(), disconnected: s.lost }
+}
+
+priv fn FakeReceiver.send(mut d: FakeReceiver, offset: u64, block: [u8]) -> RelayIO {
+    d.calls = d.calls + 1
+    assert offset == d.bytes.len()
+    let count = smaller(d.cap, block.len())
+    for i in 0..count { d.bytes.push(block[i]) }
+    RelayIO { count, disconnected: d.lost }
+}
+
+priv fn tick(mut r: Relay, mut s: FakeReader, mut d: FakeReceiver, input: u64, output: u64) {
+    let credit = RelayCredit { incoming: input, outgoing: output }
+    r.pump(credit, { at, mut block => s.take(at, mut block) }, { at, block => d.send(at, block) })
+}
+
+priv fn check_replan(r: Relay, allowed: bool) {
+    let before = r.status()
+    assert r.replan(.Restart, false) == .None && r.replan(.Staging, false) == .None
+    if allowed {
+        assert r.replan(.Staging, true) == .Some(.Staging)
+        assert r.replan(.Restart, true) == .Some(.Streaming)
+    } else {
+        assert r.replan(.Staging, true) == .None && r.replan(.Restart, true) == .None
+    }
+    assert r.status() == before
+}
+
+test "037 AC2 connected zero read retries at the same offset without writing" {
+    let .Ok(r) = open_relay(session_key(), streaming(2), conditions()) else { assert false; return }
+    let s = FakeReader { bytes: [17, 255] }
+    let d = FakeReceiver { bytes: [], cap: 1 }
+    tick(mut r, mut s, mut d, 1, 1)
+    let before = r.status()
+    assert before.phase == .Active && before.unique == 1
+    check_replan(r, false)
+    let reads: u64 = 0
+    r.pump(RelayCredit { incoming: 1, outgoing: 1 }, { at, mut data =>
+        reads = reads + 1
+        assert at == 1 && data.len() == 1
+        RelayIO { count: 0 }
+    }, { _at, _data =>
+        assert false
+        RelayIO { count: 0 }
+    })
+    assert reads == 1 && r.status() == before
+    tick(mut r, mut s, mut d, 1, 1)
+    assert r.status().phase == .Sent && d.bytes == s.bytes
+    assert r.status().incoming == 2 && r.status().outgoing == 2 && r.status().unique == 2
+    check_replan(r, false)
+}
+
+test "037 AC2 one slow receiver blocks further reads and drains in order" {
+    let s = FakeReader { bytes: [0, 1, 255, 3, 8, 9, 0, 253] }
+    let d = FakeReceiver { bytes: [], cap: 1 }
+    let .Ok(r) = open_relay(session_key(), streaming(s.bytes.len()), conditions()) else {
+        assert false
+        return
+    }
+    tick(mut r, mut s, mut d, 0, 4)
+    tick(mut r, mut s, mut d, 4, 0)
+    assert s.calls == 0 && d.calls == 0
+    tick(mut r, mut s, mut d, 6, 5)
+    assert r.status().incoming == 5 && r.status().outgoing == 1 && r.status().buffered == 4
+    d.cap = 0
+    for i in 0..100 { tick(mut r, mut s, mut d, 4, 4) }
+    assert s.calls == 1 && d.calls == 101 && r.status().buffered == 4
+    d.cap = 4
+    tick(mut r, mut s, mut d, 0, 2)
+    assert r.status().buffered == 2 && r.status().unique == 3
+    tick(mut r, mut s, mut d, 4, 4)
+    tick(mut r, mut s, mut d, 4, 4)
+    assert d.bytes == s.bytes && s.calls == 2
+    assert r.status().phase == .Sent && r.status().unique == 8
+    tick(mut r, mut s, mut d, 4, 4)
+    assert s.calls == 2 && d.calls == 104
+}
+
+priv fn relay_observations(g: Grant, epoch: u64, offset: u64) -> (RelayReader, RelayReceiver) {
+    let point = RelayPoint { key: session_key(), epoch, offset, checked: 16, expires: 19 }
+    let reader = RelayReader {
+        point: point.clone(), source: g.source.clone(), permission: g.route.permission, readable: true
+    }
+    let receiver = RelayReceiver { point, route: g.route.clone(), durable: true }
+    (reader, receiver)
+}
+
+priv fn recover_relay(mut r: Relay, a: RelayReader, b: RelayReceiver) -> bool {
+    r.resume(.Some(a.clone()), .Some(b.clone()), 17)
+}
+
+test "037 AC3 read interruption and lost write reply resume at a proven prefix" {
+    let s = FakeReader { bytes: [9, 7, 0, 3, 6, 255, 5, 1], lost: true }
+    let d = FakeReceiver { bytes: [], cap: 2 }
+    let g = streaming(s.bytes.len())
+    let .Ok(r) = open_relay(session_key(), g, conditions()) else { assert false; return }
+    tick(mut r, mut s, mut d, 4, 4)
+    let held = r.status()
+    assert held.phase == .Held && held.buffered == 0 && held.epoch == 1
+    assert held.incoming == 4 && held.outgoing == 0 && held.unique == 0
+    s.lost = false
+    tick(mut r, mut s, mut d, 4, 4)
+    assert s.calls == 1 && d.calls == 0
+    let (a, b) = relay_observations(g, 1, 0)
+    assert recover_relay(mut r, a, b)
+    tick(mut r, mut s, mut d, 6, 6)
+    assert r.status().unique == 2 && r.status().buffered == 4
+    d.lost = true
+    tick(mut r, mut s, mut d, 6, 6)
+    let lost = r.status()
+    assert lost.phase == .Held && lost.buffered == 0 && lost.epoch == 2
+    assert lost.incoming == 10 && lost.outgoing == 4 && lost.unique == 2 && lost.offset == 4
+    a.point.offset = 2
+    b.point.offset = 2
+    assert !recover_relay(mut r, a, b)
+    check_replan(r, true)
+    tick(mut r, mut s, mut d, 6, 6)
+    assert r.status() == lost && d.calls == 2 && s.calls == 2
+    // Only byte 2 of this two-byte write made it to durable storage.
+    assert d.bytes.pop()? == 3
+    d.lost = false
+    let (left, right) = relay_observations(g, 2, 3)
+    assert recover_relay(mut r, left, right)
+    assert r.status().unique == 3 && r.status().offset == 3
+    assert !recover_relay(mut r, left, right)
+    for i in 0..3 { tick(mut r, mut s, mut d, 6, 6) }
+    let final = r.status()
+    assert final.phase == .Sent && final.unique == 8 && final.buffered == 0
+    assert final.incoming == 15 && final.outgoing == 9 && d.bytes == s.bytes
+}
+
+test "037 AC3 another disconnect while held invalidates both observations" {
+    let g = streaming(4)
+    let .Ok(r) = open_relay(session_key(), g, conditions()) else { assert false; return }
+    let s = FakeReader { bytes: [1, 2, 3, 4] }
+    let d = FakeReceiver { bytes: [], cap: 2 }
+    tick(mut r, mut s, mut d, 4, 4)
+    d.lost = true
+    tick(mut r, mut s, mut d, 4, 4)
+    let (oldReader, oldReceiver) = relay_observations(g, 1, 4)
+    r.disconnect()
+    assert !recover_relay(mut r, oldReader, oldReceiver)
+    let held = r.status()
+    assert held.phase == .Held && held.epoch == 2 && held.buffered == 0
+    assert held.unique == 2 && held.offset == 4 && held.incoming == 4 && held.outgoing == 4
+    let (reader, receiver) = relay_observations(g, 2, 4)
+    assert !recover_relay(mut r, oldReader, receiver)
+    assert !recover_relay(mut r, reader, oldReceiver)
+    for bad in [1u64, 5u64] {
+        let (a, b) = relay_observations(g, 2, bad)
+        assert !recover_relay(mut r, a, b)
+    }
+    assert r.status() == held && recover_relay(mut r, reader, receiver)
+    assert r.status().phase == .Sent && r.status().unique == 4 && d.bytes == s.bytes
+    r.disconnect()
+    assert r.status().phase == .Sent && r.status().epoch == 2
+}
+
+test "037 AC3 disconnect while held faults when the epoch is exhausted" {
+    let g = streaming(4)
+    let .Ok(r) = open_relay(session_key(), g, conditions()) else { assert false; return }
+    r.state.epoch = std.u64.MAX - 1
+    r.disconnect()
+    assert r.status().phase == .Held && r.status().epoch == std.u64.MAX
+    let (a, b) = relay_observations(g, std.u64.MAX, 0)
+    r.disconnect()
+    assert r.status().phase == .Fault && r.status().epoch == std.u64.MAX
+    assert !recover_relay(mut r, a, b)
+    check_replan(r, true)
+    r.disconnect()
+    assert r.status().phase == .Fault && r.status().epoch == std.u64.MAX
+}
+
+test "037 AC3 reject missing stale unbound conflicting and impossible positions" {
+    let g = streaming(8)
+    let .Ok(r) = open_relay(session_key(), g, conditions()) else { assert false; return }
+    let s = FakeReader { bytes: [8, 7, 6, 5, 4, 3, 2, 1] }
+    let d = FakeReceiver { bytes: [], cap: 2 }
+    tick(mut r, mut s, mut d, 8, 8)
+    d.lost = true
+    tick(mut r, mut s, mut d, 8, 8)
+    let held = r.status()
+    let (a, b) = relay_observations(g, 1, 3)
+    assert !r.resume(.None, .Some(b.clone()), 17)
+    assert !r.resume(.Some(a.clone()), .None, 17)
+    assert !r.resume(.Some(a.clone()), .Some(b.clone()), 15)
+    assert !r.resume(.Some(a.clone()), .Some(b.clone()), 19)
+    for bad in [1u64, 5u64, std.u64.MAX] {
+        let (left, right) = relay_observations(g, 1, bad)
+        assert !recover_relay(mut r, left, right)
+    }
+    let left = a.clone()
+    left.point.checked = 0
+    assert !recover_relay(mut r, left, b)
+    left = a.clone()
+    left.point.offset = 4
+    assert !recover_relay(mut r, left, b)
+    left = a.clone()
+    left.source.revision = 7
+    assert !recover_relay(mut r, left, b)
+    left = a.clone()
+    left.source.content = 99
+    assert !recover_relay(mut r, left, b)
+    left = a.clone()
+    left.permission = 14
+    assert !recover_relay(mut r, left, b)
+    left = a.clone()
+    left.readable = false
+    assert !recover_relay(mut r, left, b)
+    let right = b.clone()
+    right.point.key.session = 22
+    assert !recover_relay(mut r, a, right)
+    right = b.clone()
+    right.point.key.request = 77
+    assert !recover_relay(mut r, a, right)
+    right = b.clone()
+    right.route.target.existing = .Present(1)
+    assert !recover_relay(mut r, a, right)
+    right = b.clone()
+    right.durable = false
+    assert !recover_relay(mut r, a, right)
+    right = b.clone()
+    right.point.epoch = 0
+    assert !recover_relay(mut r, a, right)
+    assert r.status() == held && recover_relay(mut r, a, b)
+}
+
+test "037 AC4 empty and reconciled final byte cannot publish or release a source" {
+    let s = FakeReader { bytes: [255] }
+    let d = FakeReceiver { bytes: [], cap: 1, lost: true }
+    let .Ok(empty) = open_relay(session_key(), streaming(0), conditions()) else { assert false; return }
+    tick(mut empty, mut s, mut d, 1, 1)
+    assert empty.status().phase == .Sent && s.calls == 0 && d.calls == 0
+    let g = streaming(1)
+    let request = Request {
+        id: 42, group: 2, source: g.source.clone(), routes: [g.route.clone()],
+        mode: 1, retention: 1, schedule: 1, rule: 1
+    }
+    let .Ok(plan) = freeze(request, [g.clone()], conditions(), .None) else { assert false; return }
+    let .Some(job) = queued(plan, 0, 11, 12, 15) else { assert false; return }
+    let .Ok(r) = open_relay(job.binding(), g, conditions()) else { assert false; return }
+    tick(mut r, mut s, mut d, 1, 1)
+    assert r.status().phase == .Held && r.status().unique == 0
+    let (a, b) = relay_observations(g, 1, 1)
+    assert recover_relay(mut r, a, b)
+    assert r.status().phase == .Sent && r.status().unique == 1 && s.bytes == d.bytes
+    assert job.publication() == .None && job.outcome() == .None && job.snapshot().stage == .Queued
+}
+
+test "037 AC2 cap a full block at 16 MiB even with maximum credit" {
+    let cap: u64 = 16777216
+    let g = streaming(cap + 1)
+    g.limit = g.source.size
+    let env = conditions()
+    env.spaces = [Capacity { volume: 3, available: g.limit }]
+    let .Ok(r) = open_relay(session_key(), g, env) else { assert false; return }
+    let credit = RelayCredit { incoming: std.u64.MAX, outgoing: std.u64.MAX }
+    r.pump(credit, { at, mut data =>
+        assert at == 0 && data.len() == cap
+        data[0] = 17
+        data[cap - 1] = 255
+        RelayIO { count: cap }
+    }, { at, data =>
+        assert at == 0 && data.len() == cap && data[0] == 17 && data[cap - 1] == 255
+        RelayIO { count: 0 }
+    })
+    assert r.status().buffered == cap && r.status().unique == 0
+    r.pump(credit, { _at, mut _data =>
+        assert false
+        RelayIO { count: 0 }
+    }, { at, data =>
+        assert at == 0 && data.len() == cap && data[cap - 1] == 255
+        RelayIO { count: cap }
+    })
+    assert r.status().buffered == 0 && r.status().unique == cap
+    r.pump(credit, { at, mut data =>
+        assert at == cap && data.len() == 1
+        data[0] = 98
+        RelayIO { count: 1 }
+    }, { at, data =>
+        assert at == cap && data.len() == 1 && data[0] == 98
+        RelayIO { count: 1 }
+    })
+    assert r.status().phase == .Sent && r.status().unique == cap + 1
+}
+
+test "037 AC2 short reads, invalid lengths and overflow stop before the next operation" {
+    let credit = RelayCredit { incoming: 4, outgoing: 4 }
+    for side in 0..4 {
+        let .Ok(r) = open_relay(session_key(), streaming(8), conditions()) else { assert false; return }
+        if side == 2 { r.state.incoming = std.u64.MAX - 3 }
+        if side == 3 { r.state.outgoing = std.u64.MAX }
+        r.pump(credit, { at, mut data =>
+            assert side != 2 && at == 0
+            data[0] = 255
+            RelayIO { count: if side == 0 { 5 } else { 1 } }
+        }, { at, data =>
+            assert side == 1 && at == 0 && data.len() == 1 && data[0] == 255
+            RelayIO { count: 2 }
+        })
+        let status = r.status()
+        assert status.phase == .Fault && status.buffered == 0 && status.unique == 0
+        assert status.incoming == (if side == 2 { std.u64.MAX - 3 } else if side == 0 { 0 } else { 1 })
+        assert status.outgoing == (if side == 3 { std.u64.MAX } else { 0 })
+    }
+}
