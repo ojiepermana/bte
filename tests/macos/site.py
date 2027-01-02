@@ -32,6 +32,9 @@ LARGE_HASH = hashlib.sha256(hashlib.sha256(ZERO).digest() * full +
 
 
 def file(index):
+    if index in (12, 13):
+        return {".tag": "file", "name": f"empty{index}.bin", "id": f"id:{index}", "rev": "v1",
+                "content_hash": hashlib.sha256(b"").hexdigest() if index == 12 else HASH, "size": 0}
     if LARGE:
         return {".tag": "file", "name": "zero.bin", "id": f"id:{index}", "rev": "v1",
                 "content_hash": LARGE_HASH, "size": TOTAL}
@@ -85,10 +88,14 @@ class Service(BaseHTTPRequestHandler):
         if self.path == "/2/auth/token/revoke":
             server.revoked.append(token.split("-")[-1])
             return self.send({})
+        if server.nested:
+            require(token == "Bearer fixture-bearer-A", "navigation account")
         if self.path == "/2/files/list_folder/continue":
             require(json.loads(body) == {"cursor": "next-A"}, "cursor")
             return self.send({"entries": [file(9)], "has_more": False})
         if self.path == "/2/files/list_folder":
+            if server.empty:
+                return self.send({"entries": [file(12), file(13)], "has_more": False})
             if server.nested:
                 path = json.loads(body)["path"]
                 if not path:
@@ -128,7 +135,10 @@ class Service(BaseHTTPRequestHandler):
             self.send_header("Content-Encoding", "gzip")
         elif server.invalid == "range":
             start += 1
-        self.send_header("Content-Range", f"bytes {start}-{end}/{TOTAL if LARGE else len(BODY)}")
+        total = TOTAL if LARGE else len(BODY)
+        if server.invalid == "total":
+            total += 1
+        self.send_header("Content-Range", f"bytes {start}-{end}/{total}")
         self.send_header("Dropbox-API-Result", json.dumps(result))
         self.end_headers()
         try:
@@ -323,6 +333,26 @@ def navigation(p, server):
     print("local: folder by ID, cursor, stale and cross-account selections rejected, bytes verified")
 
 
+def empty_files(p, server):
+    p.env["BDSM_TEST_SITE_PORT"] = str(server.server_port)
+    server.empty = True
+    server.calls.clear()
+    server.checks.clear()
+    with p.worker():
+        site(p, "login", alias="A")
+        listing = site(p, "list", account=1)
+        result = site(p, "get", account=1, indices=[0, 1], page=listing["page"], folder=str(p.folder))
+        require([job["status"] for job in result["jobs"]] == ["started", "started"], result)
+        until(lambda: p.query("SELECT state,reason FROM downloads ORDER BY id")
+              == [("done", None), ("waiting", "read")], "empty file verification")
+        require(server.checks == ["id:12", "id:13"] and not server.calls, "empty metadata only")
+        require((p.folder / "empty12.bin").read_bytes() == b"" and
+                not (p.folder / "empty13.bin").exists(), "empty hash check")
+        p.quit()
+    server.empty = False
+    print("local: empty file verified, wrong hash held, metadata only, zero ranges")
+
+
 def interrupted(p, server):
     p.env["BDSM_TEST_SITE_PORT"] = str(server.server_port)
     server.ignore = False
@@ -356,7 +386,7 @@ def interrupted(p, server):
         prefix = part.read_bytes()
         receipts = p.query("SELECT * FROM segments")
         require(prefix == BODY[:1048576] and receipts, "first receipt bytes")
-        for fault in ("range", "encoding", "metadata"):
+        for fault in ("range", "total", "encoding", "metadata"):
             server.invalid = fault
             server.calls.clear()
             result = site(p, "resume", account=1)
@@ -474,6 +504,7 @@ def main():
         server.changed, server.expired = set(), set()
         server.metadata_error = server.refresh_error = None
         server.nested = False
+        server.empty = False
         server.invalid = None
         server.logins = 0
         server.revoked = []
@@ -497,6 +528,7 @@ def main():
                 for action in ("login", "resume"):
                     recheck_queue(Profile(folder, "queue-" + action), server, action)
                 navigation(Profile(folder, "navigation"), server)
+                empty_files(Profile(folder, "empty"), server)
                 interrupted(Profile(folder, "interrupted"), server)
         finally:
             server.shutdown()

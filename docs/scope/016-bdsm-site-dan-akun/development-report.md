@@ -17,6 +17,10 @@ Semua perintah tabel selesai dengan kode 0. Dua percobaan sesudah penambahan kas
 
 Pada sumber aplikasi yang sama, Leader menambah cakupan di tests/macos/site.py. Perintah `python3 -Bu tests/macos/site.py` keluar 0. Worker membuka folder lewat ID dan meneruskan cursor, menolak halaman lama dan pilihan lintas akun, lalu menerbitkan isi halaman kedua untuk akun yang sesuai. Respons 206 dengan rentang salah, encoding gzip atau revisi metadata berbeda masing-masing mempertahankan 1.048.576 byte, seluruh isi parsial dan catatan segmen tanpa publikasi. Respons yang benar kemudian menyelesaikan transfer. Laporan review pertama tersedia di commit pengujian ini.
 
+## Tindak lanjut review kedua
+
+`python3 -Bu tests/macos/site.py` keluar 0. Dua file kosong memicu dua pemeriksaan metadata tanpa permintaan isi. Hash kosong yang sesuai menghasilkan file nol byte dan hash salah menahan publikasi. Uji juga menolak total Content-Range yang salah serta memeriksa identitas akun setiap permintaan navigasi.
+
 ## Arsip sebelum handoff
 
 **Status lama sebelum pemisahan kualifikasi**. Kedua fitur masih memerlukan akses Dropbox resmi. Inspeksi dan pengujian lokal tidak mengesahkan integrasi. Tidak ada akun pribadi, lingkungan produksi, Keychain pengguna atau login Dropbox nyata yang dipakai. Review independen, tahap Tester dan publikasi belum dibuka.
