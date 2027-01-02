@@ -2,6 +2,11 @@ import Foundation
 
 @main
 struct S3Probe {
+    #if BTFS_S3
+    // Stable synthetic account slot across worker restarts.
+    static let slot = UUID(uuidString: "00000000-0000-4000-8000-000000000022")!
+    #endif
+
     static func decide(_ arguments: [String]) throws -> String {
         let process = Process()
         let pipe = Pipe()
@@ -17,7 +22,12 @@ struct S3Probe {
         return String(decoding: result, as: UTF8.self)
     }
 
+    @MainActor
     static func main() {
+        #if BTFS_S3
+        setenv("CFFIXED_USER_HOME", FileManager.default.currentDirectoryPath, 1)
+        setenv("HOME", FileManager.default.currentDirectoryPath, 1)
+        #endif
         let env = ProcessInfo.processInfo.environment
         do {
             let root = URL(fileURLWithPath: FileManager.default.currentDirectoryPath)
@@ -54,12 +64,28 @@ struct S3Probe {
                     if env["STOP"] == step { kill(getpid(), SIGKILL) }
                 }
                 print(try client.copyPart(args[2], to: args[3], version: args[4], policy: decide))
+            #if BTFS_S3
+            case "listOnly":
+                let listing = try CloudSession(client, provider: .minio, profileID: slot).browse()
+                try require(!listing.lease.rights.contains(.read) && listing.rows.contains {
+                    $0.id.key == Name(key) && $0.id.version == nil && !$0.sizeKnown && $0.stamp == nil
+                })
+                print("listed")
+            #endif
             case "read":
+                #if BTFS_S3
+                let session = try CloudSession(client, provider: .minio, profileID: slot)
+                let listing = try session.browse()
+                let selected = try selectedForDownload(listing, key: Name(key), localName: "copy")
+                try session.download(selected.id, in: listing, to: root.appendingPathComponent(selected.name))
+                print("read")
+                #else
                 var found = false
                 try client.list { if $0 == key { found = true } }
                 try require(found)
                 try client.download(key, to: root.appendingPathComponent("copy"))
                 print("read")
+                #endif
             case "abortFixture":
                 try require(profile.origin.hasPrefix("http://127.0.0.1:"))
                 let journal = try Data(contentsOf: root.appendingPathComponent("upload.json"))
@@ -87,11 +113,25 @@ struct S3Probe {
                     }, assess: { bytes, comparison in
                         try decide(["integrity", String(bytes), String(UInt64(Date().timeIntervalSince1970)), comparison])
                     }, cancelled: { env["CANCEL"] != nil })
+                #if BTFS_S3
+                let session = try CloudSession(client, provider: .minio, profileID: slot)
+                let choice = try selectedForUpload(root.appendingPathComponent("source"), remote: session.lease,
+                                                   key: Name(profile.prefix + "result"))
+                print(try session.upload(choice.key, source: choice.url, approveReadBack: true, worker: upload))
+                #else
                 let proof = try upload.run(source: root.appendingPathComponent("source"), key: profile.prefix + "result")
                 print(proof.result)
+                #endif
             default: throw S3Error.held
             }
-        } catch let error as S3Error { print(error); exit(2) }
-        catch { print("held"); exit(2) }
+        }
+        catch let error as S3Error { print(error); exit(2) }
+        catch {
+            #if BTFS_S3
+            if case LocationError.denied = error { print("denied"); exit(2) }
+            #endif
+            print("held")
+            exit(2)
+        }
     }
 }

@@ -1,6 +1,6 @@
 # 022 · Lokasi dan objek
 
-**Pemilik** btfs · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** btfs · **Fase** Pengiriman · **Prioritas** P0 · **Platform** macOS Apple Silicon · **Status** in-progress
 
 **Bobot** L karena daftar dan transfer dua arah perlu dibuktikan per lokasi.
 
@@ -22,12 +22,12 @@ Pengguna bisa membuka dua akun remote dan menjelajah objek. Jalur langsung P0 me
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Kualifikasi dua arah BTFS | Pengiriman | planned |
-| 2 | Bucket, prefix dan versi objek | Pengiriman | planned |
+| 1 | Kualifikasi dua arah BTFS | Pengiriman | in-progress |
+| 2 | Bucket, prefix dan versi objek | Pengiriman | in-progress |
 
 ## Pengiriman
 
-### 1. Kualifikasi dua arah BTFS · planned
+### 1. Kualifikasi dua arah BTFS · in-progress
 
 Uji lokal, disk eksternal, NAS terpasang, FTP, FTPS, SFTP, AWS, MinIO, R2 dan GCS secara terpisah. Periksa juga dua akun remote pada panel yang dapat ditukar.
 
@@ -35,10 +35,14 @@ Uji lokal, disk eksternal, NAS terpasang, FTP, FTPS, SFTP, AWS, MinIO, R2 dan GC
 
 - [ ] Kembangkan: `/develop Kualifikasi dua arah BTFS`
 
-### 2. Bucket, prefix dan versi objek · planned · needs a decision
+### 2. Bucket, prefix dan versi objek · in-progress
 
 Tampilkan metadata, ukuran, tipe, waktu, checksum, kelas serta versi sesuai hak. Bedakan objek nol byte dari direktori.
 
 **Done when:** Paginasi tidak melewatkan key. Benturan pemetaan meminta pilihan. Rename tanpa dukungan hanya menawarkan Salin ke key baru. Dampak hapus yang tak diketahui menahan tindakan. Hanya sesi multipart BTFS yang boleh dibersihkan.
 
-- [ ] Rancang (spec): `/architect Bucket, prefix dan versi objek`
+- [x] Rancang (spec): `/architect Bucket, prefix dan versi objek`
+
+## Gerbang lokal
+
+[Rancangan 0005](../specs/btfs/0005-lokasi-dan-objek.md) mengikat kedua fitur. [Hasil pengujian](022-btfs-lokasi-dan-objek/test-report.md) dan [serah terima](022-btfs-lokasi-dan-objek/final-report.md) memisahkan hasil host kualifikasi dari layanan. Kedua fitur tetap terbuka sampai pengujian endpoint dan perangkat selesai. Jangan aktifkan produksi.

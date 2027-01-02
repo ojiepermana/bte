@@ -1,10 +1,36 @@
+#define _POSIX_C_SOURCE 200809L
 #include "Server.h"
+#ifdef BTFS_QUALIFICATION
+#include "../../../apps/btfs/locations/Servers.h"
+#endif
 #include <curl/curl.h>
 #include <fcntl.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
 #include <unistd.h>
+
+#ifdef BTFS_QUALIFICATION
+extern int btfs_select_server_file(int, const char *const *, int, const char *, uint64_t);
+typedef struct {
+    char *names[256];
+    int count;
+} Listing;
+
+static bool collect(void *data, const char *name) {
+    Listing *list = data;
+    if (list->count == 256) return false;
+    char *copy = strdup(name);
+    if (!copy) return false;
+    list->names[list->count++] = copy;
+    return true;
+}
+
+static BteStatus listing_permit(void *data, bool upload, size_t bytes) {
+    (void)data; (void)bytes;
+    return upload ? BTE_HELD : BTE_PENDING;
+}
+#endif
 
 typedef struct {
     BteJob *peer;
@@ -99,7 +125,33 @@ int main(int argc, char **argv) {
         if (action == BTE_DOWNLOAD) jobs[1].local_fd = peer;
         if (!idle) evidence[1].peer = &jobs[0];
     }
+    #ifdef BTFS_QUALIFICATION
+    BtfsServerLease lease = {profile.protocol, 1, 7, 9, action, "synthetic"};
+    if (!strcmp(mode, "changed-account")) lease.account++;
+    if (!strcmp(mode, "changed-session")) lease.session++;
+    if (action == BTE_UPLOAD && !strcmp(mode, "parallel")) {
+        const char *empty = NULL;
+        if (!btfs_select_server_file(profile.protocol, &empty, 0, jobs[0].name, profile.revision)) return 7;
+    }
+    if (action == BTE_DOWNLOAD && !strcmp(mode, "parallel")) {
+        Listing list = {0};
+        BteJob scan = jobs[0];
+        scan.action = BTE_LIST;
+        scan.context = &list;
+        scan.entry = collect;
+        scan.permit = listing_permit;
+        BtfsServerLease browse = lease;
+        browse.action = BTE_LIST;
+        bool chosen = btfs_server_batch(browse, &scan, 1) && scan.result.status == BTE_COMPLETE &&
+            btfs_select_server_file(profile.protocol, (const char *const *)list.names, list.count,
+                                    jobs[0].name, profile.revision);
+        for (int i = 0; i < list.count; ++i) free(list.names[i]);
+        if (!chosen) return 6;
+    }
+    if (!btfs_server_batch(lease, jobs, parallel ? 2 : 1)) return 5;
+    #else
     if (!bte_server_run(jobs, parallel ? 2 : 1)) return 5;
+    #endif
     evidence[0].returned = evidence[1].returned = true;
     curl_global_cleanup();
     close(peer);

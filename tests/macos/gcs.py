@@ -29,13 +29,14 @@ TOKEN = secrets.token_hex()
 SESSION = secrets.token_hex()
 
 
-def build(folder, qualification=False):
+def build(folder, qualification=False, *, btfs_sources=()):
     subprocess.run(["blood", "build", "probe.main", "-o", folder / "policy"], cwd=ROOT, check=True)
     subprocess.run(["clang", "-O2", "-Wall", "-Wextra", "-Werror", "-c", SRC / "Transport.c",
                     "-o", folder / "http.o"], check=True)
-    subprocess.run(["swiftc", *(["-D", "GCS_QUALIFICATION"] if qualification else []),
+    btfs_flags = ["-O", "-D", "BTFS_GCS"] if btfs_sources else []
+    subprocess.run(["swiftc", *btfs_flags, *(["-D", "GCS_QUALIFICATION"] if qualification else []),
                     "-module-cache-path", folder / "modules", "-warnings-as-errors",
-                    "-import-objc-header", SRC / "Transport.h", *sorted(SRC.glob("*.swift")), SRC.parent / "copy/PrivateStore.swift",
+                    "-import-objc-header", SRC / "Transport.h", *btfs_sources, *sorted(SRC.glob("*.swift")), SRC.parent / "copy/PrivateStore.swift",
                     SRC.parent / "copy/ServerCopy.swift", SRC.parent / "copy/GCSCopy.swift",
                     ROOT / "tests/macos/GCSProbe.swift", folder / "http.o", "-lcurl",
                     "-o", folder / ("qualify" if qualification else "probe")], check=True)
@@ -115,11 +116,13 @@ class Handler(http.server.BaseHTTPRequestHandler):
         if path == COLLECTION:
             check(query["prefix"] == PREFIX, "wrong prefix")
             page = query.get("pageToken")
+            alternate = entry(KEY.replace("e\u0301", "é"))
+            first, last = (j.object, alternate) if getattr(j, "ordered", False) else (alternate, j.object)
             if page is None:
-                return self.respond(200, dict(kind="storage#objects", items=[entry(KEY.replace("e\u0301", "é"))],
+                return self.respond(200, dict(kind="storage#objects", items=[first],
                                               nextPageToken="opaque+/?="))
             check(page == "opaque+/?=", "page token changed")
-            items = [j.object]
+            items = [last]
             if j.fault == "escape":
                 items.append(entry("other/forbidden"))
             body = dict(kind="storage#objects", items=items)

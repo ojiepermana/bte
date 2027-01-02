@@ -23,17 +23,18 @@ SRC = ROOT / "providers/s3"
 MIB = 1 << 20
 
 
-def build(root, qualification=False):
+def build(root, qualification=False, *, btfs_sources=()):
     subprocess.run(["blood", "build", "probe.main", "-o", root / "policy"], cwd=ROOT, check=True)
     subprocess.run(["clang", "-Wall", "-Wextra", "-Werror", "-c", SRC / "Transport.c",
                     "-o", root / "http.o"], check=True)
-    subprocess.run(["swiftc", "-D", "SERVER_S3", *(["-D", "S3_QUALIFICATION"] if qualification else []), "-warnings-as-errors", "-import-objc-header", SRC / "Transport.h",
-                    *sorted(SRC.glob("*.swift")), SRC.parent / "copy/PrivateStore.swift",
+    btfs_flags = ["-O", "-D", "BTFS_S3"] if btfs_sources else []
+    subprocess.run(["swiftc", *btfs_flags, "-D", "SERVER_S3", *(["-D", "S3_QUALIFICATION"] if qualification else []), "-warnings-as-errors", "-import-objc-header", SRC / "Transport.h",
+                    *btfs_sources, *sorted(SRC.glob("*.swift")), SRC.parent / "copy/PrivateStore.swift",
                     SRC.parent / "copy/ServerCopy.swift", SRC.parent / "copy/S3Copy.swift", ROOT / "tests/macos/S3Probe.swift",
                     root / "http.o", "-lcurl", "-o", root / "probe"], check=True)
 
 
-def exercise(root, origin, env):
+def exercise(root, origin, env, btfs=False):
     bucket = "scope-" + uuid.uuid4().hex
     observed = int(time.time())
     profile = dict(observed=observed, expires=observed+3600,
@@ -62,6 +63,16 @@ def exercise(root, origin, env):
     run("read", "denied", 2)
     (root / "profile").write_text(json.dumps(profile))
     setup("/")
+    if btfs:
+        unversioned = root / "unversioned"
+        unversioned.mkdir(mode=0o700)
+        (unversioned / "profile").write_text(json.dumps(dict(profile, versioned=False, prefix="plain/")))
+        setup("/plain/sample", b"plain")
+        run("listOnly", "listed", folder=unversioned, DENY="1")
+        run("read", folder=unversioned)
+        if (unversioned / "copy").read_bytes() != b"plain":
+            raise AssertionError("unversioned download")
+        print("BTFS list-only and unversioned conditional download OK", flush=True)
     setup("/?versioning=", b'<VersioningConfiguration xmlns="http://s3.amazonaws.com/doc/2006-03-01/">'
           b'<Status>Enabled</Status></VersioningConfiguration>')
     sample = secrets.token_bytes(65537)

@@ -22,7 +22,10 @@ def check(ok, message):
 def build(work):
     binary = work / "probe"
     src = ROOT / "shared/macos"
-    subprocess.run(["swiftc", "-D", "TEST_IMAGE", "-warnings-as-errors", src / "Reservations.swift",
+    btfs = ROOT / "apps/btfs/locations"
+    extra = ["-D", "BTFS_VOLUME", btfs / "Locations.swift", btfs / "Volumes.swift",
+             btfs / "LocationPanel.swift", btfs / "LocationWorkspace.swift"] if os.getenv("BTFS_VOLUME") == "1" else []
+    subprocess.run(["swiftc", *extra, "-D", "TEST_IMAGE", "-warnings-as-errors", src / "Reservations.swift",
                     src / "LocalPath.swift", src / "volumes/Volume.swift",
                     ROOT / "tests/macos/VolumeProbe.swift", "-o", binary], check=True, timeout=90)
 
@@ -52,7 +55,8 @@ def exercise(work, mounted, kind):
 
     def run(command, direction="upload", code=0):
         result = subprocess.run([binary, command, kind, remote, direction],
-                                cwd=work, capture_output=True, text=True, timeout=45)
+                                cwd=work, capture_output=True, text=True, timeout=45,
+                                env=dict(os.environ, CFFIXED_USER_HOME=str(work), HOME=str(work)))
         check(result.returncode == code, (command, direction, result.returncode, result.stdout, result.stderr))
         return result.stdout.strip()
 
@@ -78,6 +82,8 @@ def exercise(work, mounted, kind):
         part = remote / "part"
         prefix = part.read_bytes()
         check(prefix == payload[:1 << 20], "checkpoint")
+        if os.getenv("BTFS_VOLUME") == "1":
+            run("swapped", code=2)
         run("uncontrolled", code=2)
         run("denied", code=2)
         if not mounted:

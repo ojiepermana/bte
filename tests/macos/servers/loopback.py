@@ -142,7 +142,7 @@ def payload(path, size):
             output.write((index.to_bytes(8, "big") + block[8:])[:size-index])
 
 
-async def exercise(binary, folder, protocol, large):
+async def exercise(binary, folder, protocol, large, btfs=False):
     tree = folder / "server/data"
     tree.mkdir(parents=True)
     source = folder / "source"
@@ -155,7 +155,7 @@ async def exercise(binary, folder, protocol, large):
     password = secrets.token_urlsafe(24)
     key = asyncssh.generate_private_key("ssh-ed25519")
     pin = key.get_fingerprint("sha256").split(":")[1] + "="
-    env = dict(HOME=str(folder), TEST_PASSWORD=password, TEST_PIN=pin)
+    env = dict(HOME=str(folder), CFFIXED_USER_HOME=str(folder), TEST_PASSWORD=password, TEST_PIN=pin)
     certificate(folder, "trusted", ADDRESS)
     certificate(folder, "foreign", ADDRESS)
     size = (4 << 30) + 136579 if large else (4 << 20) + 135
@@ -212,6 +212,9 @@ async def exercise(binary, folder, protocol, large):
             return
 
         seen = len(events)
+        if btfs:
+            for mode in ("changed-account", "changed-session", "production"):
+                await run(UPLOAD, mode, HELD)
         for mode in ("unsafe", "unowned", "budget", "traversal", "root", "denied"):
             await run(UPLOAD, mode, HELD)
         if protocol == FTP:
@@ -313,6 +316,7 @@ async def exercise(binary, folder, protocol, large):
 
 async def main():
     parser = argparse.ArgumentParser()
+    parser.add_argument("--btfs", action="store_true")
     parser.add_argument("--large", action="store_true")
     parser.add_argument("--protocol", choices=("ftp", "ftps", "sftp"))
     args = parser.parse_args()
@@ -321,14 +325,22 @@ async def main():
     prefix = Path(sys.prefix)
     with TemporaryDirectory() as temp:
         binary = Path(temp) / "probe"
-        subprocess.run(["clang", "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
+        flags = []
+        if args.btfs:
+            host = HERE.parents[2] / "apps/btfs/locations"
+            library = Path(temp) / "libSelection.dylib"
+            subprocess.run(["swiftc", "-D", "BTFS_SERVER", "-warnings-as-errors", "-emit-library",
+                            host / "Locations.swift", host / "LocationPanel.swift", host / "LocationWorkspace.swift",
+                            "-o", library], check=True)
+            flags = ["-DBTFS_QUALIFICATION", library]
+        subprocess.run(["clang", *flags, "-std=c11", "-O2", "-Wall", "-Wextra", "-Werror",
                         "-I", prefix / "include", "-I", NATIVE,
                         NATIVE / "Server.c", HERE / "Probe.c", "-L", prefix / "lib",
                         "-lcurl", "-Wl,-rpath," + str(prefix / "lib"), "-o", binary], check=True)
         for name, protocol in (("sftp", SFTP), ("ftp", FTP), ("ftps", FTPS)):
             if not args.protocol or args.protocol == name:
                 with TemporaryDirectory(dir=temp) as folder:
-                    await exercise(binary, Path(folder), protocol, args.large)
+                    await exercise(binary, Path(folder), protocol, args.large, args.btfs)
 
 
 if __name__ == "__main__":
