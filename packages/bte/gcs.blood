@@ -1,0 +1,28 @@
+namespace bte
+
+// Both journal bounds are exclusive. Only the server's Range end is inclusive.
+// A 308 is never a receipt for a completed object, even when size is zero.
+@derive(Copy, Eq)
+pub struct GcsWindow { durable: u64, attempted: u64, total: u64 }
+
+pub fn gcs_offset(window: GcsWindow, last: Option<u64>, sending: bool) -> Option<u64> {
+    if window.durable > window.attempted || window.attempted > window.total { return .None }
+    // An empty session still needs its final PUT after a status with no Range.
+    if window.total == 0 && !sending && last is .None { return .Some(0) }
+    let next: u64 = 0
+    if last is .Some(end) {
+        if end == std.u64.MAX { return .None }
+        next = end + 1
+    }
+    if next < window.durable || next > window.attempted || next >= window.total ||
+        (sending && next == window.durable) { return .None }
+    .Some(next)
+}
+
+// The host first binds the full Castagnoli checksums to one stable generation.
+// A missing checksum is unknown, including on an empty object.
+pub fn gcs_integrity(generation: u64, expected: u64, observed: u64, checksum: Witness) -> Integrity {
+    if generation == 0 || (checksum != .Same && checksum != .Other) { return .Hold }
+    if expected != observed || checksum == .Other { return .Isolated }
+    .Verified
+}

@@ -1,0 +1,32 @@
+namespace probe
+
+// Only lengths, a generation and comparison results cross the policy boundary.
+priv fn gcs(args: Vec<str>) -> u8 needs { std.sys.Stdio } {
+    let op = args[1]
+    let value = args[5]
+    try {
+        let x = std.num.parse_u64(args[2])?
+        let y = std.num.parse_u64(args[3])?
+        let z = std.num.parse_u64(args[4])?
+        if op == "crc" {
+            let result = match bte.gcs_integrity(x, y, z, witness(value)) {
+                .Verified => "verified",
+                .Isolated => "isolated",
+                _ => return 2,
+            }
+            std.sys.Stdio.write_out(result)?
+            return 0
+        }
+        if op != "status" && op != "send" { return 2 }
+        let last: Option<u64> = .None
+        if value != "none" { last = .Some(std.num.parse_u64(value)?) }
+        let window = bte.GcsWindow { durable: x, attempted: y, total: z }
+        let .Some(offset) = bte.gcs_offset(window, last, op == "send") else { return 2 }
+        std.sys.Stdio.write_out("$offset")?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
+}

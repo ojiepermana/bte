@@ -1,0 +1,45 @@
+namespace bte
+
+test "GCS AC-3 status accepts exactly the attempted prefix including partial commits" {
+    let window = GcsWindow { durable: 0, attempted: 262144, total: 524288 }
+    assert gcs_offset(window, .None, false) == .Some(0)
+    assert gcs_offset(window, .None, true) == .None
+    assert gcs_offset(window, .Some(0), true) == .Some(1)
+    assert gcs_offset(window, .Some(262143), false) == .Some(262144)
+    assert gcs_offset(window, .Some(262144), false) == .None
+    window.durable = 262144
+    assert gcs_offset(window, .None, false) == .None
+    assert gcs_offset(window, .Some(262142), false) == .None
+    assert gcs_offset(window, .Some(262143), true) == .None
+    assert gcs_offset(window, .Some(262143), false) == .Some(262144)
+    window.attempted = 262143
+    assert gcs_offset(window, .Some(262143), false) == .None
+}
+
+test "GCS AC-3 64 bit offsets and 308 never substitute for a receipt" {
+    let window = GcsWindow { durable: 4294967295, attempted: 4294967297, total: 4294967297 }
+    assert gcs_offset(window, .Some(4294967295), true) == .Some(4294967296)
+    assert gcs_offset(window, .Some(4294967296), false) == .None
+    assert gcs_offset(window, .Some(std.u64.MAX), false) == .None
+    window.total = 4294967296
+    assert gcs_offset(window, .Some(4294967294), false) == .None
+}
+
+test "GCS AC-3 empty session can resume only after a status without Range" {
+    let empty = GcsWindow { durable: 0, attempted: 0, total: 0 }
+    assert gcs_offset(empty, .None, false) == .Some(0)
+    assert gcs_offset(empty, .None, true) == .None
+    assert gcs_offset(empty, .Some(0), false) == .None
+    assert gcs_offset(empty, .Some(0), true) == .None
+    empty.attempted = 1
+    assert gcs_offset(empty, .None, false) == .None
+}
+
+test "GCS AC-1 AC-4 full CRC and size must match a known generation" {
+    assert gcs_integrity(1, 0, 0, .Same) == .Verified
+    assert gcs_integrity(0, 1, 1, .Same) == .Hold
+    assert gcs_integrity(1, 1, 1, .Unknown) == .Hold
+    assert gcs_integrity(1, 1, 1, .Absent) == .Hold
+    assert gcs_integrity(1, 1, 0, .Same) == .Isolated
+    assert gcs_integrity(1, 1, 1, .Other) == .Isolated
+}
