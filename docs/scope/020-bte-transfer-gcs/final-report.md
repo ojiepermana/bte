@@ -1,4 +1,25 @@
-# 020 · Serah terima pengembangan lokal
+# 020 · Serah terima integrasi pada main f5655c2
+
+**Pengembangan lokal lulus. Kualifikasi GCS resmi tetap terbuka, 0/1 fitur selesai.** Jalur referensi dapat dipakai untuk pengembangan hilir. Tidak ada aktivasi produksi. Pengawas menangani push biasa dan verifikasi remote setelah serah terima. Tidak ada push, merge, rebase, reset atau rilis dari sesi ini.
+
+## Asal dan pemetaan
+
+[Checkpoint dan pemetaan awal](resume-report.md) mencatat basis arsip 0dc2b69 sampai 743607d62ca8e7258b93706286c95599d878ca14 serta integrasi selektif di atas f5655c26d881481648e1bcc1570e20c7e9a002e5. Riwayat arsip tetap utuh.
+
+| SHA asal | SHA integrasi | Hasil |
+|---|---|---|
+| ba6ee21, 9673575, 3c250a5, 06cac7c | ece6da9 | [Rancangan 0010](../../specs/bte/0010-transfer-gcs.md), probe gabungan, kebijakan, provider, uji, dua perbaikan dan [verifikasi pengembangan](development-report.md) |
+| 5f6d6e3 | c0a5f0c | [Review independen](review-report.md) menyetujui integrasi |
+| 86a2d69 | 208b8be | [Hasil uji gabungan](test-report.md) mencakup 53 tes tanpa cache, dua klon, lima AC lokal, ukuran di atas 4 GiB dan kedua host |
+| 743607d | Commit laporan ini | Bukti arsip disimpan di bawah. Trailer Archive-Head menghubungkan empat commit integrasi dengan sumber asal |
+
+Leader Astra mengadopsi rancangan yang sudah dicentang. Metadata host mengonfirmasi pengembang Astra high, reviewer Terra high dan tester Sol medium. Gate pengembangan, review dan tes memiliki sidik sumber 988749005f3c6e25ee4a80eb941c896d43e9f4003c9c1dfdfdc502d1cdad07f3. Hanya laporan berubah sesudah ece6da9. Setiap commit melalui Graphify dengan cache semantik, git hook run pre-commit dan pencocokan .staged-tree terhadap git write-tree. Sebanyak 32 berkas tidak menghasilkan simbol AST, sehingga pemeriksaan diff Git tetap digunakan.
+
+Gunakan [matriks kualifikasi akhir](../020-bte-transfer-gcs.md#pengembangan-lokal-dan-kualifikasi-akhir) untuk menguji akun resmi, kondisi atomik generasi, posisi persisten dan pencabutan hak dengan persetujuan biaya tersendiri. Untuk mundur, hentikan pemanggilan adapter dan pertahankan sumber serta jurnal privat sampai niat akhir dapat direkonsiliasi. Catatan remote dan hitungan di bagian arsip hanya berlaku pada sesi lama.
+
+---
+
+## Arsip 020 · Serah terima pengembangan lokal
 
 **Tahap lokal lulus. Scope tetap in-progress, 0/1 fitur selesai.** Pengembangan hilir boleh menggunakan adapter referensi di loopback. Kedua produk tetap tanpa aktivasi GCS. Tidak ada akun pribadi, layanan GCS, biaya layanan, publikasi rilis atau PR baru.
 
