@@ -1,5 +1,15 @@
 # 022 · Lokasi dan objek
 
+## Integrasi pada main
+
+**Lulus gerbang lokal.** [Review](review-report.md) dan [pengujian](test-report.md) memeriksa 57c294b60d88658541cb467fab90664a7d21fdcd di atas 41448da3e383f544fd391eec03ad1d0b745bd800. Hanya ketiga laporan berubah setelahnya. Sidik sumber bersama adalah `fba52591d84f9d1af9f4fb0953a54331307f95ca327f5bb7ae46ab3c87aeee13`.
+
+Selisih arsip 8e349c528a6571cfeb0dd0d44ba208049e50ad4b sampai 7e11cad41715faf65c9b5fa018c37fec0a6d8c75 dipetakan ke 57c294b. Commit ini mencakup rancangan 106aaa2, implementasi 0965a6e, perbaikan e638707, a22c75e, fc68030 dan 3e1ce29 serta riwayat laporan d320b8f dan 7e11cad. Integrasi mempertahankan operasi salin 036 melalui builder bersama dan menyelaraskan indeks. Checkpoint 65 dipindahkan berpasangan dengan jurnal. Empat dari enam siklus tetap terpakai.
+
+**Status produk 0/2.** Gerbang layanan dan perangkat di bawah tetap terbuka, termasuk kualifikasi per endpoint MinIO di luar fixture lokal. Produksi tetap nonaktif. Pengawas menangani verifikasi remote dan push.
+
+## Riwayat checkout asal
+
 **Gate lokal lulus untuk serah terima kepada pengawas.** [Review independen](review-report.md) menyetujui 3e1ce29837c6284481d6e39f65f59358d8f79bc5. [Tester independen dan regresi](test-report.md) lulus pada revisi yang sama. Hanya laporan berubah sesudahnya. Tombol Balik arah dan Tukar panel telah diuji melalui empat salinan dalam satu workspace.
 
 [Pelanjutan](resume-report.md) mempertahankan ketiga siklus sebelumnya. Pengawas menambah tiga siklus berdasarkan persetujuan umum pengguna. Empat dari enam siklus terpakai. Sidik sumber pengembangan, review dan tes adalah `231fdbac0c9674fb41313c803582aaac371e82d3dcecb697bb670bbd01b839f0`. Reviewer Terra 6.1 high dan tester Sol 6.2 medium bekerja terpisah dari penulis perubahan terakhir, Leader Astra 6.3 medium.

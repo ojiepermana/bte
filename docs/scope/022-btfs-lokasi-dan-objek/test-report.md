@@ -1,5 +1,22 @@
 # 022 · Pengujian kualifikasi lokal
 
+## Integrasi pada 57c294b60d88658541cb467fab90664a7d21fdcd
+
+macOS 27.3.1 arm64, Swift 6.4.4, Blood 0.0.23. Semua data sintetis, SQLite privat dan port loopback dinamis. Prefix dan versi dependensi sama dengan catatan arsip. MinIO memakai biner lokal .blood/053/minio melalui tautan .blood/022/minio/bin/minio. Perintah akhir berikut keluar 0. Regresi Leader dimulai pada sumber gabungan dan berakhir sesudah review tanpa perubahan kode.
+
+| Pelaksana dan perintah | Hasil |
+|---|---|
+| Tester Sol 6.2 medium, `BLOOD_NO_VERDICT_CACHE=1 python3 tools/check.py` dan `python3 -B tests/macos/workspace.py` | 55/55 tes inti, lint dan empat target lulus. Dua klon HEAD bersih, tiga kesalahan sintaks yang disengaja terdeteksi. |
+| Tester, `MINIO_BIN="$PWD/.blood/022/minio/bin/minio" S3_LARGE=1 python3 -Bu tests/macos/locations.py --large --minio` | Empat salinan dalam satu workspace, kedua arah sebelum dan sesudah tukar panel. Arah pulih tanpa transfer otomatis. TF15 menahan benturan prefix dan timpa. Sepuluh fixture cocok dua arah pada 1.048.593 serta 4.294.967.313 byte. GCS menolak generasi basi. SHA256 MinIO cocok untuk 513 bagian dalam satu finalisasi. |
+| Leader, `.blood/022/deps/bin/python -B tests/macos/servers/loopback.py --btfs` lalu ulangi dengan `--large` | FTP, FTPS dan SFTP masing-masing 4.295.103.875 byte dua arah, isi cocok dan pembatalan paralel terisolasi. |
+| Leader, `export BTFS_VOLUME=1 PATH="$PWD/.blood/022/deps/bin:$PATH"` lalu `python3 -B tests/macos/volumes.py` dan `python3 -B tests/macos/volume_network.py` | APFS privat dan WebDAV lokal. Dua putus sambung, tahan kedua arah pada 1 MiB serta tolak penggantian identitas atau revisi tanpa mutasi. hdiutil memperingatkan bahwa sintaks attach dan detach akan dihapus. |
+| Leader, `BLOOD_NO_VERDICT_CACHE=1 python3 -Bu tests/macos/<nama>.py` | verify_dependencies, panels, connections, inventory, file_worker, local_copy, reservations, control, journal dan verify lulus. Inventaris 9.301 entri hingga kedalaman 300. Verify 61/61, pemulihan SQLite 101 dan 202 serta dua AX complete. |
+| Leader, runner yang sama dengan `MINIO_BIN="$PWD/.blood/053/minio"` | server_copy, staging, executor, gcs --large dan s3 dengan S3_LARGE=1 lulus. GCS melanjutkan pada 4 GiB dan memeriksa CRC32C penuh. MinIO memverifikasi 4.294.967.297 byte, 513 bagian unik, satu finalisasi dan SHA256. Uji 036 tetap menahan kombinasi CRC32C yang tidak didukung sebelum publikasi. |
+
+Saat pengembangan, `python3 -B tests/macos/locations.py --minio` dengan MINIO_BIN lokal sempat keluar 1 karena build kedua menghilangkan sumber copy. Setelah memakai builder bersama, perintah yang sama keluar 0. Panggilan `build(..., qualification=True)` untuk gcs dan s3 juga berhasil dalam direktori sementara privat tanpa mengakses layanan eksternal.
+
+## Riwayat checkout asal
+
 macOS 27.3.1 arm64, Swift 6.4.4 dan Blood 0.0.23. Semua layanan mendengarkan di loopback dengan port dinamis. Gunakan direktori privat untuk SQLite dan data sintetis. Perintah dijalankan dari root. Prefix privat .blood/022/deps berisi Python 3.12, libcurl 8.24.0, libssh2 1.11.1, pyftpdlib 2.2.0, pyOpenSSL 26.5.1, AsyncSSH 2.25.0, WsgiDAV 4.3.3 dan Cheroot 11.1.2. MinIO lokal memakai RELEASE.2025-10-15T17-29-55Z.
 
 ## Verifikasi akhir pada 3e1ce29837c6284481d6e39f65f59358d8f79bc5
