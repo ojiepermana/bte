@@ -8,7 +8,7 @@
 
 **Langkah pertama yang belum dicentang** `/develop Volume eksternal dan NAS terpasang` di [015](015-bte-volume-dan-server-file.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 74 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Sisa 72 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -51,7 +51,7 @@ Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan w
 | 020 | [Transfer GCS](020-bte-transfer-gcs.md) | bte | Akses | P0 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | M | planned | 0/1 | `/architect Generasi dan unggahan GCS` |
 | 021 | [Profil tujuan](021-bdsm-profil-tujuan.md) | bdsm | Pengiriman | P0 | macOS Apple Silicon | [010](010-bdsm-unduhan-pertama.md), [015](015-bte-volume-dan-server-file.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | M | planned | 0/2 | `/architect Tujuan berversi dan riwayat BDSM` |
 | 022 | [Lokasi dan objek](022-btfs-lokasi-dan-objek.md) | btfs | Pengiriman | P0 | macOS Apple Silicon | [014](014-btfs-izin-dan-koneksi.md), [015](015-bte-volume-dan-server-file.md), [017](017-btfs-inventaris-dan-operasi-file.md), [018](018-bte-multipart-dan-rekonsiliasi.md), [020](020-bte-transfer-gcs.md) | L | planned | 0/2 | `/develop Kualifikasi dua arah BTFS` |
-| 023 | [Keputusan sumber](023-bte-keputusan-sumber.md) | bte | Pengiriman | P0 | macOS Apple Silicon | [006](006-bte-reservasi-dan-konflik.md), [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [015](015-bte-volume-dan-server-file.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | L | planned | 0/2 | `/architect Keputusan simpan per revisi` |
+| 023 | [Keputusan sumber](023-bte-keputusan-sumber.md) | bte | Pengiriman | P0 | macOS Apple Silicon | [006](006-bte-reservasi-dan-konflik.md), [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [015](015-bte-volume-dan-server-file.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | L | in-progress | 0/2 | Kualifikasi layanan dan perangkat |
 | 024 | [Antrean dan batas laju](024-bdsm-antrean-dan-batas-laju.md) | bdsm | Pengiriman | P0 | macOS Apple Silicon | [012](012-bte-kendali-dan-jadwal.md), [013](013-bdsm-segmen-dan-pemulihan.md) | M | done | 2/2 | [Bukti](024-bdsm-antrean-dan-batas-laju/final-report.md) |
 | 025 | [Staging lokal](025-bte-staging-lokal.md) | bte | Pengiriman | P0 | macOS Apple Silicon | [015](015-bte-volume-dan-server-file.md), [018](018-bte-multipart-dan-rekonsiliasi.md), [020](020-bte-transfer-gcs.md) | L | planned | 0/2 | `/architect Biaya dan reservasi ruang staging` |
 | 026 | [Pengiriman per tujuan](026-bdsm-pengiriman-per-tujuan.md) | bdsm | Pengiriman | P0 | macOS Apple Silicon | [021](021-bdsm-profil-tujuan.md), [023](023-bte-keputusan-sumber.md), [024](024-bdsm-antrean-dan-batas-laju.md) | L | planned | 0/3 | `/architect Kirim manual dari hasil final` |
