@@ -1,5 +1,33 @@
 # 029 · Bukti pengujian lokal
 
+## Integrasi pada 48bf348
+
+Tester independen Sol 6.2 medium pada 48bf348bd5e914218c6895654ad7c42612233863 menjalankan perintah berikut secara serial dengan umask 077. Seluruhnya keluar 0.
+
+* `BLOOD_NO_VERDICT_CACHE=1 python3 tools/check.py` lulus untuk BTE 66/66, BDSM, BTFS dan workspace. Blood memakai cache build bawaan dan mengabaikan direktori .blood setempat sebagai penyimpanan workspace.
+* `python3 -Bu tests/macos/transfer.py` lulus untuk TF07, TF10, TF11, TF13 dan TF18. Proses kedua hanya menambah 28 byte pada tujuan kedua. SFTP sudah selesai dan tidak dikirim ulang. Pengujian juga memeriksa penerimaan parsial sebelum commit, batas waktu dari AppKit dan pelepasan komitmen Salin.
+* `python3 -Bu tests/macos/workspace.py` memeriksa dua salinan HEAD. Tiga kesalahan sintaks yang disengaja ditolak.
+* `git diff --check 04840d4 HEAD` lulus.
+
+### Regresi gabungan
+
+Leader memakai macOS arm64, fixture sintetis privat, SQLite sistem, port loopback dinamis dan data sementara. Perintah dimulai pada berkas yang cocok dengan commit integrasi dan selesai tanpa perubahan kode. Jalankan dari root dengan `python3 -Bu tests/macos/<nama>.py`, MINIO_BIN dari .blood/053/minio dan Python privat .blood/022/deps/bin/python untuk server file dan WebDAV. Seluruh baris keluar 0.
+
+| Skrip | Hasil |
+|---|---|
+| transfer, source, reservations, source_network | Jurnal, hak baca lintas pemilik, penggantian sumber dan percobaan ulang hapus. SFTP dan MinIO lokal setelah 9 bagian dari 100 MiB menghasilkan 1/2 lalu 2/2 dengan satu unggahan SFTP dan satu versi objek. Jeda dan batal juga lulus. |
+| journal, control, inventory, local_copy | Posisi 72/100, kendali dan pemulihan, inventaris 9.301 entri sedalam 300 tingkat, benturan hak, revisi dan slot. |
+| file_worker, panels, connections, verify_dependencies, verify | Migrasi, pemulihan, penolakan izin, kedua jendela dan dua AX complete. Suite workspace 72/72. |
+| locations --large --minio dengan S3_LARGE=1 | Sepuluh jenis lokasi dua arah hingga 4.294.967.313 byte. Konflik generasi GCS loopback tertahan. MinIO 4.294.967.297 byte, 513 bagian unik, satu finalisasi dan SHA256 cocok. |
+| servers/loopback --btfs dengan dan tanpa --large | FTP, FTPS dan SFTP masing masing mengirim serta membaca balik 4.295.103.875 byte. Pembatalan paralel terisolasi. |
+| s3, gcs, server_copy, staging, executor, p2 | Rekonsiliasi, konflik versi dan pemeriksaan izin, satu GET staging, restart eksekutor dan empat adapter lokal. |
+| volumes dengan BTFS_VOLUME=1 | APFS privat, putus sambung dan pembacaan balik. hdiutil memperingatkan perubahan sintaks attach dan detach. |
+| volume_network dengan BTFS_VOLUME=1 | WebDAV lokal dilepas dua kali. Kedua arah tertahan pada 1 MiB ketika luring. Identitas atau revisi pengganti ditolak tanpa mutasi. |
+
+Gerbang akun, endpoint dan perangkat eksternal tetap terbuka. Bukti jaringan SFTP dan MinIO berasal dari source_network.py. Probe host 029 memakai fixture disk dan QualificationStore.
+
+## Riwayat arsip
+
 ## Lingkungan dan isolasi
 
 macOS arm64, Swift 6.4.4, Blood 0.0.23, Clang dan SQLite sistem. Semua data sintetis. Profil, jurnal, direktori kerja dan port layanan bersifat sementara dan privat. Gunakan umask 077. Kecuali disebutkan lain, jalankan skrip dari root dengan `python3 -Bu tests/macos/<nama>.py`. MinIO lokal RELEASE.2025-10-15T17-29-55Z melalui MINIO_BIN. Untuk SFTP dan WebDAV gunakan Python 3.12 dan dependensi privat [022](../022-btfs-lokasi-dan-objek/test-report.md).

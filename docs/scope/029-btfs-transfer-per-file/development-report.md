@@ -7,3 +7,7 @@ Pada 5f6bae1, `python3 -Bu tests/macos/transfer.py` keluar 0. Kontrol AppKit mem
 Perbaikan 67bbd60 mengubah retensi ke milidetik dengan pemeriksaan luapan dan menambahkan pelepasan eksplisit komitmen Salin tunggal. Transfer, source, reservations dan source_network keluar 0 setelah perbaikan. Pengujian memeriksa batas waktu satu jam dari panel, pembukaan kembali jurnal, perlindungan pembaca lain dan keberhasilan menerima Pindahkan sesudah pelepasan terakhir.
 
 Perbaikan 28931f9 menyiapkan jurnal lalu mengikat klaim dalam satu transaksi SQLite. Developer baru Sol 6.2 high meninjau perubahan. Leader menjalankan transfer.py, source.py dan reservations.py dengan hasil 0. Setelah SIGKILL, registrasi eksklusif untuk kedua file dan persetujuan baru berhasil. Keputusan sumber satu file tidak mengubah file saudara.
+
+## Integrasi 48bf348
+
+Leader Astra 6.3 medium menerapkan diff terpilih dari 462b057..2752a5b di atas 04840d4. Developer baru Sol 6.2 high memeriksa kecocokan berkas, indeks dan nomor spesifikasi. Tidak ada perubahan kode terhadap arsip. Indeks mempertahankan 037. Leader dan Developer menjalankan `python3 -Bu tests/macos/transfer.py` dengan probe BTE gabungan. Hasil lokal TF07, TF10, TF11, TF13 dan TF18 lulus. Source, reservations dan source_network juga keluar 0. Tidak ada aktivasi produksi.
