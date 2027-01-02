@@ -1,0 +1,49 @@
+namespace bte
+
+priv fn tested(provider: FileProvider, action: FileAction) -> FileAccess {
+    FileAccess {
+        binding: FileSession { provider, profile: 1, revision: 2, session: 3 },
+        action, checked: 10, expires: 20, allowed: true, exclusive: true,
+        authenticated: true, protectedData: true, production: false, warnedAndApproved: false
+    }
+}
+
+test "AC1 AC2 grants bind one action to one profile revision and live session" {
+    for provider in [FileProvider.Disk, FileProvider.Mounted, FileProvider.Ftp] {
+        let grant = tested(provider, .Write)
+        let key = grant.binding
+        if provider == .Ftp {
+            assert fileAccess(key, .Write, 10, grant) == .Denied
+            grant.warnedAndApproved = true
+            assert fileAccess(key, .Write, 10, FileAccess { production: true, ..grant }) == .Denied
+        }
+        assert fileAccess(key, .Write, 10, grant) == .Ready
+        assert fileAccess(key, .Read, 10, grant) == .Renew
+        assert fileAccess(key, .Write, 20, grant) == .Renew
+        assert fileAccess(FileSession { revision: 3, ..key }, .Write, 10, grant) == .Renew
+        assert fileAccess(FileSession { session: 4, ..key }, .Write, 10, grant) == .Renew
+        assert fileAccess(key, .Write, 10, FileAccess { exclusive: false, ..grant }) == .Denied
+    }
+}
+
+test "AC3 AC4 AC5 protected data and revision required even after four GiB" {
+    for provider in [FileProvider.Ftps, FileProvider.Sftp] {
+        let grant = tested(provider, .RestartRead)
+        let key = grant.binding
+        let saved = FileCheckpoint {
+            owner: 1, generation: 4, part: 2, source: 5, fullContent: 8,
+            total: 4294967300, end: 4294967297, prefix: 10
+        }
+        assert fileRestart(key, .RestartRead, 11, grant, saved, saved) == .Ready
+        assert fileRestart(key, .RestartWrite, 11, grant, saved, saved) == .Renew
+        assert fileRestart(key, .RestartRead, 11, grant, saved,
+            FileCheckpoint { fullContent: 9, ..saved }) == .Conflict
+        assert fileRestart(key, .RestartRead, 11, grant, saved,
+            FileCheckpoint { generation: 5, ..saved }) == .Conflict
+        assert fileAccess(key, .RestartRead, 11, FileAccess { authenticated: false, ..grant }) == .Denied
+        if provider == .Ftps {
+            grant.protectedData = false
+            assert fileAccess(key, .RestartRead, 11, grant) == .Denied
+        }
+    }
+}

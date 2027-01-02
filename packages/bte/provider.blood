@@ -1,0 +1,54 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum FileProvider { Disk, Mounted, Ftp, Ftps, Sftp }
+
+@derive(Copy, Eq)
+pub enum FileAction { List, Read, Write, Verify, RestartRead, RestartWrite, Cleanup }
+
+// Session changes on reconnect or a change to mount, server, trust or build.
+// The worker interns the complete immutable profile revision, including rights.
+@derive(Copy, Eq)
+pub struct FileSession {
+    provider: FileProvider, profile: u64, revision: u64, session: u64
+}
+
+@derive(Copy, Eq)
+pub struct FileAccess {
+    binding: FileSession, action: FileAction, checked: u64, expires: u64,
+    allowed: bool, exclusive: bool, authenticated: bool, protectedData: bool,
+    production: bool, warnedAndApproved: bool
+}
+
+pub fn fileAccess(current: FileSession, action: FileAction, now: u64, grant: FileAccess) -> Reason {
+    if current.profile == 0 || current.revision == 0 || current.session == 0 { return .Invalid }
+    if current != grant.binding || action != grant.action || grant.checked == 0 ||
+        grant.checked > now || now >= grant.expires { return .Renew }
+    if !grant.allowed { return .Denied }
+    if current.provider == .Ftp {
+        if grant.production || !grant.warnedAndApproved { return .Denied }
+    } else if !grant.authenticated { return .Denied }
+    if current.provider == .Ftps && !grant.protectedData { return .Denied }
+    if (action == .Write || action == .RestartWrite || action == .Cleanup) &&
+        !grant.exclusive { return .Denied }
+    .Ready
+}
+
+// A position is not a revision. Both observations must refer to the same
+// frozen source and to a part still reserved by this execution.
+@derive(Copy, Eq)
+pub struct FileCheckpoint {
+    owner: u64, generation: u64, part: u64, source: u64,
+    fullContent: u64, total: u64, end: u64, prefix: u64
+}
+
+pub fn fileRestart(current: FileSession, action: FileAction, now: u64, grant: FileAccess,
+    saved: FileCheckpoint, observed: FileCheckpoint) -> Reason {
+    if action != .RestartRead && action != .RestartWrite { return .Invalid }
+    let access = fileAccess(current, action, now, grant)
+    if access != .Ready { return access }
+    if !grant.exclusive || saved.owner == 0 || saved.generation == 0 || saved.part == 0 ||
+        saved.source == 0 || saved.fullContent == 0 || saved.prefix == 0 ||
+        saved.end == 0 || saved.end >= saved.total || saved != observed { return .Conflict }
+    .Ready
+}
