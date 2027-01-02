@@ -1,3 +1,24 @@
+# Review integrasi, scope 036, 2027-01-02
+
+**Reviewed by**: GPT-6 (penulis: Astra dan Sol)
+**Scope**: 28 berkas, integrasi eab5165 terhadap 4fede55c78a8a3c053104569ea6f3d72a0f7a50c
+**Verdict**: Approve
+
+## Summary
+
+Integrasi membawa salin server dari arsip e189be04ea42989b8320456b68b2da9c2d2637cc dengan spesifikasi bernomor unik 0014 dan mempertahankan perubahan staging serta executor yang telah ada di basis. Pemeriksaan perubahan bersama tidak menemukan cacat yang menghalangi integrasi. AC5 tetap terbuka sampai kualifikasi pada layanan nyata; produksi belum diaktifkan.
+
+## Strengths
+
+- Dispatch probe mempertahankan executor dan staging; antarmuka GCS mempertahankan deskriptor pinjaman yang diperlukan staging, dan build staging menyertakan PrivateStore yang dipindahkan.
+- Niat disimpan sebelum efek, respons ambigu ditahan, dan fixture sintetis memeriksa bukti akhir, izin, pembatalan, restart serta ketiadaan pemindahan isi melalui laptop.
+
+## Test coverage
+
+Tes Blood mencakup keputusan salin dan fixture protokol mencakup cabang restart, konflik, kehilangan respons, izin dan bukti keliru. Laporan uji arsip mencatat regresi lokal; reviewer integrasi memeriksa kode dan asersi tetapi tidak menjalankan ulang suite. Hasil uji integrasi harus dicatat terpisah oleh pelaksana gate. AC5 bukan klaim lulus lokal.
+
+## Arsip review sebelumnya
+
 # Review, scope 036, 2027-01-02
 
 **Reviewed by**: GPT-6 (penulis: Astra dan Sol)
