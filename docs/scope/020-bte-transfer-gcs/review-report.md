@@ -1,4 +1,14 @@
-# 020 · Review independen
+# 020 · Review integrasi pada f5655c2
+
+**Approve untuk integrasi lokal ece6da9.** Reviewer baru Terra high memeriksa 23 berkas dalam diff f5655c2..ece6da9. Metadata Codex mengonfirmasi keluarga model berbeda dari penulis Astra dan Sol. Indeks dan direktori kerja bersih saat diperiksa. Tidak ada temuan baru.
+
+Reviewer membandingkan sumber gabungan dengan rentang 0dc2b69..743607d. Kode dan uji GCS terbawa utuh. Cabang source milik 023 tetap tersedia di probe. Nomor [0010](../../specs/bte/0010-transfer-gcs.md) mempertahankan spesifikasi 023 dan 038. Indeks mempertahankan status keduanya. Fitur 020 masih 0/1 tanpa aktivasi produksi.
+
+Review ini berupa pemeriksaan kode. [Bukti runtime pada sumber gabungan](test-report.md) dicatat terpisah.
+
+---
+
+## Arsip 020 · Review independen
 
 **Approve untuk pengembangan lokal pada 06cac7c.** Dua reviewer baru Terra high memeriksa diff eksplisit dari 0dc2b69 beserta indeks dan berkas baru. Metadata host mengonfirmasi model dan effort. Astra menulis implementasi dan Sol memperbaiki fixture, sehingga keduanya dikecualikan dari review.
 
