@@ -36,3 +36,23 @@ Semua perintah berikut keluar 0. Tiga regresi pertama berjalan pada e125c5c. Per
 | Percobaan sementara pada d9547ca dengan ProcessPoolExecutor | Sepuluh direktori privat terpisah. Tiap kasus memanggil deliver empat kali secara paralel lalu FINISH empat kali. Semua 40 penerimaan mengembalikan accepted. Sepuluh penyelesaian menang, 30 ditolak, semua klaim lokal ditolak |
 
 Pemeriksaan negatif tambahan pada runner dengan `python3 -BO tests/macos/executor.py` keluar 1 sesuai harapan. Mode optimasi menonaktifkan asersi sehingga runner sengaja menolak eksekusi.
+
+## Integrasi 052 pada main
+
+Hasil di atas berasal dari arsip. Pada integrasi, Leader menjalankan regresi berikut dari root dengan umask 077. Semua keluar 0. Pohon sumber 922cd55f menjadi d51e835 dan tetap identik pada a681b57. Data sintetis berada di direktori privat.
+
+| Perintah | Bukti integrasi |
+|---|---|
+| `python3 tools/check.py` | 49/49 uji inti tanpa cache, pemeriksaan dan lint empat target serta build tiga biner berhasil |
+| `python3 -Bu tests/macos/workspace.py` | Dua salinan d51e835 bersih. Injeksi kegagalan sintaks pada kedua host dan BTE mandiri terdeteksi sesuai harapan |
+| `python3 -B tests/macos/verify_dependencies.py` dan `python3 -Bu tests/macos/verify.py` | Tiga pemeriksaan dependensi, 55/55 uji workspace, 103 referensi probe ke BTE. Kedua aplikasi memulihkan penanda 101 dan 202 serta mencapai AX complete |
+| `python3 -Bu tests/macos/gcs.py --large` | Loopback 127.0.0.1, AC1 sampai AC5 GCS lokal. Restart pada 4.294.967.296 byte, sisa sembilan byte dan CRC32C penuh cocok. Tidak mengesahkan akun atau layanan GCS nyata |
+
+Tester independen pada a681b57 memakai `BLOOD_NO_VERDICT_CACHE=1` dan umask 077. Keempat perintah keluar 0.
+
+* `blood test` meluluskan 55/55 tanpa uji terlewat.
+* `python3 -B tests/macos/executor.py` meluluskan AC1 sampai AC4. Satu rute menang. Kehilangan balasan menahan lokal dan bukti persisten pulih. Identitas, revisi, akses dan versi salah ditolak. Ketika pengirim luring, satu pelaksana menang dan tiap tujuan mendapat satu salinan ABCD. Bukti lama mempertahankan hasil akhir.
+* `python3 -B tests/macos/control.py` meluluskan sepuluh skenario.
+* `python3 -B tests/macos/journal.py` melanjutkan hanya tujuan 1 pada 72/100 dan mempertahankan sumber.
+
+Kualifikasi TF27 fisik tetap terbuka di 059. Tidak ada perubahan terhadap kualifikasi eksternal 023 atau aktivasi produksi.
