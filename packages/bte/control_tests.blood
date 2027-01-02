@@ -277,3 +277,23 @@ test "corruption isolates transfer and publication even on cancellation" {
         }
     }
 }
+
+test "023 pause and cancellation survive a late verified publication" {
+    for action in [Action.Pause, Action.Cancel] {
+        let .Some(c) = controller() else { assert false; return }
+        assert issue(mut c, .Start) == .Applied && run_at(mut c, 20)
+        let w = writer(c, 21)
+        assert checkpoint(mut c, w, .Some(Receipt { start: 0, end: 60, proof: 1 }), false)
+        w = writer(c, 22)
+        assert publish(mut c, w, 19)
+        w = writer(c, 23)
+        assert reconcile(mut c, w, 19, .Unknown)
+        assert issue(mut c, action) == .Applied
+        w = writer(c, 24)
+        assert reconcile(mut c, w, 19, .Verified(Outcome { intent: 19, version: 7, proof: 3 }))
+        let row = source_result(c, true, .SameVersion)
+        let plan = Commitment { request: 42, revision: 6, routes: 1, mode: .Move, released: false }
+        let result = decide_source(6, [plan], [c.key()], [row], 25, true)
+        assert result.action == .Keep && result.completed == 1 && result.due == 24
+    }
+}

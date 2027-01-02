@@ -1,0 +1,99 @@
+namespace bte
+
+@derive(Copy, Eq)
+pub enum SourceMode { Copy, Move, Retain(u64) }
+
+pub fn offered(mode: SourceMode, controlled: bool) -> bool {
+    mode == .Copy || (controlled && mode != .Retain(0))
+}
+
+// Frozen by the host before acceptance. Destination is the zero-based
+// route index in the request. Durations and UTC timestamps use milliseconds.
+@derive(Copy, Eq)
+pub struct Commitment {
+    request: u64, revision: u64, routes: u64, mode: SourceMode, released: bool
+}
+
+@derive(Copy, Eq)
+pub enum Recheck { Unknown, SameVersion, FullReadBack }
+
+@derive(Copy, Eq)
+pub struct SourceResult {
+    key: Binding, phase: Phase, veto: bool, verified: u64,
+    versioned: bool, current: Recheck
+}
+
+// Supply only the recheck of the exact publication, under stable access.
+// A later observation never changes the original verification time.
+pub fn source_result(c: Control, versioned: bool, current: Recheck) -> SourceResult {
+    let state = c.status()
+    let verified: u64 = 0
+    if c.outcome() is .Some(result) {
+        if result.version == state.resultVersion && result.proof != 0 {
+            verified = c.event().utc
+        }
+    }
+    SourceResult {
+        key: c.key(), phase: state.phase, veto: state.paused || state.keep || state.cancelled,
+        verified, versioned, current
+    }
+}
+
+@derive(Copy, Eq)
+pub enum SourceAction { Keep, Hold, Wait, Delete }
+
+@derive(Copy, Eq)
+pub struct SourceDecision { action: SourceAction, completed: u64, required: u64, due: u64 }
+
+// Ordered snapshot. The host supplies every commitment on this revision
+// and one current journal row per frozen binding, including pending rows.
+pub fn decide_source(revision: u64, plans: Vec<Commitment>, keys: Vec<Binding>,
+                     results: Vec<SourceResult>, now: u64, exclusive: bool) -> SourceDecision {
+    let answer = SourceDecision { action: .Hold, completed: 0, required: keys.len(), due: 0 }
+    if revision == 0 || plans.is_empty() || keys.len() != results.len() { return answer }
+    let index: u64 = 0
+    let blocked = false
+    let keep = false
+    let requested = false
+    for i in 0..plans.len() {
+        let plan = plans[i]
+        if plan.request == 0 || plan.revision != revision || plan.routes == 0 ||
+            plan.routes > keys.len() - index || plan.mode == .Retain(0) { return answer }
+        for j in 0..i {
+            if plans[j].request == plan.request { return answer }
+        }
+        if plan.mode == .Copy {
+            if !plan.released { keep = true }
+        } else {
+            if plan.released { return answer }
+            requested = true
+        }
+        let last: u64 = 0
+        for route in 0..plan.routes {
+            let key = keys[index]
+            let row = results[index]
+            if key.request != plan.request || key.destination != route || key.revision != revision ||
+                key.temporary == 0 || key.session == 0 || row.key != key { return answer }
+            index = index + 1
+            if row.veto { keep = true }
+            if row.phase == .Complete && row.verified > 0 && row.verified <= now {
+                answer.completed = answer.completed + 1
+                if row.verified > last { last = row.verified }
+            } else { blocked = true }
+            if row.current != .FullReadBack && !(row.versioned && row.current == .SameVersion) {
+                blocked = true
+            }
+        }
+        if plan.mode is .Retain(duration) {
+            if duration > std.u64.MAX - last { return answer }
+            last = last + duration
+        }
+        if last > answer.due { answer.due = last }
+    }
+    if index != keys.len() { return answer }
+    if keep || !requested { answer.action = .Keep }
+    else if !blocked && exclusive {
+        answer.action = if now < answer.due { .Wait } else { .Delete }
+    }
+    answer
+}

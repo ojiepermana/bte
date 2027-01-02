@@ -1,0 +1,68 @@
+namespace probe
+
+// One private journal per invocation. Opaque revision and binding references
+// are interned by the caller before crossing the process boundary.
+priv fn source_line(data: Vec<u64>) -> Option<str> {
+    if data.len() < 3 || data[1] > 1 { return .None }
+    let plans: Vec<bte.Commitment> = []
+    let keys: Vec<bte.Binding> = []
+    let rows: Vec<bte.SourceResult> = []
+    let i: u64 = 3
+    while i < data.len() {
+        if data.len() - i < 5 || data[i+3] > 1 { return .None }
+        let mode: bte.SourceMode = match data[i+1] {
+            1 => .Copy,
+            2 => .Move,
+            3 => .Retain(data[i+2]),
+            _ => return .None,
+        }
+        let plan = bte.Commitment {
+            request: data[i], revision: data[2], mode, released: data[i+3] == 1, routes: data[i+4]
+        }
+        plans.push(plan)
+        i = i + 5
+        if plan.routes > (data.len() - i) / 5 { return .None }
+        for route in 0..plan.routes {
+            let key = bte.Binding {
+                request: plan.request, revision: plan.revision, destination: route,
+                temporary: data[i], session: data[i]
+            }
+            let current: bte.Recheck = match data[i+4] {
+                0 => .Unknown,
+                1 => .SameVersion,
+                2 => .FullReadBack,
+                _ => return .None,
+            }
+            let phase: bte.Phase = if data[i+1] == 0 { .Held } else { .Complete }
+            keys.push(key)
+            rows.push(bte.SourceResult {
+                key, phase, verified: data[i+1], veto: data[i+2] != 0,
+                versioned: data[i+3] == 1, current
+            })
+            i = i + 5
+        }
+    }
+    let answer = bte.decide_source(data[2], plans, keys, rows, data[0], data[1] == 1)
+    let action = match answer.action {
+        .Hold => "hold", .Keep => "keep", .Wait => "wait", .Delete => "delete",
+    }
+    .Some("$action ${answer.completed} ${answer.required} ${answer.due}")
+}
+
+pub fn source_policy() -> u8 needs { std.sys.Stdio } {
+    try {
+        let buf = std.bytes.Bytes.new()
+        while std.sys.Stdio.read_in(mut buf)? > 0 {}
+        let data: Vec<u64> = []
+        for token in buf.to_str()?.trim().split(" ") {
+            data.push(std.num.parse_u64(token)?)
+        }
+        let .Some(line) = source_line(data) else { return 2 }
+        std.sys.Stdio.write_out(line)?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
+}

@@ -12,6 +12,7 @@ pub fn progress(index: u32, first: u8, second: u8, cancel: u32) -> i32 {
 
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio } {
     let args = std.os.args()
+    if args.len() == 1 && args[0] == "source" { return source_policy() }
     if args.len() == 6 && args[0] == "multipart" {
         let evidence = bte.EffectEvidence { stopped: args[3] == "yes", receipt: args[4] == "yes" }
         return multipart(witness(args[1]), witness(args[2]), evidence, args[5] == "yes")

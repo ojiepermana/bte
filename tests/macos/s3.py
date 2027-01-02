@@ -395,7 +395,7 @@ def external(root, provider):
     sandbox(root, profile, env, p["sampleSHA256"], provider)
 
 
-def local(root):
+def local(root, exercise=exercise):
     with socket.socket() as listener:
         listener.bind(("127.0.0.1", 0))
         address = "127.0.0.1:" + str(listener.getsockname()[1])

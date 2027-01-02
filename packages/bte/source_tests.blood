@@ -1,0 +1,71 @@
+namespace bte
+
+priv fn sample_result(request: u64, route: u64, utc: u64) -> SourceResult {
+    let key = Binding { request, destination: route, revision: 4, temporary: 7, session: 8 }
+    SourceResult {
+        key, phase: .Complete, veto: false, verified: utc, versioned: false, current: .FullReadBack
+    }
+}
+
+test "023 AC1 and AC2 all frozen bindings and vetoes survive successful reconciliation" {
+    let plan = Commitment { request: 3, revision: 4, routes: 2, mode: .Move, released: false }
+    let a = sample_result(3, 0, 10)
+    let b = sample_result(3, 1, 12)
+    let keys: Vec<Binding> = [a.key, b.key]
+    assert decide_source(4, [plan], keys, [a,b], 13, true).action == .Delete
+    assert decide_source(4, [plan], keys, [a,a], 13, true).action == .Hold
+    assert decide_source(4, [plan], [a.key], [a], 13, true).action == .Hold
+    assert decide_source(5, [plan], keys, [a,b], 13, true).action == .Hold
+    for phase in [Phase.Cancelled, Phase.Held, Phase.Reconciling, Phase.Replan,
+                  Phase.Unverified, Phase.Isolated, Phase.Exhausted] {
+        b.phase = phase
+        let result = decide_source(4, [plan], keys, [a,b], 13, true)
+        assert result.action == .Hold && result.completed == 1 && result.required == 2
+    }
+    b.phase = .Complete
+    b.veto = true
+    assert decide_source(4, [plan], keys, [a,b], 13, true).action == .Keep
+    b.veto = false
+    b.key.session = 99
+    assert decide_source(4, [plan], keys, [a,b], 13, true).action == .Hold
+}
+
+test "023 AC3 last proof per plan, maximum deadline, positive custom duration and explicit release" {
+    let a = sample_result(1, 0, 5)
+    let b = sample_result(1, 1, 11)
+    let c = sample_result(2, 0, 12)
+    let keys: Vec<Binding> = [a.key,b.key,c.key]
+    let rows: Vec<SourceResult> = [a,b,c]
+    let p = Commitment { request: 1, revision: 4, routes: 2, mode: .Copy, released: false }
+    let q = Commitment { request: 2, revision: 4, routes: 1, mode: .Move, released: false }
+    assert decide_source(4, [p,q], keys, rows, 12, true).action == .Keep
+    p.released = true
+    assert decide_source(4, [p,q], keys, rows, 12, true).action == .Delete
+    p.released = false
+    q.mode = .Retain(2)
+    let durations: Vec<u64> = [3600000, 86400000, 604800000, 17]
+    for duration in durations {
+        p.mode = .Retain(duration)
+        let wait = decide_source(4, [p,q], keys, rows, 10 + duration, true)
+        assert wait.action == .Wait && wait.due == 11 + duration
+        assert decide_source(4, [p,q], keys, rows, wait.due, true).action == .Delete
+    }
+    p.mode = .Retain(std.u64.MAX)
+    assert decide_source(4, [p,q], keys, rows, std.u64.MAX, true).action == .Hold
+    p.mode = .Retain(0)
+    assert decide_source(4, [p,q], keys, rows, 99, true).action == .Hold
+}
+
+test "023 AC4 versionless destinations require current readback and source control" {
+    let plan = Commitment { request: 1, revision: 4, routes: 1, mode: .Move, released: false }
+    let a = sample_result(1, 0, 5)
+    assert offered(.Copy, false) && !offered(.Move, false) && !offered(.Retain(1), false)
+    assert decide_source(4, [plan], [a.key], [a], 5, false).action == .Hold
+    assert decide_source(4, [plan], [a.key], [a], 4, true).action == .Hold
+    a.current = .SameVersion
+    assert decide_source(4, [plan], [a.key], [a], 5, true).action == .Hold
+    a.versioned = true
+    assert decide_source(4, [plan], [a.key], [a], 5, true).action == .Delete
+    a.current = .Unknown
+    assert decide_source(4, [plan], [a.key], [a], 5, true).action == .Hold
+}
