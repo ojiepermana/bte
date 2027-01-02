@@ -1,6 +1,6 @@
 # 052 · Eksekutor tanpa UI
 
-**Pemilik** bte · **Fase** Lanjutan · **Prioritas** P2 · **Platform** macOS Apple Silicon · **Status** planned
+**Pemilik** bte · **Fase** Lanjutan · **Prioritas** P2 · **Platform** macOS Apple Silicon · **Status** done
 
 **Bobot** L karena kepemilikan harus tetap tunggal saat konfirmasi hilang.
 
@@ -24,14 +24,23 @@ Pengembang dapat menjalankan BTE dari konsumen agent tanpa UI. Pendaftaran agent
 
 | # | Feature | Phase | Status |
 |---|---|---|---|
-| 1 | Kepemilikan tunggal konsumen agent | Lanjutan | planned |
+| 1 | Kepemilikan tunggal konsumen agent | Lanjutan | done |
 
 ## Lanjutan
 
-### 1. Kepemilikan tunggal konsumen agent · planned · needs a decision
+### 1. Kepemilikan tunggal konsumen agent · done · [0011](../specs/bte/0011-eksekutor-tanpa-ui.md)
 
 Bedakan permintaan terkirim, diterima persisten dan belum pasti dengan ID pekerjaan yang tetap.
 
 **Done when:** Saat balasan hilang, konsumen tanpa UI dapat memeriksa ID yang sama. Tidak ada eksekusi ganda atau pengambilalihan otomatis. Setelah penerimaan terbukti, hanya pemilik sah yang dapat memajukan pekerjaan.
 
-- [ ] Rancang (spec): `/architect Kepemilikan tunggal konsumen agent`
+- [x] Rancang (spec): `/architect Kepemilikan tunggal konsumen agent`
+
+- [x] Implementasi dan verifikasi AC1 sampai AC4 dari [0011](../specs/bte/0011-eksekutor-tanpa-ui.md).
+- [x] Review independen dan regresi lokal.
+
+## Bukti dan batas
+
+[Implementasi inti](../../packages/bte/executor.blood) dan [probe](../../apps/probe/executor.blood) diuji dengan [runner SQLite privat](../../tests/macos/executor.py). Lihat [pengembangan](052-bte-eksekutor-tanpa-ui/development-report.md), [review](052-bte-eksekutor-tanpa-ui/review-report.md), [uji](052-bte-eksekutor-tanpa-ui/test-report.md) dan [serah terima](052-bte-eksekutor-tanpa-ui/final-report.md).
+
+Kontrak konsumen lokal BTE-024 selesai. TF27 dengan laptop fisik dan kanal agent terautentikasi tetap terbuka di [059](059-btfs-agent-jarak-jauh.md). Kualifikasi eksternal 023 tetap tertunda.

@@ -1,0 +1,77 @@
+namespace probe
+
+// Restore only committed fixture snapshots. The host supplies the frozen
+// request (id, revision, agent), sender state and agent version separately.
+priv fn restore_acceptance(o: bte.Offer, agent: u64, version: u64) -> Option<bte.Acceptance> {
+    let .Some(row) = bte.accept_agent(o, agent, true, .None) else { return .None }
+    if version == 1 { return .Some(row) }
+    if version == 2 && bte.finish_agent(mut row, agent, 1, true) { return .Some(row) }
+    .None
+}
+
+priv fn decide_executor(d: Vec<u64>) -> Option<str> {
+    if d.len() != 9 || d[8] > 1 { return .None }
+    let .Some(plan) = fixture(d[0], 2, d[1], 4) else { return .None }
+    let .Some(s) = bte.sender(plan, d[2]) else { return .None }
+    let state = d[3]
+    let version = d[4]
+    let op = d[5]
+    let actor = d[6]
+    let expected = d[7]
+    let access = d[8] == 1
+    if state == 1 {
+        if !bte.claim_local(mut s) { return .None }
+    } else if state >= 2 {
+        let .Some(o) = bte.send_agent(mut s) else { return .None }
+        if state == 3 { bte.missing_reply(mut s) }
+        if state >= 4 {
+            let .Some(row) = restore_acceptance(o, d[2], state - 3) else { return .None }
+            if !bte.confirm_agent(mut s, d[2], row) { return .None }
+        }
+    }
+    if op == 1 && bte.claim_local(mut s) { return .Some("local") }
+    if op == 2 && bte.send_agent(mut s) is .Some(_) { return .Some("sent") }
+    if op == 3 {
+        bte.missing_reply(mut s)
+        if s.state() == .Uncertain { return .Some("uncertain") }
+    }
+    if (op == 4 || op == 5) && state != 2 { return .None }
+    if op == 4 || op == 5 || op == 6 {
+        let .Some(peer) = bte.sender(plan, d[2]) else { return .None }
+        let .Some(o) = bte.send_agent(mut peer) else { return .None }
+        let prior = restore_acceptance(o, d[2], version)
+        if version != 0 && prior is .None { return .None }
+        if op == 4 {
+            let .Some(row) = bte.accept_agent(o, actor, access, prior) else { return .None }
+            if row.version() == 1 { return .Some("accepted") }
+            return .Some("finished")
+        }
+        let .Some(row) = prior else { return .None }
+        if op == 5 && bte.finish_agent(mut row, actor, expected, access) {
+            return .Some("finished")
+        }
+        if op == 6 && bte.confirm_agent(mut s, actor, row) {
+            if s.state() == .Finished { return .Some("finished") }
+            return .Some("accepted")
+        }
+    }
+    .None
+}
+
+pub fn executor() -> u8 needs { std.sys.Stdio } {
+    try {
+        let buf = std.bytes.Bytes.new()
+        while std.sys.Stdio.read_in(mut buf)? > 0 {}
+        let data: Vec<u64> = []
+        for token in buf.to_str()?.trim().split(" ") {
+            data.push(std.num.parse_u64(token)?)
+        }
+        let answer = decide_executor(data) ?? "denied"
+        std.sys.Stdio.write_out("$answer\n")?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+        std.Malformed { .. } => 2,
+        std.Overflow {} => 2,
+    }
+}

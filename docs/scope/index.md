@@ -8,7 +8,7 @@
 
 **Langkah pertama yang belum dicentang** `/develop Volume eksternal dan NAS terpasang` di [015](015-bte-volume-dan-server-file.md). Hasil 001 belum mengesahkan paket final atau B01 sampai B05.
 
-**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 masih 0/13 fitur (0%, 11 scope). Dua fitur 038 dalam pengembangan lokal. Sisa 69 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
+**Tahap lanjutan** P1 masih 0/24 fitur (0%, 16 scope). P2 mencapai 1/13 fitur (7,69%, 11 scope). Dua fitur 038 dalam pengembangan lokal. Sisa 68 fitur berstatus `planned`. Penulisan scope tidak menambah progres produk.
 
 [Urutan](#at-a-glance) · [Ringkasan pemilik](#ringkasan-pemilik) · [Kesiapan rilis](#kesiapan-rilis-macos) · [Keputusan](#keputusan-terbuka) · [Keterlacakan](#keterlacakan) · [Sesi berikutnya](#sesi-berikutnya)
 
@@ -80,7 +80,7 @@ Nomor ialah urutan yang disarankan. Kolom prasyarat menunjukkan ketergantungan w
 | 049 | [Tujuan tambahan](049-bdsm-tujuan-tambahan.md) | bdsm | Lanjutan | P1 | macOS Apple Silicon | [033](033-bdsm-rilis-macos-bdsm.md), [038](038-bte-adapter-tambahan.md) | M | planned | 0/1 | `/develop Tujuan Drive, OneDrive, Dropbox, WebDAV dan SMB` |
 | 050 | [Platform tambahan BDSM](050-bdsm-platform-tambahan-bdsm.md) | bdsm | Lanjutan | P1 | Linux, Windows | [033](033-bdsm-rilis-macos-bdsm.md) | L | planned | 0/2 | `/architect Kualifikasi BDSM pada Linux` |
 | 051 | [Platform tambahan BTFS](051-btfs-platform-tambahan-btfs.md) | btfs | Lanjutan | P1 | Linux, Windows | [034](034-btfs-rilis-macos-btfs.md) | L | planned | 0/2 | `/architect Kualifikasi BTFS pada Linux` |
-| 052 | [Eksekutor tanpa UI](052-bte-eksekutor-tanpa-ui.md) | bte | Lanjutan | P2 | macOS Apple Silicon | [004](004-bte-pencatatan-pekerjaan.md), [012](012-bte-kendali-dan-jadwal.md), [023](023-bte-keputusan-sumber.md) | L | planned | 0/1 | `/architect Kepemilikan tunggal konsumen agent` |
+| 052 | [Eksekutor tanpa UI](052-bte-eksekutor-tanpa-ui.md) | bte | Lanjutan | P2 | macOS Apple Silicon | [004](004-bte-pencatatan-pekerjaan.md), [012](012-bte-kendali-dan-jadwal.md), [023](023-bte-keputusan-sumber.md) | L | done | 1/1 | [Bukti](052-bte-eksekutor-tanpa-ui/final-report.md) |
 | 053 | [Adapter tahap akhir](053-bte-adapter-tahap-akhir.md) | bte | Lanjutan | P2 | macOS Apple Silicon | [007](007-bte-salin-lokal.md), [012](012-bte-kendali-dan-jadwal.md), [018](018-bte-multipart-dan-rekonsiliasi.md) | L | planned | 0/1 | `/architect Adapter SharePoint, MEGA, Swift dan Box` |
 | 054 | [Transfer antarperangkat](054-bdsm-transfer-antarperangkat.md) | bdsm | Lanjutan | P2 | macOS Apple Silicon | [026](026-bdsm-pengiriman-per-tujuan.md), [033](033-bdsm-rilis-macos-bdsm.md) | L | planned | 0/1 | `/architect Pengiriman antarperangkat BDSM` |
 | 055 | [Sinkronisasi dua arah](055-btfs-sinkronisasi-dua-arah.md) | btfs | Lanjutan | P2 | macOS Apple Silicon | [044](044-btfs-update-satu-arah.md) | L | planned | 0/1 | `/architect Acuan pasangan dan konflik dua arah` |
@@ -99,10 +99,10 @@ Setiap sel prioritas memuat jumlah file scope, lalu fitur selesai dibanding tota
 | Pemilik | P0 macOS | P1 | P2 | Total scope | Total fitur selesai/aktif |
 |---|---|---|---|---|---|
 | root | 4 · 5/8 | 0 · tidak ada fitur | 0 · tidak ada fitur | 4 | 5/8 |
-| bte | 10 · 13/23 | 3 · 0/4 | 2 · 0/2 | 15 | 13/29 |
+| bte | 10 · 13/23 | 3 · 0/4 | 2 · 1/2 | 15 | 14/29 |
 | bdsm | 11 · 10/27 | 5 · 0/7 | 5 · 0/6 | 21 | 10/40 |
 | btfs | 10 · 9/23 | 8 · 0/13 | 4 · 0/5 | 22 | 9/41 |
-| Total | 35 · 37/81 | 16 · 0/24 | 11 · 0/13 | 62 | 37/118 |
+| Total | 35 · 37/81 | 16 · 0/24 | 11 · 1/13 | 62 | 38/118 |
 
 ## Kesiapan rilis macOS
 
@@ -245,7 +245,7 @@ Tabel gerbang di atas melacak B01 sampai B05. Di bawah ini nomor menunjukkan alu
 | P1 BTFS | TF24 | [046](046-btfs-otomasi-profil.md) |
 | P2 BTFS | TF25 | [055](055-btfs-sinkronisasi-dua-arah.md) |
 | P2 BTFS | TF26 | [061](061-btfs-cli-pengguna.md) |
-| P2 BTFS | TF27 | [052](052-bte-eksekutor-tanpa-ui.md) [059](059-btfs-agent-jarak-jauh.md) |
+| P2 BTFS | TF27 | [052](052-bte-eksekutor-tanpa-ui.md) · [Bukti lokal](052-bte-eksekutor-tanpa-ui/test-report.md) [059](059-btfs-agent-jarak-jauh.md) |
 
 ### Enam skenario utama
 

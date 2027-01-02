@@ -1,0 +1,69 @@
+namespace bte
+
+// One sender journal per request ID. Serialize every decision with its
+// durable write. Release the offer to transport only after commit.
+@derive(Copy, Eq)
+pub enum Ownership { Ready, Local, Sent, Uncertain, Accepted, Finished }
+
+@derive(Eq)
+pub struct Offer { priv request: Request, priv agent: u64 }
+
+pub struct Sender { priv offer: Offer, priv state: Ownership }
+
+pub fn sender(plan: Plan, agent: u64) -> Option<Sender> {
+    if agent == 0 { return .None }
+    .Some(Sender { offer: Offer { request: plan.snapshot(), agent }, state: .Ready })
+}
+
+pub fn Sender.state(s: Sender) -> Ownership { s.state }
+
+pub fn claim_local(mut s: Sender) -> bool {
+    if s.state != .Ready { return false }
+    s.state = .Local
+    true
+}
+
+pub fn send_agent(mut s: Sender) -> Option<Offer> {
+    if s.state == .Ready { s.state = .Sent }
+    if s.state != .Sent && s.state != .Uncertain { return .None }
+    .Some(s.offer.clone())
+}
+
+pub fn missing_reply(mut s: Sender) {
+    if s.state == .Sent { s.state = .Uncertain }
+}
+
+// Agent identity comes from the authenticated host, never a worker epoch.
+// Lookup and insertion share one transaction keyed by request ID.
+pub struct Acceptance { priv offer: Offer, priv version: u64 }
+
+pub fn accept_agent(offer: Offer, agent: u64, independent: bool,
+                    previous: Option<Acceptance>) -> Option<Acceptance> {
+    if agent != offer.agent || !independent { return .None }
+    if previous is .Some(row) {
+        if row.offer != offer { return .None }
+        return .Some(row.clone())
+    }
+    .Some(Acceptance { offer: offer.clone(), version: 1 })
+}
+
+pub fn Acceptance.version(row: Acceptance) -> u64 { row.version }
+
+// For a single atomic publication. Commit the effect with the new version.
+// External effects need their own intent and reconciliation journal.
+pub fn finish_agent(mut row: Acceptance, agent: u64, expected: u64, independent: bool) -> bool {
+    if !independent || agent != row.offer.agent || expected != 1 || row.version != expected {
+        return false
+    }
+    row.version = 2
+    true
+}
+
+// Supply only a committed lookup from the authenticated peer.
+pub fn confirm_agent(mut s: Sender, agent: u64, row: Acceptance) -> bool {
+    if s.state == .Ready || s.state == .Local || agent != s.offer.agent ||
+        row.offer != s.offer { return false }
+    if row.version == 2 { s.state = .Finished }
+    else if s.state != .Finished { s.state = .Accepted }
+    true
+}

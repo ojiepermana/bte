@@ -1,0 +1,53 @@
+namespace bte
+
+priv fn agent_sender(agent: u64, group: u64) -> Option<Sender> {
+    let g = sample()
+    let r = Request {
+        id: 42, group, source: g.source.clone(), routes: [g.route.clone()],
+        mode: 1, retention: 1, schedule: 1, rule: 1
+    }
+    let .Ok(plan) = freeze(r, [g], conditions(), .None) else { return .None }
+    sender(plan, agent)
+}
+
+test "executor: local claim and remote offer are mutually exclusive" {
+    assert agent_sender(0, 2) is .None
+    let .Some(s) = agent_sender(7, 2) else { assert false; return }
+    assert claim_local(mut s)
+    assert send_agent(mut s) is .None
+    assert !claim_local(mut s)
+    assert s.state() == .Local
+}
+
+test "executor: retry binds the full request and cannot reset a finished agent" {
+    let .Some(s) = agent_sender(7, 2) else { assert false; return }
+    let .Some(o) = send_agent(mut s) else { assert false; return }
+    assert s.state() == .Sent
+    assert !claim_local(mut s)
+    assert accept_agent(o, 7, false, .None) is .None
+    assert accept_agent(o, 8, true, .None) is .None
+    let .Some(row) = accept_agent(o, 7, true, .None) else { assert false; return }
+    missing_reply(mut s)
+    assert s.state() == .Uncertain
+    assert !claim_local(mut s)
+    let .Some(other) = agent_sender(7, 3) else { assert false; return }
+    let .Some(changed) = send_agent(mut other) else { assert false; return }
+    assert accept_agent(changed, 7, true, .Some(row.clone())) is .None
+    assert !confirm_agent(mut other, 7, row)
+    assert !confirm_agent(mut s, 8, row)
+    assert confirm_agent(mut s, 7, row)
+    assert s.state() == .Accepted
+    let old = row.clone()
+    assert !finish_agent(mut row, 8, 1, true)
+    assert !finish_agent(mut row, 7, 1, false)
+    assert !finish_agent(mut row, 7, 2, true)
+    assert finish_agent(mut row, 7, 1, true)
+    assert !finish_agent(mut row, 7, 1, true)
+    let .Some(retry) = accept_agent(o, 7, true, .Some(row)) else { assert false; return }
+    assert retry.version() == 2
+    assert confirm_agent(mut s, 7, retry)
+    assert confirm_agent(mut s, 7, old)
+    missing_reply(mut s)
+    assert s.state() == .Finished
+    assert !claim_local(mut s)
+}
