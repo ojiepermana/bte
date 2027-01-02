@@ -1,3 +1,26 @@
+# 053 · Integrasi lokal pada main
+
+**Pengembangan lokal untuk 057 dan 062. Fitur tetap 0/1.** Kualifikasi eksternal AC1 sampai AC4 tetap mengikuti [matriks per layanan](../053-bte-adapter-tahap-akhir.md#gerbang-per-ac-untuk-masing-masing-layanan). Tidak ada aktivasi produk. Tiga jalur REST hanya memakai loopback dan port MEGA memakai simulasi callback SDK.
+
+## Pemetaan perubahan
+
+[Checkpoint dan jurnal](resume-report.md) berasal dari arsip 4cd0a0caf6096201f5b74aac399e74582cb778c9. Basis integrasi bd08f7a64ae55c5bbf586b3a2cb0e4cddb6b1bee sudah mencakup eksekutor dan GCS.
+
+| Asal | Integrasi | Bukti |
+|---|---|---|
+| 3ceae6b | 5eb8879 | [Desain 0012](../../specs/bte/0012-adapter-p2.md), penomoran dan tautan |
+| d53ec02, c395d23, 6a216e9, 4cd0a0c | 51f5dff | [Pengembangan](development-report.md#integrasi-pada-bd08f7a), lima berkas adapter dan dua uji identik dengan arsip, riwayat temuan dan hasil terdahulu |
+| Review gabungan | fde21d2 | [Persetujuan independen](review-report.md#review-independen-integrasi-pada-51f5dff) atas seluruh 15 berkas |
+| Uji gabungan | Commit laporan ini | [Eksekusi pada kode yang disetujui](test-report.md) dan serah terima |
+
+Leader Astra memeriksa metadata Codex untuk subagen baru. Scout Astra xhigh, verifikator pengembangan Sol high, reviewer Terra high dan tester Sol medium terpisah. Sidik sumber gabungan adalah 0862b04f4ff57b9c8995b06933962ff82d5042ac2760ea5a7f13a3ae8262d3f6. Hanya laporan berubah setelah 51f5dff.
+
+Leader menjalankan python3 -Bu tests/macos/workspace.py pada 51f5dff. Dua salinan bersih meluluskan empat target dan ketiga kerusakan sintaks yang disengaja terdeteksi, kode keluar 0. python3 -Bu tests/macos/verify.py keluar 0 dengan 55/55 tes, penanda SQLite privat 101 dan 202 pulih serta AX complete pada dua aplikasi. Regresi lain tercatat di laporan pengembangan.
+
+Graphify memperbarui AST dan dokumen sebelum setiap commit. Hook pre-commit memeriksa tree index. Sebanyak 32 berkas tidak menghasilkan simbol AST. Review memakai diff Git penuh. Pengawas menangani verifikasi remote dan push. Jika harus mundur, hentikan pemanggilan, pertahankan sumber dan jurnal, lalu rekonsiliasi niat sebelum pembersihan.
+
+---
+
 # 053 · Serah terima lokal · Arsip 4cd0a0c
 
 **Status fitur 0/1. Kualifikasi eksternal tetap terbuka.** Jalur lokal dapat dipakai untuk pengembangan 057 dan 062. Tidak ada aktivasi produk, koneksi tenant, penggunaan akun pribadi atau publikasi. [Rencana per AC](../053-bte-adapter-tahap-akhir.md#gerbang-per-ac-untuk-masing-masing-layanan) mencatat prasyarat dan langkah kualifikasi.
