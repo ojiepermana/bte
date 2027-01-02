@@ -9,6 +9,7 @@ from contextlib import contextmanager
 from pathlib import Path
 import subprocess
 import tempfile
+import time
 
 ROOT = Path(__file__).resolve().parents[2]
 
@@ -24,6 +25,19 @@ def build(work):
     subprocess.run(["swiftc", "-D", "TEST_IMAGE", "-warnings-as-errors", src / "Reservations.swift",
                     src / "LocalPath.swift", src / "volumes/Volume.swift",
                     ROOT / "tests/macos/VolumeProbe.swift", "-o", binary], check=True, timeout=90)
+
+
+def wait_webdav_revision(source):
+    # After a write or rename the macOS client can report local nanoseconds
+    # until it reads the whole second timestamps from the loopback server.
+    deadline = time.monotonic() + 10
+    while True:
+        check(source.name in os.listdir(source.parent), "missing WebDAV source")
+        info = source.stat()
+        if info.st_mtime_ns % 1_000_000_000 == 0 and info.st_ctime_ns % 1_000_000_000 == 0:
+            return
+        check(time.monotonic() < deadline, "WebDAV source revision did not settle")
+        time.sleep(0.05)
 
 
 def exercise(work, mounted, kind):
@@ -97,12 +111,14 @@ def exercise(work, mounted, kind):
         check("part" in run("list").splitlines(), "list")
         print("AC-1 upload, list, owner, rights, replacement, prefix, full readback", flush=True)
         part.rename(remote / "source")
+        if mounted:
+            wait_webdav_revision(remote / "source")
         run("start", "download", code=3)
         if not mounted:
             detach()
             run("resume", code=2)
             attach()
-        check(run("resume") == expected and (local / "part").read_bytes() == payload, "download")
+        check(run("resume", "download") == expected and (local / "part").read_bytes() == payload, "download")
         check((remote / "source").read_bytes() == payload, "source changed")
         print("AC-1 download, restart, source preserved", expected)
     finally:
