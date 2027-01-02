@@ -62,3 +62,10 @@ Gate lokal menggantikan batas lama untuk pengembangan sesuai [instruksi tahap ba
 * `python3 -B tests/macos/volume_network.py` dengan WsgiDAV privat di PATH keluar 0. Mount jaringan loopback dilepas dua kali, hasil cocok setelah koneksi kembali. `python3 -Bu tests/macos/queue024.py` setelah pelepasan lulus, termasuk login_wait dan batas lima retry. Jalankan regresi host terpisah dari pemasangan WebDAV.
 
 Kualifikasi akhir hanya menunda bagian AC-1 yang memerlukan operator, disk eksternal fisik dan NAS privat. Prosedur, kondisi penolakan dan pemetaan commit ada di [laporan integrasi](resume-report.md). Pengujian lokal tidak memberi izin produksi.
+
+## Pengulangan setelah review 6ee4a40
+
+Dua temuan mayor dan satu minor mengembalikan tugas ke pengembangan. Developer Astra high mengonfirmasi temuan. Debugger Sol high memperbaiki server dan presisi metadata fixture. Leader Astra menambahkan uji checkpoint WebDAV dua arah. Penulis sumber mencakup Astra dan Sol.
+
+* bbde085 · [BUG-002](bugs/BUG-002.md). Developer mengulang loopback.py biasa dan --large, keduanya keluar 0. Tiga protokol menahan unggah tanpa izin sebelum kontak dan memverifikasi restart profil hanya baca. SFTP diam setelah 30.000 byte, berhenti pada 61,61 detik dengan rekonsiliasi dan pekerjaan kedua berhasil. Enam aliran besar memverifikasi masing-masing 4.295.103.875 byte dengan pembatalan rekan dan nol handle tersisa.
+* d6f767f · [BUG-003](bugs/BUG-003.md). Leader mengulang volumes.py, volume_operator.py dan volume_network.py secara berurutan, semuanya keluar 0. WebDAV menahan dua checkpoint 1 MiB tanpa mutasi atau folder pengganti. Pemasangan ulang mengubah bukti identitas atau revisi, sehingga kedua jurnal lama tetap ditahan tanpa mutasi. Percobaan baru terpisah lulus dua arah. Pada citra APFS, jurnal semula berhasil dilanjutkan. Keduanya masih bukti lokal.
