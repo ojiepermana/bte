@@ -1,4 +1,34 @@
-# 025 · Pengujian staging lokal
+# 025 · Pengujian integrasi pada main
+
+Kode 901d9bb, [review](review-report.md#tinjauan-independen-integrasi-pada-901d9bb) dan tes akhir pada 52b400394fb0bfa2f38920a9ba3737d646159e73. Saat tester meminta pemeriksaan identitas, Leader membandingkan keluaran git rev-parse HEAD awal dan akhir, reflog, status dan tree hook d0cfd9a0c878fb599a774b969b27a6866ba3185c. Semuanya sesuai, diff terhadap 12e5d4d berisi 21 berkas dan git diff --check lulus. Sumber gabungan tetap sama sejak 901d9bb.
+
+## Gate akhir
+
+macOS Apple Silicon, fixture sintetis privat, port loopback dinamis. Seluruh perintah pada tabel keluar 0. Runner Python dijalankan dari root dengan opsi -Bu. Pengujian Blood, termasuk verify.py, menonaktifkan cache hasil dengan BLOOD_NO_VERDICT_CACHE=1.
+
+| Pelaksana dan perintah | Hasil gabungan |
+|---|---|
+| Tester Sol 6.2 medium, python3 tools/check.py | Empat target lulus, inti 53/53, lint bersih |
+| Tester, tests/macos/staging.py | Delapan kelompok. AC1 dan AC2 menahan 15 GB, memeriksa batas, klaim renggang serta dua proses. AC3 dan AC4 memulihkan satu GET media dan PUT pada 0 dan 8.388.608, menolak posisi mustahil dan bukti berubah. AC5 mempertahankan file asing, menutup dua tujuan setelah balasan hilang serta memulihkan arsip pemilik tanpa publikasi ulang |
+| Tester, tests/macos/workspace.py | Dua klon HEAD bersih. Isolasi host dan inti tanpa UI lulus serta tiga kesalahan sintaks terdeteksi sesuai harapan |
+| Leader, tests/macos/verify_dependencies.py dan verify.py | Tiga kelompok dependensi, 59/59 tes dieksekusi, bobot probe ke inti 105, SQLite 101 dan 202 bertahan saat restart serta dua AX complete |
+| Leader, tests/macos/control.py, journal.py, reservations.py, source.py | Veto dan jadwal, pemulihan 72/100, persaingan pemilik dan penanganan sumber setelah interupsi lulus |
+| Leader, tests/macos/executor.py dan p2.py | Empat pemeriksaan eksekutor 052 termasuk kehilangan balasan. Swift, SharePoint, Box dan MEGA meluluskan AC1 sampai AC4 lokal milik 053 |
+
+## Regresi pada kode gabungan
+
+Leader memulai rangkaian ini setelah kode gabungan terpasang sebelum commit 901d9bb. Kode tidak berubah selama rangkaian. Perintah menggunakan python3 -Bu di tests/macos serta lingkungan privat 015 untuk runner server dan WebDAV. MINIO_BIN menunjuk biner lokal yang tersedia di area uji 053.
+
+* gcs.py --large melanjutkan di 4.294.967.296 untuk 4 GiB tambah 9 dengan CRC32C cocok. S3_LARGE=1 s3.py menyelesaikan 513 bagian unik dan satu finalisasi untuk 4.294.967.297 byte dengan SHA256 cocok.
+* BTE_LARGE=1 local_copy.py membandingkan 4.294.967.299 byte dengan RSS puncak 12.140.544 byte. source_network.py memulihkan SFTP dan MinIO pada 72%, satu unggahan SFTP dan satu versi S3, termasuk jeda serta batal.
+* servers/loopback.py meluluskan FTP, FTPS dan SFTP. volumes.py serta volume_operator.py memeriksa citra APFS privat, penolakan volume pengganti dan keutuhan file asing.
+* volume_network.py melepas WebDAV dua kali dan memeriksa penyambungan kembali. Saat luring kedua arah tertahan pada 1 MiB tanpa mutasi. Semua regresi di atas keluar 0.
+
+Layanan resmi dan perangkat eksternal 015, 018 dan 020 tetap di luar bukti ini. Catatan percobaan ulang dan jumlah tes di bagian berikut hanya berlaku untuk arsip.
+
+---
+
+## Arsip 025 · Pengujian staging lokal
 
 Revisi e0e9ee1 pada main, kode 5bfd31b. macOS 27.3.1 arm64, Blood 0.0.23, Python 3.9.6, Swift 6.4.4, Clang 21, SQLite 3.54.0. Data sintetis, direktori sementara privat dan port loopback dinamis. Tidak ada kredensial pribadi atau aktivasi produksi.
 
