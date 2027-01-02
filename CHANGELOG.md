@@ -6,6 +6,8 @@ Catatan perubahan mengikuti [Keep a Changelog](https://keepachangelog.com/en/1.1
 
 ### Added
 
+* [Staging lokal BTE](docs/scope/025-bte-staging-lokal/final-report.md) menghitung ruang per file aktif dan memulihkan unggahan dari salinan privat yang sudah diperiksa. Pengujian memakai server lokal. Integrasi BTFS dan aktivasi layanan produksi tetap terpisah.
+
 * [Antrean BDSM](docs/scope/024-bdsm-antrean-dan-batas-laju/final-report.md) menjalankan tiga unduhan sekaligus secara bawaan. Anda bisa mengatur kuota masuk dan keluar, memilih jam pengiriman dan mendahulukan unduhan. Worker menghormati waktu tunggu server dan mencoba kembali GET yang aman sampai lima kali.
 
 * [Inventaris lokal BTFS](docs/scope/017-btfs-inventaris-dan-operasi-file/final-report.md) menampilkan hasil lengkap atau parsial, pengecualian dan total pilihan. Anda dapat memeriksa checksum, membuat folder, mengubah nama dan meninjau penghapusan permanen satu item pada profil yang mengizinkan.
