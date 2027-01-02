@@ -1,3 +1,33 @@
+# 036 · Pengujian integrasi pada main
+
+**AC1 sampai AC4 lulus lokal. AC5 masih terbuka.** Tester Sol 6.2 medium memeriksa 28 berkas terhadap 4fede55 pada HEAD 2ca91a0500ea2b2932e6cfe9aecf66d8b8e7fcf3. Hanya laporan review berubah sejak kode eab5165. Git diff --check bersih. Semua perintah akhir berikut keluar 0 pada macOS arm64, Blood 0.0.23, fixture sintetis, SQLite sementara privat dan port loopback dinamis.
+
+## Tester setelah review
+
+* python3 tools/check.py meluluskan 55/55 tes inti, pemeriksaan dan lint empat target, serta build kedua aplikasi dan probe.
+* MINIO_BIN="$PWD/.blood/053/minio" python3 -Bu tests/macos/server_copy.py membuktikan AC1 untuk izin dan pencabutan tepat sebelum penandatanganan. AC2 memulihkan rewrite tanpa GET media dan menahan respons bertentangan lintas restart. AC3 memeriksa salin S3 sintetis bersyarat tanpa aliran isi. MinIO lokal menolak kombinasi UploadPartCopy dengan CRC32C penuh sehingga operasi tertahan sebelum finalisasi. AC4 meliputi hasil ambigu, veto, bukti keliru dan pemulihan tanpa publikasi ulang.
+* python3 -Bu tests/macos/staging.py dan python3 -Bu tests/macos/executor.py lulus berurutan. Uji ini memeriksa kompatibilitas build, pembacaan GCS ke deskriptor pinjaman dan perintah probe setelah integrasi. Percobaan pertama staging saat pengembangan sempat gagal ketika dua build Blood berjalan bersamaan.
+
+## Regresi Leader
+
+Runner memakai Python -Bu dari root, BLOOD_NO_VERDICT_CACHE=1 dan direktori tests/macos. Pengujian dimulai pada kode gabungan sebelum commit dan dilanjutkan setelah review. Tidak ada perubahan kode selama rangkaian.
+
+| Runner | Hasil |
+|---|---|
+| workspace.py | Dua klon HEAD 2ca91a0. Tiga kerusakan sintaks yang disengaja terdeteksi dan isolasi host serta inti lulus |
+| verify_dependencies.py dan verify.py | Tiga tes dependensi, 61/61 tes workspace, 108 referensi probe ke inti, restart SQLite 101 dan 202, dua AX complete |
+| gcs.py --large dan S3_LARGE=1 s3.py | GCS melanjutkan pada 4 GiB dan menyelesaikan sisa 9 byte dengan CRC32C cocok. Unggah multipart MinIO 4.294.967.297 byte, 513 bagian unik, satu finalisasi dan SHA256 cocok. Build kualifikasi S3 serta GCS dikompilasi tanpa akses layanan |
+| source.py, source_network.py, control.py, reservations.py, journal.py | Pemulihan 9/13 bagian dari 100 MiB dengan satu unggahan SFTP dan satu versi S3. Veto, penjadwalan, persaingan dan jurnal 72/100 lulus |
+| BTE_LARGE=1 local_copy.py | Perbandingan 4.294.967.299 byte, RSS puncak 13.172.736 byte |
+| volumes.py, volume_operator.py, volume_network.py dan servers/loopback.py | APFS privat, dua pelepasan WebDAV, putus di 1 MiB dua arah tanpa mutasi, FTP, FTPS dan SFTP. Runner jaringan memakai prefix privat 015 |
+| PYTHONPATH=. .blood/038/venv/bin/python -Bu tests/macos/p1/matrix.py dan p2.py | 7/7 kasus P1 termasuk Azurite. AC1 sampai AC4 lokal untuk Swift, SharePoint, Box dan MEGA |
+
+Keberhasilan unggah multipart tidak mengualifikasi salin server. Akun uji nyata tetap diperlukan untuk setiap kombinasi layanan. Produksi tetap tertutup.
+
+---
+
+## Arsip pengujian sebelumnya
+
 # 036 · Uji salin di server
 
 **AC1 sampai AC4 lulus lokal. AC5 tetap terbuka.** Tester Sol medium memeriksa 24 berkas dari 8e349c5 sampai 28a530f. Kode sama dengan e686a46 yang disetujui reviewer. Leader menjalankan regresi pada kode tersebut. Pengujian memakai macOS arm64, Blood 0.0.23, Python 3.9 dan 3.12, Swift, Clang, SQLite privat, data sintetis dan port loopback dinamis.
