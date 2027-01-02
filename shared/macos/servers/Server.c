@@ -82,11 +82,11 @@ static bool allowed(const BteJob *j) {
         j->size > INT64_MAX || (j->offset && j->offset >= j->size)) return false;
     if (j->action == BTE_COMPARE)
         return !j->offset && regular(j->local_fd, j->size) && j->incoming_limit >= j->size;
-    if (!j->exclusive_part || (j->probe && !p->test_write)) return false;
+    if (!j->exclusive_part) return false;
     if (j->offset && !j->probe && !(j->action == BTE_UPLOAD ? p->resume_write : p->resume_read))
         return false;
     if (j->action == BTE_UPLOAD)
-        return p->write && regular(j->local_fd, j->size) &&
+        return p->write && (!j->probe || p->test_write) && regular(j->local_fd, j->size) &&
                j->outgoing_limit >= j->size - j->offset && j->incoming_limit >= j->size + j->offset;
     if (j->action != BTE_DOWNLOAD || !regular(j->local_fd, j->offset) ||
         (fcntl(j->local_fd, F_GETFL) & O_APPEND) ||

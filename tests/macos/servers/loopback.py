@@ -80,10 +80,22 @@ async def service(folder, protocol, password, key, variant="normal", port=0):
             def validate_password(self, username, supplied):
                 return username == "synthetic" and supplied == password
 
+        release = asyncio.Event()
+
+        class Files(asyncssh.SFTPServer):
+            async def read(self, file_obj, offset, size):
+                if variant == "idle" and offset and Path(os.fsdecode(file_obj.name)).name == "part.bin":
+                    events.append("stalled")
+                    await release.wait()
+                return super().read(file_obj, offset, size)
+
         server = await asyncssh.listen(ADDRESS, port, server_factory=Server, server_host_keys=[key],
-                                       sftp_factory=lambda c: asyncssh.SFTPServer(c, chroot=str(tree)))
+                                       sftp_factory=lambda c: Files(c, chroot=str(tree)))
         async with server:
-            yield server.get_port(), events
+            try:
+                yield server.get_port(), events
+            finally:
+                release.set()
         return
 
     class Handler(TLS_FTPHandler if protocol == FTPS else FTPHandler):
@@ -155,7 +167,8 @@ async def exercise(binary, folder, protocol, large):
             binary, str(protocol), str(port), str(action), str(size), str(offset), mode,
             env=env, cwd=folder, stdout=asyncio.subprocess.PIPE)
         try:
-            output, _ = await asyncio.wait_for(job.communicate(), timeout=900 if large else 30)
+            timeout = 900 if large else 90 if mode == "idle" else 30
+            output, _ = await asyncio.wait_for(job.communicate(), timeout=timeout)
         finally:
             if job.returncode is None:
                 job.kill()
@@ -164,6 +177,11 @@ async def exercise(binary, folder, protocol, large):
         results = [Result(*map(int, line.split())) for line in output.splitlines()]
         r = results[0]
         require(r.status == expected, (label, action, mode, expected, results))
+        if mode == "idle":
+            healthy = results[1]
+            require(r.reconcile and 0 < r.incoming == r.position < size and not r.verified, results)
+            require(healthy.status == COMPLETE and not healthy.reconcile and
+                    healthy.position == healthy.verified == size, results)
         if mode == "parallel":
             cancelled = results[1]
             require(cancelled.status == CANCELLED and cancelled.reconcile and cancelled.overlap and
@@ -223,7 +241,10 @@ async def exercise(binary, folder, protocol, large):
         part.write_bytes(b"!" + frozen[1:prefix])
         await run(DOWNLOAD, "normal", MISMATCH, prefix)
         part.write_bytes(frozen[:prefix])
-        r = await run(DOWNLOAD, offset=prefix)
+        seen = len(events)
+        await run(UPLOAD, "readonly", HELD, prefix)
+        require(len(events) == seen, "read only profile reached upload")
+        r = await run(DOWNLOAD, "readonly", offset=prefix)
         require(r.verified == 2 * size and part.read_bytes() == frozen, r)
         remote.write_bytes(b"!" + frozen[1:prefix])
         await run(UPLOAD, "normal", MISMATCH, prefix)
@@ -250,6 +271,16 @@ async def exercise(binary, folder, protocol, large):
         print(label, "resumed interrupted streams", sent, received)
 
     if protocol == SFTP:
+        shutil.copyfile(remote, remote_peer)
+        peer.write_bytes(b"")
+        part.write_bytes(b"")
+        async with service(folder, SFTP, password, key, "idle", port) as (_, events):
+            start = monotonic()
+            stalled = await run(DOWNLOAD, "idle", IO)
+            elapsed = monotonic() - start
+            require("stalled" in events and elapsed >= 59, (events, elapsed, stalled))
+            require(part.read_bytes() == frozen[:stalled.position] and peer.read_bytes() == frozen, stalled)
+            print(label, "idle", stalled, "seconds", round(elapsed, 2), "peer complete, live handles 0")
         other = asyncssh.generate_private_key("ssh-ed25519")
         async with service(folder, SFTP, password, other, port=port) as (_, events):
             await run(LIST, expected=IO)

@@ -58,6 +58,10 @@ int main(int argc, char **argv) {
     if (!strcmp(mode, "unsafe")) profile.controlled = false;
     if (!strcmp(mode, "missing")) profile.ssh_sha256 = NULL;
     if (!strcmp(mode, "denied")) profile.test_write = false;
+    if (!strcmp(mode, "readonly")) {
+        profile.write = false;
+        profile.test_write = false;
+    }
     if (!strcmp(mode, "root")) profile.root = "/data/../data";
     int source = open("source", O_RDONLY);
     int part = open("part", O_RDWR);
@@ -86,13 +90,14 @@ int main(int argc, char **argv) {
         .probe = strcmp(mode, "unknown") && strcmp(mode, "tested"),
         .context = &evidence[0], .permit = permit, .entry = entry
     }};
-    bool parallel = !strcmp(mode, "parallel");
+    bool idle = !strcmp(mode, "idle");
+    bool parallel = idle || !strcmp(mode, "parallel");
     if (parallel) {
         jobs[1] = jobs[0];
         jobs[1].context = &evidence[1];
         jobs[1].name = "peer.bin";
         if (action == BTE_DOWNLOAD) jobs[1].local_fd = peer;
-        evidence[1].peer = &jobs[0];
+        if (!idle) evidence[1].peer = &jobs[0];
     }
     if (!bte_server_run(jobs, parallel ? 2 : 1)) return 5;
     evidence[0].returned = evidence[1].returned = true;
