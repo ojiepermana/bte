@@ -1,0 +1,25 @@
+namespace probe
+
+priv fn copy_policy(args: Vec<str>) -> u8 needs { std.sys.Stdio } {
+    let phase: bte.CopyPhase = match args[1] {
+        "fresh" => .Fresh,
+        "continuation" => .Continue,
+        "pending" => .Pending,
+        "published" => .Published,
+        _ => return 2,
+    }
+    let access = bte.CopyAccess { permitted: args[3] == "yes", compatible: args[4] == "yes" }
+    let action = bte.server_copy(phase, witness(args[2]), access)
+    let value = match action {
+        .Submit => "submit",
+        .Adopt => "adopt",
+        .Conflict => "conflict",
+        .Hold => "hold",
+    }
+    try {
+        std.sys.Stdio.write_out(value)?
+        0
+    } catch {
+        std.sys.IoError { .. } => 1,
+    }
+}

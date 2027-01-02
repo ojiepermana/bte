@@ -1,3 +1,13 @@
+# 036 · Pengembangan pada main 4fede55
+
+Leader Astra memasukkan hanya perubahan 036. Developer Sol high membandingkan 17 berkas kode dan uji dengan arsip e189be0. Sebanyak 15 berkas identik. Probe tetap melayani executor, stage serta source. GCS mempertahankan kepemilikan deskriptor pinjaman pada staging 025. Build staging menyertakan PrivateStore.swift setelah pemindahan UploadStore.
+
+Leader menjalankan python3 tools/check.py dan MINIO_BIN="$PWD/.blood/053/minio" python3 -Bu tests/macos/server_copy.py. Keduanya keluar 0. Empat target, 55 tes inti, semua kasus salin sintetis dan penahanan kombinasi MinIO lulus. Developer menjalankan python3 -Bu tests/macos/executor.py dan python3 -Bu tests/macos/staging.py. Keduanya keluar 0 setelah pengulangan staging secara berurutan. Percobaan pertama staging gagal saat build Blood bersamaan. AC5 tetap terbuka.
+
+---
+
+## Arsip pengembangan
+
 # 036 · Pengembangan lokal
 
 Leader Astra menulis implementasi berdasarkan [0014](../../specs/bte/0014-salin-server.md). Architect Astra memetakan prasyarat 018 dan 020. Developer Sol memeriksa implementasi dan menemukan [BUG-036](bugs/BUG-001.md). Debugger Sol memperbaiki peminjaman grant. Semua pekerja berupa subagent baru.

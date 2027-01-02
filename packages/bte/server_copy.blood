@@ -1,0 +1,23 @@
+namespace bte
+
+// The adapter attests one qualified route, immutable source and atomic create.
+// A continuation is safe only after a confirmed nonfinal server response.
+@derive(Copy, Eq)
+pub enum CopyPhase { Fresh, Continue, Pending, Published }
+
+@derive(Copy, Eq)
+pub enum CopyAction { Submit, Adopt, Conflict, Hold }
+
+@derive(Copy, Eq)
+pub struct CopyAccess { permitted: bool, compatible: bool }
+
+pub fn server_copy(phase: CopyPhase, target: Witness, access: CopyAccess) -> CopyAction {
+    if !access.permitted || !access.compatible { return .Hold }
+    if target == .Other { return .Conflict }
+    if phase == .Pending || phase == .Published {
+        if target == .Same { return .Adopt }
+        return .Hold
+    }
+    if target == .Absent { return .Submit }
+    .Hold
+}

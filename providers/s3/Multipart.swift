@@ -96,7 +96,7 @@ private struct Journal: Codable {
     }
 }
 
-private func escape(_ value: String) -> String {
+func escape(_ value: String) -> String {
     value.replacingOccurrences(of: "&", with: "&amp;")
         .replacingOccurrences(of: "<", with: "&lt;").replacingOccurrences(of: ">", with: "&gt;")
 }
@@ -138,33 +138,9 @@ struct Multipart {
         try job.save(root)
     }
 
-    // A current HEAD alone cannot exclude an earlier effect hidden by a delete marker.
-    private func history(_ key: String, expected: String?) throws {
-        try require(profile.versioned)
-        var query = ["versions": "", "prefix": key]
-        var seen = Set<[String]>()
-        var matches = 0
-        while true {
-            let xml = try client.request("GET", query: query).ok().xml("ListVersionsResult")
-            for item in xml.children("Version") + xml.children("DeleteMarker") {
-                guard try item.value("Key").utf8.elementsEqual(key.utf8) else { continue }
-                guard item.localName == "Version", let version = expected,
-                      try item.value("VersionId") == version, matches == 0 else { throw S3Error.conflict }
-                matches += 1
-            }
-            if try !xml.truncated() { break }
-            let marker = try xml.value("NextKeyMarker")
-            let version = try xml.value("NextVersionIdMarker")
-            try require(seen.insert([marker, version]).inserted)
-            query["key-marker"] = marker
-            query["version-id-marker"] = version
-        }
-        try require(matches == (expected == nil ? 0 : 1))
-    }
-
     private func vacant(_ key: String) throws {
         guard try client.stamp(key) == nil else { throw S3Error.conflict }
-        try history(key, expected: nil)
+        try client.history(key, expected: nil)
     }
 
     private func inventory(_ job: Journal) throws -> [Int: String]? {
@@ -292,7 +268,7 @@ struct Multipart {
               stamp.size == job.source.bytes, let version = stamp.version,
               job.version == nil || version == job.version, job.tag == nil || job.tag == stamp.tag
         else { throw S3Error.conflict }
-        try history(job.key, expected: version)
+        try client.history(job.key, expected: version)
         var observed: String?
         if try client.credentials().readBack {
             let temp = root.appendingPathComponent(UUID().uuidString)
@@ -359,5 +335,31 @@ struct Multipart {
         try transfer(&job, from: source, existing: existing ?? [:])
         try complete(&job, from: source)
         return try verify(&job)
+    }
+}
+
+extension S3 {
+    // A current HEAD alone cannot exclude an earlier effect hidden by a delete marker.
+    func history(_ key: String, expected: String?) throws {
+        try require(profile.versioned)
+        var query = ["versions": "", "prefix": key]
+        var seen = Set<[String]>()
+        var matches = 0
+        while true {
+            let xml = try request("GET", query: query).ok().xml("ListVersionsResult")
+            for item in xml.children("Version") + xml.children("DeleteMarker") {
+                guard try item.value("Key").utf8.elementsEqual(key.utf8) else { continue }
+                guard item.localName == "Version", let version = expected,
+                      try item.value("VersionId") == version, matches == 0 else { throw S3Error.conflict }
+                matches += 1
+            }
+            if try !xml.truncated() { break }
+            let marker = try xml.value("NextKeyMarker")
+            let version = try xml.value("NextVersionIdMarker")
+            try require(seen.insert([marker, version]).inserted)
+            query["key-marker"] = marker
+            query["version-id-marker"] = version
+        }
+        try require(matches == (expected == nil ? 0 : 1))
     }
 }

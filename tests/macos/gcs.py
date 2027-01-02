@@ -35,7 +35,8 @@ def build(folder, qualification=False):
                     "-o", folder / "http.o"], check=True)
     subprocess.run(["swiftc", *(["-D", "GCS_QUALIFICATION"] if qualification else []),
                     "-module-cache-path", folder / "modules", "-warnings-as-errors",
-                    "-import-objc-header", SRC / "Transport.h", *sorted(SRC.glob("*.swift")),
+                    "-import-objc-header", SRC / "Transport.h", *sorted(SRC.glob("*.swift")), SRC.parent / "copy/PrivateStore.swift",
+                    SRC.parent / "copy/ServerCopy.swift", SRC.parent / "copy/GCSCopy.swift",
                     ROOT / "tests/macos/GCSProbe.swift", folder / "http.o", "-lcurl",
                     "-o", folder / ("qualify" if qualification else "probe")], check=True)
 

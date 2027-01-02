@@ -20,6 +20,7 @@ def build(root):
                     "-o", root / "http.o"], check=True)
     subprocess.run(["swiftc", "-module-cache-path", root / "modules", "-warnings-as-errors",
                     "-import-objc-header", SRC / "Transport.h", *sorted(SRC.glob("*.swift")),
+                    SRC.parent / "copy/PrivateStore.swift",
                     SRC / "staging/GCSStage.swift", ROOT / "shared/macos/Staging.swift",
                     ROOT / "tests/macos/StageProbe.swift", root / "http.o", "-lcurl",
                     "-o", root / "stage"], check=True)

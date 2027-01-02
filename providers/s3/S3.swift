@@ -1,7 +1,7 @@
 import Foundation
 import CryptoKit
 
-enum S3Error: Error { case held, conflict, denied, isolated }
+enum S3Error: Error { case held, conflict, denied, isolated, cancelled, paused }
 
 func require(_ valid: Bool) throws {
     if !valid { throw S3Error.held }
@@ -77,6 +77,7 @@ struct Grant {
     let list, read, write, resume, readBack: Bool
     let access, secret: String
     let token: String?
+    var copyProfile: Profile? = nil
 }
 
 struct ObjectStamp: Equatable {
@@ -175,7 +176,7 @@ struct S3 {
             if let colon = line.firstIndex(of: ":") {
                 let name = line[..<colon].lowercased()
                 if ["etag", "content-length", "x-amz-version-id", "x-amz-meta-operation",
-                    "x-amz-meta-revision", "x-amz-checksum-sha256"].contains(name) {
+                    "x-amz-meta-revision", "x-amz-checksum-sha256", "x-amz-checksum-crc32c", "x-amz-checksum-type"].contains(name) {
                     try require(response[name] == nil)
                 }
                 response[name] = line[line.index(after: colon)...].trimmingCharacters(in: .whitespaces)

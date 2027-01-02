@@ -30,16 +30,30 @@ struct S3Probe {
                 clock = { Date(timeIntervalSince1970: seconds) }
             } else { clock = Date.init }
             #endif
+            var revoked = false
             var client = S3(profile: profile, directory: root) {
-                Grant(checked: clock().addingTimeInterval(-1), expires: clock().addingTimeInterval(300),
+                // After the final history check, revoke copy between preflight and signing.
+                let permitCopy = env["COPY"] == "yes" && !revoked
+                if FileManager.default.fileExists(atPath: root.appendingPathComponent("revoke-copy").path) {
+                    revoked = true
+                }
+                return Grant(checked: clock().addingTimeInterval(-1), expires: clock().addingTimeInterval(300),
                       list: true, read: env["DENY"] == nil, write: true, resume: true,
                       readBack: env["WEAK"] == nil, access: env["S3_TEST_ACCESS"] ?? "",
-                      secret: env["S3_TEST_SECRET"] ?? "", token: env["S3_TEST_TOKEN"])
+                      secret: env["S3_TEST_SECRET"] ?? "", token: env["S3_TEST_TOKEN"],
+                      copyProfile: permitCopy ? profile : nil)
             }
             client.clock = clock
             let command = CommandLine.arguments[1]
             let key = profile.prefix + "sample"
             switch command {
+            case "copy":
+                let args = CommandLine.arguments
+                try require(args.count == 5)
+                client.observe = { step in
+                    if env["STOP"] == step { kill(getpid(), SIGKILL) }
+                }
+                print(try client.copyPart(args[2], to: args[3], version: args[4], policy: decide))
             case "read":
                 var found = false
                 try client.list { if $0 == key { found = true } }

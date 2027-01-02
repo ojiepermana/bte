@@ -89,9 +89,10 @@ struct Grant: Decodable {
     let profile: Profile
     let checked, expires: TimeInterval
     let list, read, write, resume, patch: Bool
+    let rewrite: Bool?
 }
 
-enum Access { case list, read, write, resume, patch }
+enum Access { case list, read, write, resume, patch, rewrite }
 
 struct Reply {
     let status: Int
@@ -128,6 +129,7 @@ struct GCS {
         case .read: allowed = grant.read
         case .write: allowed = grant.write && grant.resume && grant.read
         case .resume: allowed = grant.write && grant.resume && grant.read
+        case .rewrite: allowed = grant.rewrite == true && grant.read && grant.write && grant.resume
         case .patch: allowed = grant.patch && grant.read
         }
         guard allowed else { throw TransferError.denied }
@@ -135,7 +137,7 @@ struct GCS {
     }
 
     func request(_ access: Access, _ name: String, query: [String: String] = [:],
-                 session: String? = nil, headers: [String] = [], body: Data = Data(),
+                 session: String? = nil, destination: String? = nil, headers: [String] = [], body: Data = Data(),
                  output: URL? = nil, borrowed: Int32? = nil, limit: Int = 4 << 20) throws -> Reply {
         let url, method: String
         let params = query.sorted { $0.key < $1.key }.map { encoded($0.key) + "=" + encoded($0.value) }
@@ -149,6 +151,13 @@ struct GCS {
         case .read, .patch:
             url = base + "/" + encoded(name) + suffix
             method = access == .read ? "GET" : "PATCH"
+        case .rewrite:
+            guard let destination, !exact(name, destination), query["ifGenerationMatch"] == "0",
+                  let generation = query["ifSourceGenerationMatch"], try number(generation) > 0
+            else { throw TransferError.denied }
+            _ = try permit(.rewrite, destination)
+            url = base + "/" + encoded(name) + "/rewriteTo/b/" + profile.bucket + "/o/" + encoded(destination) + suffix
+            method = "POST"
         case .write:
             try require(query["ifGenerationMatch"] == "0" && query["uploadType"] == "resumable")
             url = profile.upload + suffix

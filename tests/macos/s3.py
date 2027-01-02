@@ -27,8 +27,9 @@ def build(root, qualification=False):
     subprocess.run(["blood", "build", "probe.main", "-o", root / "policy"], cwd=ROOT, check=True)
     subprocess.run(["clang", "-Wall", "-Wextra", "-Werror", "-c", SRC / "Transport.c",
                     "-o", root / "http.o"], check=True)
-    subprocess.run(["swiftc", *(["-D", "S3_QUALIFICATION"] if qualification else []), "-warnings-as-errors", "-import-objc-header", SRC / "Transport.h",
-                    *sorted(SRC.glob("*.swift")), ROOT / "tests/macos/S3Probe.swift",
+    subprocess.run(["swiftc", "-D", "SERVER_S3", *(["-D", "S3_QUALIFICATION"] if qualification else []), "-warnings-as-errors", "-import-objc-header", SRC / "Transport.h",
+                    *sorted(SRC.glob("*.swift")), SRC.parent / "copy/PrivateStore.swift",
+                    SRC.parent / "copy/ServerCopy.swift", SRC.parent / "copy/S3Copy.swift", ROOT / "tests/macos/S3Probe.swift",
                     root / "http.o", "-lcurl", "-o", root / "probe"], check=True)
 
 

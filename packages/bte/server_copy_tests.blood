@@ -1,0 +1,20 @@
+namespace bte
+
+test "server copy AC1 requires a qualified pair and current permission" {
+    assert server_copy(.Fresh, .Absent, CopyAccess { permitted: true, compatible: true }) == .Submit
+    assert server_copy(.Fresh, .Absent, CopyAccess { permitted: false, compatible: true }) == .Hold
+    assert server_copy(.Continue, .Absent, CopyAccess { permitted: true, compatible: false }) == .Hold
+    assert server_copy(.Continue, .Absent, CopyAccess { permitted: true, compatible: true }) == .Submit
+    assert server_copy(.Fresh, .Other, CopyAccess { permitted: true, compatible: true }) == .Conflict
+    assert server_copy(.Fresh, .Same, CopyAccess { permitted: true, compatible: true }) == .Hold
+}
+
+test "server copy AC4 never republishes after an uncertain response" {
+    assert server_copy(.Pending, .Unknown, CopyAccess { permitted: true, compatible: true }) == .Hold
+    assert server_copy(.Pending, .Absent, CopyAccess { permitted: true, compatible: true }) == .Hold
+    assert server_copy(.Pending, .Same, CopyAccess { permitted: true, compatible: true }) == .Adopt
+    assert server_copy(.Pending, .Same, CopyAccess { permitted: false, compatible: true }) == .Hold
+    assert server_copy(.Published, .Absent, CopyAccess { permitted: true, compatible: true }) == .Hold
+    assert server_copy(.Published, .Other, CopyAccess { permitted: true, compatible: true }) == .Conflict
+    assert server_copy(.Published, .Same, CopyAccess { permitted: true, compatible: true }) == .Adopt
+}

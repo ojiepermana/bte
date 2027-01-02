@@ -39,6 +39,9 @@ struct GCSProbe {
             #endif
             let store = try UploadStore(root)
             switch command {
+            case "rewrite":
+                try require(args.count == 5)
+                print(try client.rewrite(key, to: args[3], generation: args[4]))
             case "pause":
                 try store.pause()
                 print("paused")
